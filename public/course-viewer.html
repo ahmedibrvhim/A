@@ -470,7 +470,7 @@ async function checkAccess(user) {
   }
 
   // Blocked users never get in, even with a confirmed order
-  gateMsg.innerHTML = `<div class="gate-icon" style="animation:spinSlow 2s linear infinite;">✦</div><div class="gate-sub" style="letter-spacing:3px;">Verifying your access…</div>`;
+  gateMsg.innerHTML = `<div class="gate-icon" style="animation:skullPulse 1.8s ease-in-out infinite;"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div><div class="gate-sub" style="letter-spacing:3px;">Verifying your access…</div>`;
   // Check Firestore for a confirmed order (the block check and the order check run at the same time)
   try {
     const q = query(
@@ -658,7 +658,7 @@ function showAccessGranted(onComplete) {
 
   // ── Phase 1: Shimmer + gold pulse on the gate box (0ms) ──
   gateMsg.innerHTML = `
-    <div class="gate-icon" style="animation:spinSlow 1s linear infinite;filter:drop-shadow(0 0 12px gold);">✦</div>
+    <div class="gate-icon" style="animation:skullPulse 1s ease-in-out infinite;filter:drop-shadow(0 0 12px gold);"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
     <div class="gate-sub" style="letter-spacing:3px;color:var(--gold-light);">Seal verified…</div>`;
   gateBox.classList.add('gold-pulse');
 
@@ -2188,15 +2188,222 @@ body,html{font-family:'Inter','Cairo',system-ui,sans-serif}
   .admin-toggle{padding:0 9px;font-size:13px;}
 }
 </style>
+<style id="ui-refresh">
+/* ══ 1. FIX: menu drifting left/right while scrolling ══ */
+html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;max-width:100%;}
+.app,.viewer-area{min-width:0;max-width:100%;}
+.sidebar{min-width:0;overflow:hidden;overscroll-behavior:contain;touch-action:pan-y;}
+.sidebar-inner{
+  overflow-x:hidden !important;overflow-y:auto;min-width:0;
+  overscroll-behavior:contain;touch-action:pan-y;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:var(--smoke) transparent;
+}
+.sidebar-inner *{min-width:0;}
+.sidebar-inner #chapterList,.chapter-item,.chapter-header,.sub-sections{max-width:100%;}
+.chapter-info,.chapter-name,.chapter-sub,.sub-btn{overflow-wrap:anywhere;word-break:break-word;}
+.chapter-actions{flex-wrap:wrap;padding:2px 12px 12px 52px;gap:6px;}
+.sub-sections{margin:0 12px 8px 52px;}
+.sub-btn{white-space:normal;}
+.add-section-row{flex-wrap:wrap;}
+.sidebar-head{padding:16px 18px 12px;}
+@media(max-width:768px){
+  .sidebar{
+    transform:translate3d(-100%,0,0);visibility:hidden;
+    transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s linear .3s;
+    box-shadow:none;will-change:transform;
+  }
+  .sidebar.mobile-open{
+    transform:translate3d(0,0,0);visibility:visible;
+    transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s;
+    box-shadow:12px 0 40px rgba(0,0,0,.6);
+  }
+  .app{width:100%;}
+}
+
+/* ══ 2. Sidebar polish ══ */
+.sidebar{background:linear-gradient(180deg,var(--panel),#0f1014);border-right:1px solid var(--border);}
+.sidebar-head{background:rgba(18,19,24,.92);backdrop-filter:blur(10px);}
+.sidebar-head h3{font-size:11px;letter-spacing:3px;color:var(--ash);font-weight:600;}
+.add-chapter-btn{font-size:10px;padding:6px 12px;border-radius:6px;letter-spacing:1px;}
+.home-btn{padding:14px 18px;gap:12px;}
+.home-icon{width:30px;height:30px;border-radius:8px;font-size:13px;}
+.home-label{font-size:11px;letter-spacing:2px;}
+.chapter-item{border-bottom:1px solid var(--border);}
+.chapter-btn{padding:14px 18px;gap:12px;align-items:center;}
+.chapter-btn::before{border-radius:0 3px 3px 0;}
+.chapter-btn:hover::before,.chapter-btn.active::before{width:3px;}
+.chapter-btn.active{background:linear-gradient(90deg,rgba(217,45,67,.16),rgba(217,45,67,.03));}
+.chapter-num{width:30px;height:30px;border-radius:8px;font-size:11px;margin-top:0;}
+.chapter-name{font-size:12px;letter-spacing:.6px;line-height:1.45;font-weight:600;text-transform:none;}
+.chapter-sub{font-size:10.5px;letter-spacing:.3px;margin-top:3px;line-height:1.4;}
+.chapter-pdf-badge{font-size:9px;letter-spacing:.5px;}
+.ch-action-btn{font-size:9px;padding:5px 9px;border-radius:5px;}
+.sub-sections{border-left:2px solid rgba(217,45,67,.35);border-radius:0 0 6px 0;background:rgba(0,0,0,.22);}
+.sub-btn{font-size:11px;letter-spacing:.3px;padding:10px 14px;text-transform:none;}
+.sub-btn.active-sub{background:rgba(217,45,67,.08);}
+.sub-page-num{font-size:10px;color:var(--ash);}
+
+/* ══ 3. Toolbar (controls) ══ */
+.viewer-controls{
+  display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;
+  padding:10px 18px;background:rgba(24,26,33,.92);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+}
+.viewer-controls .ctrl-sep{display:none;}
+.vc-group{
+  display:flex;align-items:center;gap:2px;padding:3px;
+  background:var(--dark);border:1px solid var(--border);border-radius:10px;
+}
+.ctrl-btn{
+  border:none;border-radius:7px;padding:8px 14px;min-height:34px;
+  font-size:11px;letter-spacing:.8px;font-weight:600;color:var(--ash);background:transparent;
+}
+.ctrl-btn:hover{background:rgba(255,255,255,.06);color:var(--white);border:none;}
+.ctrl-btn.active{background:var(--blood);color:#fff;box-shadow:0 2px 10px rgba(217,45,67,.35);}
+.ctrl-icon{width:36px;padding:0;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;}
+.zoom-val{min-width:54px;font-size:11px;letter-spacing:.5px;color:var(--white);font-weight:600;}
+#langToggleWrap{border-radius:10px;padding:3px;background:var(--dark);gap:2px;}
+.lang-tab{border-radius:7px;padding:8px 14px;font-size:11px;font-weight:600;letter-spacing:1px;}
+.lang-tab:first-child{border-right:none;}
+.lang-tab.active{background:var(--blood);color:#fff;}
+.page-jump{margin-left:auto;gap:8px;font-size:11px;letter-spacing:.5px;}
+.page-jump input{width:56px;padding:8px 6px;font-size:12px;border-radius:8px;background:var(--dark);}
+.page-jump .ctrl-btn{border:1px solid var(--smoke);background:var(--dark);}
+.page-jump .ctrl-btn:hover{border:1px solid var(--blood);}
+
+/* ══ 4. Floating page navigator (the only prev/next now) ══ */
+.scroll-nav{
+  gap:0;padding:5px;border-radius:999px;
+  background:rgba(14,15,19,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--border);box-shadow:0 10px 40px rgba(0,0,0,.55);
+}
+.scroll-arrow{
+  width:42px;height:42px;border-radius:50%;background:transparent;border:none;
+  font-size:14px;color:var(--white);
+}
+.scroll-arrow:hover{background:var(--blood);}
+.scroll-page-label{
+  background:transparent;border:none;height:42px;padding:0 16px;
+  font-size:12px;letter-spacing:.8px;color:var(--white);font-weight:600;text-transform:none;
+  font-variant-numeric:tabular-nums;
+}
+@media(max-width:768px){
+  .viewer-controls{justify-content:center;gap:8px;padding:8px 10px;}
+  .vc-group{gap:0;}
+  .ctrl-btn{padding:8px 11px;font-size:10px;min-height:34px;}
+  .ctrl-icon{width:36px;padding:0;}
+  .page-jump{margin-left:0;}
+  .scroll-arrow{width:44px;height:44px;}
+  .scroll-page-label{height:44px;padding:0 12px;font-size:11px;}
+}
+</style>
+<style id="skull-and-toggles">
+/* ══ Skull icon (replaces the ✦ shape everywhere) ══ */
+.sk{width:1em;height:1em;display:inline-block;fill:currentColor;vertical-align:-.125em;overflow:visible;}
+@keyframes skullPulse{
+  0%,100%{transform:scale(1);filter:drop-shadow(0 0 4px rgba(217,45,67,.35));}
+  50%{transform:scale(1.1);filter:drop-shadow(0 0 16px rgba(217,45,67,.85));}
+}
+.gate-icon{color:var(--blood);display:flex;justify-content:center;}
+.loading-skull{color:var(--blood);animation:skullPulse 1.6s ease-in-out infinite;font-size:44px;line-height:1;}
+.cover-skull{color:var(--white);opacity:.85;filter:drop-shadow(0 2px 14px rgba(0,0,0,.9)) drop-shadow(0 0 18px rgba(217,45,67,.5));}
+.stamp-check{color:var(--gold-light);display:flex;align-items:center;justify-content:center;}
+.book-symbol-left,.book-symbol-right{display:flex;align-items:center;justify-content:center;font-size:34px;opacity:.75;}
+.home-icon{color:var(--gold-light);}
+.home-icon .sk{width:17px;height:17px;}
+.drop-icon{color:var(--smoke);}
+
+/* ══ Animated hamburger → X ══ */
+.hamburger-btn{
+  position:relative;flex-direction:column;gap:5px;padding:0;
+  border:1px solid var(--border);border-radius:10px;background:var(--panel2);color:var(--white);
+  width:40px;height:40px;transition:background .25s,border-color .25s,transform .15s;
+}
+.hamburger-btn:hover{background:var(--panel3);border-color:var(--blood);}
+.hamburger-btn:active{transform:scale(.92);}
+.hb-bar{
+  display:block;width:18px;height:2px;border-radius:2px;background:currentColor;
+  transition:transform .35s cubic-bezier(.68,-.4,.27,1.4),opacity .2s,width .3s,background .25s;
+}
+.hamburger-btn .hb-bar:nth-child(2){width:12px;align-self:flex-start;margin-left:11px;}
+.hamburger-btn:hover .hb-bar:nth-child(2){width:18px;margin-left:0;}
+.hamburger-btn.is-open{background:var(--blood);border-color:var(--blood);}
+.hamburger-btn.is-open .hb-bar:nth-child(1){transform:translateY(7px) rotate(45deg);}
+.hamburger-btn.is-open .hb-bar:nth-child(2){opacity:0;transform:scaleX(0);}
+.hamburger-btn.is-open .hb-bar:nth-child(3){transform:translateY(-7px) rotate(-45deg);}
+
+/* ══ Sliding-pill segmented toggles (Single / All Pages, AR / EN) ══ */
+.vc-seg,#langToggleWrap{position:relative;isolation:isolate;}
+.vc-seg .pill,#langToggleWrap .pill{
+  position:absolute;z-index:-1;top:3px;bottom:3px;left:0;width:var(--w,0);
+  transform:translateX(var(--x,0));border-radius:7px;
+  background:linear-gradient(135deg,var(--crimson),var(--blood));
+  box-shadow:0 4px 14px rgba(217,45,67,.45);
+  transition:transform .35s cubic-bezier(.34,1.4,.5,1),width .35s cubic-bezier(.34,1.4,.5,1);
+}
+.vc-seg.has-pill .ctrl-btn.active,#langToggleWrap.has-pill .lang-tab.active{background:transparent;box-shadow:none;color:#fff;}
+.vc-seg .ctrl-btn,#langToggleWrap .lang-tab{position:relative;transition:color .25s;}
+.vc-seg .ctrl-btn:active,#langToggleWrap .lang-tab:active{transform:scale(.95);}
+.ctrl-icon:active{transform:scale(.88);}
+.zoom-val.bump{animation:zoomBump .3s ease;}
+@keyframes zoomBump{50%{transform:scale(1.25);color:var(--crimson);}}
+@media(prefers-reduced-motion:reduce){
+  .hb-bar,.pill,.loading-skull,.gate-icon,.cover-skull{transition:none !important;animation:none !important;}
+}
+</style>
+<script>
+/* keep hamburger icon + sliding pills in sync with existing UI code (no changes to its logic) */
+(function(){
+  function syncPill(group,btnSel){
+    if(!group) return;
+    var pill=group.querySelector('.pill');
+    if(!pill){pill=document.createElement('span');pill.className='pill';group.insertBefore(pill,group.firstChild);}
+    var a=group.querySelector(btnSel+'.active');
+    if(!a||!a.offsetWidth) return;
+    group.style.setProperty('--x',a.offsetLeft+'px');
+    group.style.setProperty('--w',a.offsetWidth+'px');
+    group.classList.add('has-pill');
+  }
+  function syncAll(){
+    syncPill(document.querySelector('.vc-seg'),'.ctrl-btn');
+    syncPill(document.getElementById('langToggleWrap'),'.lang-tab');
+  }
+  function init(){
+    var sb=document.querySelector('.sidebar'),hb=document.getElementById('hamburgerBtn');
+    if(sb&&hb){
+      var sync=function(){var o=sb.classList.contains('mobile-open');hb.classList.toggle('is-open',o);hb.setAttribute('aria-expanded',o);};
+      new MutationObserver(sync).observe(sb,{attributes:true,attributeFilter:['class']});sync();
+    }
+    var obs=new MutationObserver(function(){requestAnimationFrame(syncAll);});
+    ['.vc-seg','#langToggleWrap'].forEach(function(q){
+      var g=document.querySelector(q);
+      if(g) obs.observe(g,{attributes:true,subtree:true,attributeFilter:['class']});
+    });
+    var vc=document.getElementById('viewerControls');
+    if(vc) new MutationObserver(function(){requestAnimationFrame(syncAll);}).observe(vc,{attributes:true,attributeFilter:['style']});
+    window.addEventListener('resize',syncAll);
+    if(document.fonts&&document.fonts.ready) document.fonts.ready.then(syncAll);
+    var zv=document.getElementById('zoomVal');
+    if(zv) new MutationObserver(function(){zv.classList.remove('bump');void zv.offsetWidth;zv.classList.add('bump');}).observe(zv,{childList:true,characterData:true,subtree:true});
+    syncAll();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
+})();
+</script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="skullIcon" viewBox="0 0 64 64">
+    <path fill="currentColor" fill-rule="evenodd" d="M32 4C17.6 4 8 13.6 8 27c0 7.6 3.3 13.2 8 16.6V52c0 2.2 1.8 4 4 4h3v-5h3v5h4v-5h4v5h4v-5h3v5h3c2.2 0 4-1.8 4-4v-8.4c4.7-3.4 8-9 8-16.6C56 13.6 46.4 4 32 4zM20 23a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM44 23a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM32 36l-4 8h8z"/>
+  </symbol>
+</svg>
 
 <!-- ACCESS GATE — shown until auth + purchase verified -->
 <div id="accessGate" style="display:none;">
   <div class="gate-skull-logo">How To Rebirth</div>
   <div class="gate-box">
     <div id="gateMsg">
-      <div class="gate-icon" style="animation:spinSlow 2s linear infinite;">✦</div>
+      <div class="gate-icon" style="animation:skullPulse 1.8s ease-in-out infinite;"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
       <div class="gate-sub" style="letter-spacing:3px;">Verifying your access…</div>
     </div>
   </div>
@@ -2207,15 +2414,15 @@ body,html{font-family:'Inter','Cairo',system-ui,sans-serif}
 <div id="grantedOverlay">
   <div class="stamp-wrap" id="stampWrap" style="display:none;">
     <div class="stamp-ring"></div>
-    <div class="stamp-check">✦</div>
+    <div class="stamp-check"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
   </div>
   <div class="book-wrap" id="bookWrap" style="display:none;">
     <div class="book-cover-left" id="bookLeft">
-      <div class="book-symbol-left">✦</div>
+      <div class="book-symbol-left"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
     </div>
     <div class="book-spine"></div>
     <div class="book-cover-right" id="bookRight">
-      <div class="book-symbol-right">✦</div>
+      <div class="book-symbol-right"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
     </div>
     <div class="book-glow" id="bookGlow"></div>
   </div>
@@ -2231,14 +2438,14 @@ body,html{font-family:'Inter','Cairo',system-ui,sans-serif}
 
 <!-- LOADING -->
 <div class="loading-overlay" id="loadingOverlay">
-  <div class="loading-skull">✦</div>
+  <div class="loading-skull"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
   <div class="loading-bar-wrap"><div class="loading-bar" id="loadingBar"></div></div>
   <div class="loading-txt" id="loadingTxt">Loading PDF...</div>
 </div>
 
 <!-- TOPBAR -->
 <div class="topbar">
-  <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleMobileSidebar()" title="Chapters">☰</button>
+  <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleMobileSidebar()" title="Chapters" aria-label="Chapters menu" aria-expanded="false"><span class="hb-bar"></span><span class="hb-bar"></span><span class="hb-bar"></span></button>
   <button class="topbar-btn" onclick="window.location.href='/courses'" title="Back to Course Page" style="gap:6px;flex-shrink:0;">← Back</button>
   <div class="topbar-divider"></div>
   <div class="course-title-bar" id="courseTitle">How To Rebirth — Course Viewer</div>
@@ -2267,7 +2474,7 @@ body,html{font-family:'Inter','Cairo',system-ui,sans-serif}
     <div class="sidebar-inner" id="sidebarInner">
       <!-- HOME / COVER button -->
       <button class="home-btn active" id="homeBtn" onclick="goHome()">
-        <div class="home-icon">✦</div>
+        <div class="home-icon"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
         <div class="home-label">Cover</div>
       </button>
       <div id="chapterList"></div>
@@ -2277,22 +2484,15 @@ body,html{font-family:'Inter','Cairo',system-ui,sans-serif}
   <!-- PDF VIEWER -->
   <div class="viewer-area" id="viewerArea">
     <div class="viewer-controls" id="viewerControls" style="display:none;">
-      <div class="vc-group">
-        <button class="ctrl-btn" onclick="prevPage()">◀ Prev</button>
-        <button class="ctrl-btn" onclick="nextPage()">Next ▶</button>
-      </div>
-      <div class="ctrl-sep"></div>
-      <div class="vc-group">
-        <button class="ctrl-btn" onclick="zoom(-0.25)">−</button>
+      <div class="vc-group vc-zoom" role="group" aria-label="Zoom">
+        <button class="ctrl-btn ctrl-icon" onclick="zoom(-0.25)" aria-label="Zoom out">−</button>
         <div class="zoom-val" id="zoomVal">100%</div>
-        <button class="ctrl-btn" id="zoomInBtn" onclick="zoom(0.25)">+</button>
+        <button class="ctrl-btn ctrl-icon" id="zoomInBtn" onclick="zoom(0.25)" aria-label="Zoom in">+</button>
       </div>
-      <div class="ctrl-sep"></div>
-      <div class="vc-group">
+      <div class="vc-group vc-seg" role="group" aria-label="View mode">
         <button class="ctrl-btn active" id="btnSingle" onclick="setViewMode('single')">Single</button>
         <button class="ctrl-btn" id="btnAll" onclick="setViewMode('all')">All Pages</button>
       </div>
-      <div class="ctrl-sep"></div>
       <div id="langToggleWrap">
         <button class="lang-tab active" id="langTabAr" onclick="switchLang('ar')">AR</button>
         <button class="lang-tab" id="langTabEn" onclick="switchLang('en')">EN</button>
@@ -2310,7 +2510,7 @@ body,html{font-family:'Inter','Cairo',system-ui,sans-serif}
         <img class="cover-bg-img" id="coverBgImg" src="" alt="">
         <div class="cover-vignette"></div>
         <div class="cover-content">
-          <div class="cover-skull">✦</div>
+          <div class="cover-skull"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
           <div class="cover-title" id="coverTitle">How To Rebirth</div>
           <div class="cover-sub">Select a Chapter to Begin</div>
           <div class="cover-hint">Choose a chapter from the sidebar to open your course</div>
@@ -2325,7 +2525,7 @@ body,html{font-family:'Inter','Cairo',system-ui,sans-serif}
               <button class="star-btn" data-star="5" onclick="submitRating(5)" onmouseover="hoverStars(5)" onmouseout="resetStarHover()">★</button>
             </div>
             <div class="cover-rating-summary" id="ratingSummary">Be the first to rate!</div>
-            <div class="cover-rating-thanks" id="ratingThanks">✦ Thank you for your rating!</div>
+            <div class="cover-rating-thanks" id="ratingThanks">💀 Thank you for your rating!</div>
           </div>
 
           <div class="cover-upload-area admin-only" id="coverUploadArea">
@@ -2338,7 +2538,7 @@ body,html{font-family:'Inter','Cairo',system-ui,sans-serif}
       </div>
       <!-- DROP ZONE (hidden, kept for compat) -->
       <div class="drop-zone" id="dropZone" style="display:none;">
-        <div class="drop-icon">✦</div>
+        <div class="drop-icon"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
         <div class="drop-text">No PDF loaded</div>
         <div class="drop-sub">Select a chapter from the sidebar<br>and attach a PDF to it via "📂 Attach PDFs button"</div>
       </div>
@@ -2891,7 +3091,7 @@ async function submitRating(stars) {
 
     // Refresh the aggregate summary
     await loadRatingSummary();
-    showToast('✦ Rating saved!');
+    showToast('💀 Rating saved!');
   } catch(e) {
     showToast('⚠ Could not save: ' + (e?.code || e?.message || e));
     console.error('submitRating error:', e);
@@ -3003,7 +3203,7 @@ function buildSidebar() {
 
   if (!visibleChapters.length) {
     list.innerHTML = `<div style="padding:28px 18px;text-align:center;">
-      <div style="font-size:28px;opacity:.1;margin-bottom:10px;">✦</div>
+      <div style="font-size:28px;opacity:.1;margin-bottom:10px;"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
       <p style="font-size:8px;letter-spacing:3px;color:var(--smoke);text-transform:uppercase;line-height:2;">${window.IS_ADMIN ? 'No chapters yet.<br>Click + Add to create one.' : 'No chapters available yet.'}</p>
     </div>`;
     return;
@@ -3384,7 +3584,7 @@ function renderPdfManager() {
 
   if (!keys.length) {
     body.innerHTML = heading + `<div class="pdf-manager-empty">
-      No ${pdfManagerTargetChId ? (pdfManagerTargetLang === 'en' ? 'English' : 'Arabic') + ' ' : ''}PDFs uploaded yet.<br><strong>Use the upload button below ✦</strong>
+      No ${pdfManagerTargetChId ? (pdfManagerTargetLang === 'en' ? 'English' : 'Arabic') + ' ' : ''}PDFs uploaded yet.<br><strong>Use the upload button below <svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></strong>
     </div>`;
     return;
   }
@@ -3779,7 +3979,7 @@ function prevPage() {
   if (viewMode === 'all') {
     updateUI();
     const el = document.getElementById(`pageContainer_${currentPage}`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollPageIntoWrap(el, true);
   } else {
     renderCurrentView();
     scrollToTop();
@@ -3791,7 +3991,7 @@ function nextPage() {
   if (viewMode === 'all') {
     updateUI();
     const el = document.getElementById(`pageContainer_${currentPage}`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollPageIntoWrap(el, true);
   } else {
     renderCurrentView();
     scrollToTop();
@@ -3802,7 +4002,7 @@ function jumpToPdfPage(page, animate) {
   currentPage = Math.max(1, Math.min(page, totalPages));
   if (viewMode === 'all') {
     const el = document.getElementById(`pageContainer_${currentPage}`);
-    if (el) el.scrollIntoView({ behavior: animate ? 'smooth' : 'auto', block: 'start' });
+    scrollPageIntoWrap(el, !!animate);
   } else {
     renderCurrentView();
     if (animate) scrollToTop();
@@ -3812,6 +4012,14 @@ function jumpToPdfPage(page, animate) {
 function jumpToPage() {
   const val = parseInt(document.getElementById('pageJumpInput').value);
   if (val >= 1 && val <= totalPages) jumpToPdfPage(val, true);
+}
+function scrollPageIntoWrap(el, smooth) {
+  // Scroll only the canvas wrapper, vertically. scrollIntoView() can also shift
+  // outer containers (the page, the drawer) sideways, which made the menu drift.
+  const wrap = document.getElementById('canvasWrap');
+  if (!wrap || !el) return;
+  const top = el.getBoundingClientRect().top - wrap.getBoundingClientRect().top + wrap.scrollTop - 12;
+  wrap.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'instant' });
 }
 function scrollToTop() {
   document.getElementById('canvasWrap').scrollTo({ top: 0, behavior: 'smooth' });
@@ -3996,6 +4204,7 @@ function closeConfirm() {
 // ══ MOBILE SIDEBAR ══
 function toggleMobileSidebar() {
   const sidebar = document.querySelector('.sidebar');
+  sidebar.scrollLeft = 0; document.getElementById('sidebarInner').scrollLeft = 0;
   const overlay = document.getElementById('sidebarOverlay');
   const isOpen  = sidebar.classList.contains('mobile-open');
   if (isOpen) {
