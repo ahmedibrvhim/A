@@ -1165,20 +1165,38 @@ input.hidden-file{display:none;}
   position:relative;overflow:hidden;
   background:var(--dark);
 }
-.cover-bg-img{
-  position:absolute;inset:0;
-  width:100%;height:100%;
+/* Blurred copy of the cover fills the whole screen; the sharp cover sits on top at its natural proportions (never stretched) */
+.cover-bg-blur{
+  position:absolute;inset:-60px;
+  width:calc(100% + 120px);height:calc(100% + 120px);
   object-fit:cover;
+  filter:blur(38px) saturate(1.4) brightness(.7);
   opacity:0;
   transition:opacity 1.2s ease;
   pointer-events:none;
 }
+.cover-bg-blur.loaded{ opacity:1; }
+.cover-bg-img{
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  object-fit:contain;
+  opacity:0;
+  transition:opacity 1.2s ease;
+  pointer-events:none;
+  /* soft blood-red glow along the cover's own edge so it melts into the blur */
+  filter:drop-shadow(0 0 28px rgba(139,0,0,.7)) drop-shadow(0 0 70px rgba(90,0,0,.55));
+}
 .cover-bg-img.loaded{ opacity:.9; }
+.cover-screen::before{            /* blood-red glow to match the site's vibe */
+  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 55%, rgba(139,0,0,.28) 0%, rgba(60,0,0,.18) 45%, rgba(6,6,6,.45) 100%);
+  mix-blend-mode:screen;
+}
 .cover-vignette{
   position:absolute;inset:0;
   background:
-    radial-gradient(ellipse at center, transparent 45%, rgba(6,6,6,.6) 100%);
-  pointer-events:none;
+    radial-gradient(ellipse at center, transparent 40%, rgba(6,6,6,.75) 100%);
+  pointer-events:none;z-index:1;
 }
 .cover-content{
   position:relative;z-index:2;
@@ -2273,6 +2291,7 @@ body,html{font-family:'Inter','Cairo',system-ui,sans-serif}
     <div class="canvas-wrap" id="canvasWrap">
       <!-- COVER SCREEN (shown when no chapter selected) -->
       <div class="cover-screen" id="coverScreen">
+        <img class="cover-bg-blur" id="coverBlurImg" src="" alt="" aria-hidden="true">
         <img class="cover-bg-img" id="coverBgImg" src="" alt="">
         <div class="cover-vignette"></div>
         <div class="cover-content">
@@ -2516,7 +2535,7 @@ let state = defaultMeta();
 let pdfDoc = null;
 let currentPage = 1;
 let totalPages  = 0;
-let zoomLevel   = 1.2;
+let zoomLevel   = 1;   // 100% = the PDF's own size
 let viewMode    = 'single';
 let activeChapterId = null;
 let chapterModalMode = 'add';
@@ -2673,6 +2692,19 @@ function compressImageToDataUrl(file, maxSide = 1600) {
     im.src = url;
   });
 }
+
+// Keep the blurred background copy in sync with the sharp cover image (covers load, upload and remove paths)
+(function syncCoverBlur() {
+  const img = document.getElementById('coverBgImg'), blur = document.getElementById('coverBlurImg');
+  if (!img || !blur) return;
+  const sync = () => {
+    const src = img.getAttribute('src') || '';
+    if (blur.getAttribute('src') !== src) blur.setAttribute('src', src);
+    blur.classList.toggle('loaded', img.classList.contains('loaded') && !!src);
+  };
+  new MutationObserver(sync).observe(img, { attributes: true, attributeFilter: ['src', 'class'] });
+  sync();
+})();
 
 async function loadCoverImage() {
   const img = document.getElementById('coverBgImg');
@@ -3558,6 +3590,7 @@ function loadPdfFromDataUrl(dataUrl) {
         pdfDoc      = pdf;
         totalPages  = pdf.numPages;
         currentPage = 1;
+        zoomLevel = 1; document.getElementById('zoomVal').textContent = '100%';   // every PDF starts at 100%
         document.getElementById('viewerControls').style.display = 'flex';
         document.getElementById('scrollNav').style.display = 'flex';
         document.getElementById('dropZone').style.display = 'none';
