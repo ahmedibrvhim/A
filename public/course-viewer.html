@@ -3118,6 +3118,19 @@ html[data-vlang="ar"] .sb-lang-text{font-size:12px;letter-spacing:0 !important;}
 html[data-vlang="ar"] .sub-sections{border-left:none;border-right:2px solid rgba(217,45,67,.35);border-radius:0 0 0 6px;}
 .chapter-item.ch-hidden{opacity:.9;border-style:dashed;}
 </style>
+<style id="topbar-admin-and-cards">
+/* Phone: menu button fixed on the LEFT in both languages; page counter + Admin gear on the right */
+@media(max-width:768px){
+  html[data-vlang] .topbar{flex-direction:row !important;direction:ltr;}
+  html[data-vlang] .topbar-right{direction:ltr;}
+  html[data-vlang] .admin-menu{left:auto;right:max(10px, env(safe-area-inset-right));}
+}
+/* Chapter cards: on the cover every chapter is clearly outlined ("pick one"); once one is open, only that one stays outlined */
+.sidebar:has(.home-btn.active) .chapter-item{border-color:rgba(217,45,67,.45);background:rgba(217,45,67,.03);}
+.sidebar:has(.home-btn.active) .chapter-item:hover{border-color:var(--crimson);background:rgba(217,45,67,.07);}
+.sidebar:not(:has(.home-btn.active)) .chapter-item{border-color:#1c1c1c;}
+.sidebar:not(:has(.home-btn.active)) .chapter-item:has(.chapter-btn.active){border-color:var(--crimson);border-width:1.5px;}
+</style>
 <style id="rtl-mirror">
 /* ══ Sidebar side follows the language, like the homepage drawer:
    Arabic → sidebar on the LEFT, English → sidebar on the RIGHT.
