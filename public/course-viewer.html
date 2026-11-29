@@ -3078,6 +3078,30 @@ html[data-vlang="ar"] .chapter-info,html[data-vlang="ar"] .chapter-name,html[dat
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
 })();
 </script>
+<style id="rtl-mirror">
+/* ══ Arabic: mirror the whole viewer shell like the main site (sidebar on the right, top bar reversed).
+   The PDF area itself stays left-to-right so pages/scrolling behave exactly as before. ══ */
+html[data-vlang="ar"] .app{direction:rtl;}
+html[data-vlang="ar"] .viewer-area{direction:ltr;}
+html[data-vlang="ar"] .topbar{direction:rtl;}
+html[data-vlang="ar"] .sidebar{border-right:none;border-left:1px solid var(--border);}
+html[data-vlang="ar"] .chapter-btn,html[data-vlang="ar"] .home-btn{text-align:right;}
+html[data-vlang="ar"] .chapter-btn::before,html[data-vlang="ar"] .home-btn::before{left:auto;right:0;}
+html[data-vlang="ar"] .sub-sections{border-left:none;border-right:2px solid rgba(217,45,67,.35);border-radius:0 0 0 6px;margin:0 60px 10px 18px;}
+html[data-vlang="ar"] .chapter-actions{padding:2px 60px 12px 18px;}
+html[data-vlang="ar"] .add-section-row{padding:8px 10px 8px 0;}
+html[data-vlang="ar"] .chapter-btn.active{background:linear-gradient(270deg,rgba(217,45,67,.16),rgba(217,45,67,.03));}
+html[data-vlang="ar"] .scroll-nav{transform:translateX(calc(-50% - var(--sidebar-w)/2));}
+html[data-vlang="ar"] .toast{transform:translateX(calc(-50% - var(--sidebar-w)/2)) translateY(20px);}
+html[data-vlang="ar"] .toast.show{transform:translateX(calc(-50% - var(--sidebar-w)/2)) translateY(0);}
+@media(max-width:768px){
+  html[data-vlang="ar"] .sidebar{left:auto;right:0;border-left:none;transform:translate3d(100%,0,0);}
+  html[data-vlang="ar"] .sidebar.mobile-open{transform:translate3d(0,0,0);box-shadow:-12px 0 40px rgba(0,0,0,.6);}
+  html[data-vlang="ar"] .scroll-nav{transform:translateX(-50%);}
+  html[data-vlang="ar"] .toast{transform:translateX(-50%) translateY(20px);}
+  html[data-vlang="ar"] .toast.show{transform:translateX(-50%) translateY(0);}
+}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
