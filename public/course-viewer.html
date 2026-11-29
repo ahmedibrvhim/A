@@ -150,6 +150,9 @@
       'ch.name.ph': 'e.g. The Death of the Old Self',
       'ch.desc': 'Description / Subtitle',
       'ch.desc.ph': 'e.g. Identity & Letting Go',
+      'ch.lang.ar': 'Arabic',
+      'ch.lang.en': 'English',
+      'ch.lang.note': 'Fill both languages. If one is left empty, the other is shown instead.',
       'btn.cancel': 'Cancel',
       'btn.save': 'Save',
       'confirm.title': 'Confirm',
@@ -370,6 +373,9 @@
       'ch.name.ph': 'مثال: موت الذات القديمة',
       'ch.desc': 'الوصف / العنوان الفرعي',
       'ch.desc.ph': 'مثال: الهوية والتخلّي',
+      'ch.lang.ar': 'العربية',
+      'ch.lang.en': 'الإنجليزية',
+      'ch.lang.note': 'املأ اللغتين. إذا تُرك أحدهما فارغاً يظهر الآخر بدلاً منه.',
       'btn.cancel': 'إلغاء',
       'btn.save': 'حفظ',
       'confirm.title': 'تأكيد',
@@ -510,7 +516,10 @@
     }
     RTL_SEL.forEach(function (s) { q(s, function (e) { e.setAttribute('dir', ar ? 'rtl' : 'ltr'); }); });
     root.lang = VI.lang;
-    var b = document.getElementById('siteLangBtnLabel'); if (b) b.textContent = t('site.lang.btn');
+    var seg = document.getElementById('sbLangSeg');
+    if (seg) { seg.setAttribute('data-active', VI.lang);
+      var os = seg.querySelectorAll('.sb-lang-opt');
+      for (var k = 0; k < os.length; k++) { var on = os[k].getAttribute('data-l') === VI.lang; os[k].classList.toggle('active', on); os[k].setAttribute('aria-pressed', on ? 'true' : 'false'); } }
   };
 
   VI.setLang = function (l) {
@@ -2697,7 +2706,7 @@ body,html{font-family:'Inter','Cairo',system-ui,sans-serif}
   .topbar-right{margin-left:auto;gap:6px;}
   .topbar-btn{white-space:nowrap;flex-shrink:0;}
   .page-indicator{font-size:8px;letter-spacing:1px;}
-  .fullscreen-btn{width:32px;height:32px;flex-shrink:0;}
+  .fullscreen-btn{display:none !important;}
 
   /* admin tools collapse into a dropdown */
   .admin-toggle{display:flex;height:32px;padding:0 10px;gap:5px;font-size:9px;letter-spacing:1px;}
@@ -2965,7 +2974,40 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 }
 .ctrl-icon:active{background:var(--blood);color:#fff;}
 <style id="i18n-and-notices">
-/* ── Website-language button ── */
+
+/* ── Chapter modal: language blocks ── */
+.ch-lang-block{border:1px solid var(--border);border-radius:10px;padding:12px 12px 0;margin-bottom:12px;background:rgba(255,255,255,.015);}
+.ch-lang-tag{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold-light);margin-bottom:10px;}
+.ch-lang-note{font-size:11px;color:var(--ash);margin:-2px 0 12px;line-height:1.5;}
+#chapterModal .modal{max-height:92vh;overflow-y:auto;}
+/* ── Sidebar language switcher ── */
+.sb-lang{flex-shrink:0;padding:14px 18px 16px;border-bottom:1px solid var(--border);
+  background:radial-gradient(120% 140% at 0% 0%,rgba(220,20,60,.10),transparent 60%),rgba(255,255,255,.012);}
+.sb-lang-label{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--ash);}
+.sb-lang-globe{width:22px;height:22px;border-radius:7px;display:flex;align-items:center;justify-content:center;
+  background:rgba(139,0,0,.15);border:1px solid rgba(139,0,0,.4);color:var(--crimson);flex:none;}
+.sb-lang-globe svg{width:13px;height:13px;transition:transform .6s cubic-bezier(.2,.8,.2,1);}
+.sb-lang:hover .sb-lang-globe svg{transform:rotate(180deg);}
+.sb-lang-seg{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;gap:2px;border-radius:12px;isolation:isolate;
+  background:var(--dark);border:1px solid var(--border);box-shadow:inset 0 2px 8px rgba(0,0,0,.55);}
+.sb-lang-thumb{position:absolute;z-index:-1;top:4px;bottom:4px;left:4px;width:calc(50% - 5px);border-radius:9px;
+  background:linear-gradient(135deg,#e0233f,#8b0000);
+  box-shadow:0 4px 16px rgba(220,20,60,.38),inset 0 1px 0 rgba(255,255,255,.22);
+  transform:translateX(0);transition:transform .38s cubic-bezier(.3,1.35,.5,1);}
+.sb-lang-seg[data-active="en"] .sb-lang-thumb{transform:translateX(calc(100% + 2px));}
+.sb-lang-opt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:44px;padding:5px 6px;
+  background:none;border:none;border-radius:9px;color:var(--ash);cursor:pointer;font-family:'Inter','Cairo',sans-serif;transition:color .25s,transform .15s;}
+.sb-lang-opt:hover{color:var(--white);}
+.sb-lang-opt:active{transform:scale(.95);}
+.sb-lang-opt:focus-visible{outline:2px solid var(--crimson);outline-offset:1px;}
+.sb-lang-opt.active{color:#fff;}
+.sb-lang-code{font-size:9px;font-weight:700;letter-spacing:2px;opacity:.65;}
+.sb-lang-name{font-size:14px;font-weight:600;line-height:1.2;}
+.sb-lang-opt[data-l="ar"] .sb-lang-name{font-family:'Cairo','Inter',sans-serif;}
+html[data-vlang="ar"] .sb-lang-label{letter-spacing:0 !important;font-size:12px;}
+html[data-vlang="ar"] .sb-lang-code{letter-spacing:2px !important;}
+@media(prefers-reduced-motion:reduce){.sb-lang-thumb,.sb-lang-globe svg{transition:none;}}
+/* (old topbar website-language button removed) */
 .site-lang-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;font-size:11px;font-weight:600;letter-spacing:.4px;white-space:nowrap;}
 .site-lang-btn svg{width:15px;height:15px;flex:none;}
 @media(max-width:480px){.site-lang-btn{padding:0 8px;font-size:10px;gap:4px;}.site-lang-btn svg{width:14px;height:14px;}}
@@ -3103,7 +3145,6 @@ html[data-vlang="ar"] .chapter-info,html[data-vlang="ar"] .chapter-name,html[dat
         <button class="add-vid-btn admin-only" id="warmUpAllBtn" onclick="warmUpAllVideos();closeAdminMenu()" title="Ping Drive to start transcoding all uploaded videos so they load faster for students" data-i18n-title="tb.warm.title" data-i18n="tb.warm">⚙ Warm Up All Videos</button>
       </div>
     </div>
-    <button class="topbar-btn site-lang-btn" id="siteLangBtn" type="button" onclick="VI.toggle()" title="Website language" data-i18n-title="site.lang.title" aria-label="Website language" data-i18n-aria="site.lang.title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span id="siteLangBtnLabel">العربية</span></button>
     <button class="fullscreen-btn" onclick="toggleFullscreen()" title="Fullscreen" data-i18n-title="tb.fullscreen">⛶</button>
   </div>
 </div>
@@ -3114,6 +3155,17 @@ html[data-vlang="ar"] .chapter-info,html[data-vlang="ar"] .chapter-name,html[dat
   <!-- SIDEBAR -->
   <div class="sidebar">
     <button class="sidebar-back-btn" onclick="window.location.href='/courses'" title="Back to Course Page" data-i18n-title="sb.back" aria-label="Back to Course Page" data-i18n-aria="sb.back"><span aria-hidden="true" class="back-arrow">←</span> <span data-i18n="sb.back">Back to Course Page</span></button>
+    <div class="sb-lang" id="sbLang" role="group" aria-label="Website language" data-i18n-aria="site.lang.title">
+      <div class="sb-lang-label">
+        <span class="sb-lang-globe" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+        <span data-i18n="site.lang.title">Website language</span>
+      </div>
+      <div class="sb-lang-seg" id="sbLangSeg" dir="ltr">
+        <span class="sb-lang-thumb" aria-hidden="true"></span>
+        <button type="button" class="sb-lang-opt" data-l="ar" onclick="VI.setLang('ar')" lang="ar"><span class="sb-lang-code">AR</span><span class="sb-lang-name">العربية</span></button>
+        <button type="button" class="sb-lang-opt" data-l="en" onclick="VI.setLang('en')" lang="en"><span class="sb-lang-code">EN</span><span class="sb-lang-name">English</span></button>
+      </div>
+    </div>
     <div class="sidebar-head">
       <h3 data-i18n="sb.chapters">Chapters</h3>
       <button class="add-chapter-btn admin-only" onclick="openAddChapterModal()" data-i18n="sb.add">+ Add</button>
@@ -3228,14 +3280,21 @@ html[data-vlang="ar"] .chapter-info,html[data-vlang="ar"] .chapter-name,html[dat
 <div class="modal-overlay" id="chapterModal">
   <div class="modal">
     <h2 id="chapterModalTitle" data-i18n="ch.add">Add Chapter</h2>
-    <div class="modal-field">
-      <label data-i18n="ch.name">Chapter Name</label>
-      <input type="text" id="chModalName" placeholder="e.g. The Death of the Old Self" data-i18n-ph="ch.name.ph">
+    <div class="ch-lang-block">
+      <div class="ch-lang-tag">🇪🇬 <span data-i18n="ch.lang.ar">Arabic</span></div>
+      <div class="modal-field"><label data-i18n="ch.name">Chapter Name</label>
+        <input type="text" id="chModalNameAr" dir="rtl" lang="ar" placeholder="مثال: موت الذات القديمة"></div>
+      <div class="modal-field"><label data-i18n="ch.desc">Description / Subtitle</label>
+        <input type="text" id="chModalDescAr" dir="rtl" lang="ar" placeholder="مثال: الهوية والتخلّي"></div>
     </div>
-    <div class="modal-field">
-      <label data-i18n="ch.desc">Description / Subtitle</label>
-      <input type="text" id="chModalDesc" placeholder="e.g. Identity & Letting Go" data-i18n-ph="ch.desc.ph">
+    <div class="ch-lang-block">
+      <div class="ch-lang-tag">🇬🇧 <span data-i18n="ch.lang.en">English</span></div>
+      <div class="modal-field"><label data-i18n="ch.name">Chapter Name</label>
+        <input type="text" id="chModalNameEn" dir="ltr" lang="en" placeholder="e.g. The Death of the Old Self"></div>
+      <div class="modal-field"><label data-i18n="ch.desc">Description / Subtitle</label>
+        <input type="text" id="chModalDescEn" dir="ltr" lang="en" placeholder="e.g. Identity & Letting Go"></div>
     </div>
+    <p class="ch-lang-note" data-i18n="ch.lang.note">Fill both languages. If one is left empty, the other is shown instead.</p>
     <div class="modal-actions">
       <button class="modal-btn" onclick="closeChapterModal()" data-i18n="btn.cancel">Cancel</button>
       <button class="modal-btn primary" onclick="saveChapterModal()" data-i18n="btn.save">Save</button>
@@ -3847,6 +3906,14 @@ function goHome() {
 }
 
 // ══ SIDEBAR BUILD ══
+
+/* ── Per-language chapter text ──
+   New optional fields on each chapter: nameAr / nameEn / descAr / descEn.
+   Old chapters (only name/desc) keep working: that text is shown in both languages until translated. */
+function _hasArabic(str){ return /[\u0600-\u06FF]/.test(str || ''); }
+function chName(ch){ const L = VI.lang === 'ar' ? 'Ar' : 'En'; return (ch['name'+L] || '').trim() || (ch.name || ''); }
+function chDesc(ch){ const L = VI.lang === 'ar' ? 'Ar' : 'En'; return (ch['desc'+L] || '').trim() || (ch.desc || ''); }
+
 function buildSidebar() {
   const list = document.getElementById('chapterList');
 
@@ -3886,8 +3953,8 @@ function buildSidebar() {
           onclick="chapterClick('${ch.id}')">
           <div class="chapter-num">${romanNum}</div>
           <div class="chapter-info">
-            <div class="chapter-name">${escHtml(ch.name)}${ch.hidden && window.IS_ADMIN ? '<span class="ch-hidden-badge">' + vt('sb.hidden') + '</span>' : ''}</div>
-            <div class="chapter-sub">${escHtml(ch.desc)}</div>
+            <div class="chapter-name">${escHtml(chName(ch))}${ch.hidden && window.IS_ADMIN ? '<span class="ch-hidden-badge">' + vt('sb.hidden') + '</span>' : ''}</div>
+            <div class="chapter-sub">${escHtml(chDesc(ch))}</div>
             ${arBadge}${enBadge}
           </div>
         </button>
@@ -3943,7 +4010,7 @@ function toggleChapterVisibility(id) {
   ch.hidden = !ch.hidden;
   saveState();
   buildSidebar();
-  showToast(ch.hidden ? vt('t.ch.hidden',{name:ch.name}) : vt('t.ch.visible',{name:ch.name}));
+  showToast(ch.hidden ? vt('t.ch.hidden',{name:chName(ch)}) : vt('t.ch.visible',{name:chName(ch)}));
 }
 
 function toRoman(n) {
@@ -4068,14 +4135,25 @@ function _updateLangToggleUI(ch, lang) {
 let _pendingLangPage = null;   // (kept for compatibility — language switching no longer reloads)
 
 // ══ ADD / EDIT CHAPTER MODAL ══
+function _chFields(v){
+  const g = id => document.getElementById(id);
+  if (v) {
+    // legacy chapters only have name/desc: put that text in the box that matches its script
+    const lAr = _hasArabic(v.name), dAr = _hasArabic(v.desc);
+    g('chModalNameAr').value = v.nameAr || (lAr ? v.name : '') || '';
+    g('chModalNameEn').value = v.nameEn || (!lAr ? v.name : '') || '';
+    g('chModalDescAr').value = v.descAr || (dAr ? v.desc : '') || '';
+    g('chModalDescEn').value = v.descEn || (!dAr && v.desc ? v.desc : '') || '';
+  } else ['NameAr','NameEn','DescAr','DescEn'].forEach(k => g('chModal'+k).value = '');
+}
 function openAddChapterModal() {
   chapterModalMode = 'add';
   chapterModalEditId = null;
   VI.set(document.getElementById('chapterModalTitle'),'ch.add');
-  document.getElementById('chModalName').value = '';
-  document.getElementById('chModalDesc').value = '';
+  _chFields(null);
   document.getElementById('chapterModal').classList.add('open');
-  setTimeout(() => document.getElementById('chModalName').focus(), 100);
+  const first = VI.lang === 'ar' ? 'chModalNameAr' : 'chModalNameEn';
+  setTimeout(() => document.getElementById(first).focus(), 100);
 }
 
 function openEditChapterModal(id) {
@@ -4084,10 +4162,10 @@ function openEditChapterModal(id) {
   chapterModalMode = 'edit';
   chapterModalEditId = id;
   VI.set(document.getElementById('chapterModalTitle'),'ch.edit');
-  document.getElementById('chModalName').value = ch.name;
-  document.getElementById('chModalDesc').value = ch.desc;
+  _chFields(ch);
   document.getElementById('chapterModal').classList.add('open');
-  setTimeout(() => document.getElementById('chModalName').focus(), 100);
+  const first = VI.lang === 'ar' ? 'chModalNameAr' : 'chModalNameEn';
+  setTimeout(() => document.getElementById(first).focus(), 100);
 }
 
 function closeChapterModal() {
@@ -4095,22 +4173,26 @@ function closeChapterModal() {
 }
 
 function saveChapterModal() {
-  const name = document.getElementById('chModalName').value.trim();
-  const desc = document.getElementById('chModalDesc').value.trim();
-  if (!name) { showToast(vt('t.ch.entername')); return; }
+  const v = id => document.getElementById(id).value.trim();
+  const nameAr = v('chModalNameAr'), nameEn = v('chModalNameEn');
+  const descAr = v('chModalDescAr'), descEn = v('chModalDescEn');
+  if (!nameAr && !nameEn) { showToast(vt('t.ch.entername')); return; }
+  // keep legacy name/desc filled (other code + old data), preferring the site's current language
+  const name = (VI.lang === 'ar' ? (nameAr || nameEn) : (nameEn || nameAr));
+  const desc = (VI.lang === 'ar' ? (descAr || descEn) : (descEn || descAr));
 
   if (chapterModalMode === 'add') {
     state.chapters.push({
       id: genId(),
-      name,
-      desc: desc || '',
+      name, desc: desc || '',
+      nameAr, nameEn, descAr, descEn,
       pdfKey: null,
       subSections: []
     });
     showToast(vt('t.ch.added',{name:name}));
   } else {
     const ch = state.chapters.find(c => c.id === chapterModalEditId);
-    if (ch) { ch.name = name; ch.desc = desc; }
+    if (ch) { ch.name = name; ch.desc = desc; ch.nameAr = nameAr; ch.nameEn = nameEn; ch.descAr = descAr; ch.descEn = descEn; }
     showToast(vt('t.ch.updated'));
   }
 
@@ -4125,7 +4207,7 @@ function confirmDeleteChapter(id) {
   if (!ch) return;
   showConfirm(
     vt('del.ch.t'),
-    vt('del.ch.m',{name:ch.name}),
+    vt('del.ch.m',{name:chName(ch)}),
     () => {
       state.chapters = state.chapters.filter(c => c.id !== id);
       if (activeChapterId === id) activeChapterId = state.chapters[0]?.id || null;
@@ -4190,7 +4272,7 @@ function renderPdfManager() {
     if (ch) {
       const langLabel = vt(pdfManagerTargetLang === 'en' ? 'pm.lbl.en' : 'pm.lbl.ar');
       heading = `<div style="background:rgba(184,150,12,.08);border:1px solid var(--gold);padding:12px 16px;margin-bottom:16px;font-size:9px;letter-spacing:2px;color:var(--gold);text-transform:uppercase;border-radius:4px;">
-        ${vt('pm.head',{lang:langLabel})}<strong style="color:var(--gold-light);">${escHtml(ch.name)}</strong>
+        ${vt('pm.head',{lang:langLabel})}<strong style="color:var(--gold-light);">${escHtml(chName(ch))}</strong>
       </div>`;
     }
   }
@@ -4243,7 +4325,7 @@ async function pdfManagerItemClick(key) {
       await saveState();
       buildSidebar();
       const langLabel = vt(pdfManagerTargetLang === 'en' ? 't.lang.en' : 't.lang.ar');
-      showToast(vt('t.pdf.attached',{lang:langLabel,name:ch.name}));
+      showToast(vt('t.pdf.attached',{lang:langLabel,name:chName(ch)}));
       closePdfManager();
       // Refresh toggle in case we just completed the pair
       const activeLang = chapterLang[pdfManagerTargetChId] || 'ar';
