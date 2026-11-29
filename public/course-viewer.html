@@ -3557,43 +3557,78 @@ async function confirmDeletePdf(key) {
 // ══ PDF LOAD ══
 // Load PDF from Drive without requiring user sign-in.
 // Uses API key for public files (viewers), falls back to OAuth token for admin.
+// Download with a live progress readout and a stall detector (no bytes for 20s → abort so we can retry instead of hanging forever)
+async function _fetchWithProgress(url, opts) {
+  const ctrl = new AbortController();
+  let stall;
+  const arm = () => { clearTimeout(stall); stall = setTimeout(() => ctrl.abort(), 20000); };
+  arm();
+  try {
+    const res = await fetch(url, { ...(opts || {}), signal: ctrl.signal });
+    if (!res.ok) return { res };
+    const total = Number(res.headers.get('content-length')) || 0;
+    if (!res.body || !res.body.getReader) return { res, buf: await res.arrayBuffer() };
+    const reader = res.body.getReader();
+    const chunks = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length; arm();
+      const mb = (got / 1048576).toFixed(1);
+      if (total) setLoadingProgress(Math.min(99, got / total * 100), `Loading PDF… ${mb} / ${(total / 1048576).toFixed(1)} MB`);
+      else setLoadingProgress(50, `Loading PDF… ${mb} MB`);
+    }
+    const out = new Uint8Array(got); let o = 0;
+    for (const c of chunks) { out.set(c, o); o += c.length; }
+    return { res, buf: out.buffer };
+  } finally { clearTimeout(stall); }
+}
+
 async function loadPdfFromDriveId(fileId) {
   showLoading('Loading PDF…');
+  const myReq = (window._pdfReq = (window._pdfReq || 0) + 1);   // if another chapter is opened meanwhile, drop this result
+  const stillWanted = () => window._pdfReq === myReq;
   try {
-    let res;
-
-    // Try with API key first (no sign-in needed, works for public files)
-    if (DRIVE_API_KEY) {
-      res = await fetch(
-        `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${DRIVE_API_KEY}`
-      );
-    }
-
-    // If no API key or it failed, try with OAuth token (admin already signed in)
-    if (!res || !res.ok) {
-      if (_driveAccessToken) {
-        res = await fetch(
-          `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
-          { headers: { Authorization: 'Bearer ' + _driveAccessToken } }
-        );
+    // 1) Saved copy on this device from an earlier visit: opens instantly
+    try {
+      const cachedBuf = await idbGet('files', 'pdfcache_' + fileId);
+      if (cachedBuf && cachedBuf.byteLength > 1000) {
+        if (stillWanted()) _loadPdfFromBuffer(cachedBuf);
+        return;
       }
-    }
+    } catch (e) { /* no cache, carry on */ }
 
-    // Last resort: prompt sign-in (only hits if no API key and not signed in)
-    if ((!res || !res.ok) && window.IS_ADMIN) {
-      const token = await loadDriveAuth();
-      res = await fetch(
-        `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
-        { headers: { Authorization: 'Bearer ' + token } }
-      );
+    // 2) Download (API key first, then admin token), one automatic retry if the connection stalls or drops
+    const attempt = async () => {
+      let r;
+      if (DRIVE_API_KEY) {
+        r = await _fetchWithProgress(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${DRIVE_API_KEY}`);
+      }
+      if ((!r || !r.res.ok) && _driveAccessToken) {
+        r = await _fetchWithProgress(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { headers: { Authorization: 'Bearer ' + _driveAccessToken } });
+      }
+      if ((!r || !r.res.ok) && window.IS_ADMIN) {
+        const token = await loadDriveAuth();
+        r = await _fetchWithProgress(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { headers: { Authorization: 'Bearer ' + token } });
+      }
+      return r;
+    };
+    let r;
+    try { r = await attempt(); }
+    catch (e) {
+      setLoadingProgress(0, 'Connection slow — retrying…');
+      r = await attempt();
     }
+    if (!r || !r.res.ok) throw new Error('Drive fetch failed: ' + (r ? r.res.status : 'no response'));
 
-    if (!res.ok) throw new Error('Drive fetch failed: ' + res.status);
-    const buf = await res.arrayBuffer();
-    _loadPdfFromBuffer(buf);
+    // 3) Save a copy for next time (skip very large files; ignore any storage errors), then show it
+    if (r.buf.byteLength < 80 * 1048576) idbPut('files', 'pdfcache_' + fileId, r.buf).catch(() => {});
+    if (stillWanted()) _loadPdfFromBuffer(r.buf);
+    else hideLoading();
   } catch(err) {
     hideLoading();
-    showToast('⚠ Could not load PDF: ' + err.message);
+    const slow = err && err.name === 'AbortError';
+    showToast(slow ? '⚠ Connection too slow — tap the chapter again to retry' : '⚠ Could not load PDF: ' + err.message);
     console.error(err);
   }
 }
