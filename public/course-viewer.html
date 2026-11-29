@@ -396,7 +396,8 @@ import { auth, onAuthStateChanged, signOut } from "./firebase-config.js";
 import {
   db as firestoreDb,
   doc, setDoc, getDoc, deleteDoc,
-  collection, query, where, getDocs
+  collection, query, where, getDocs,
+  getAggregateFromServer, count, average
 } from "./firebase-config.js";
 
 // ══════════════════════════════════════════════════
@@ -470,18 +471,18 @@ async function checkAccess(user) {
 
   // Blocked users never get in, even with a confirmed order
   gateMsg.innerHTML = `<div class="gate-icon" style="animation:spinSlow 2s linear infinite;">✦</div><div class="gate-sub" style="letter-spacing:3px;">Verifying your access…</div>`;
-  const blockRec = await findBlockRecord(user);
-  if (blockRec) { showBlockedGate(blockRec); return; }
-
-  // Check Firestore for a confirmed order
+  // Check Firestore for a confirmed order (the block check and the order check run at the same time)
   try {
-    gateMsg.innerHTML = `<div class="gate-icon" style="animation:spinSlow 2s linear infinite;">✦</div><div class="gate-sub" style="letter-spacing:3px;">Verifying your access…</div>`;
     const q = query(
       collection(firestoreDb, 'orders'),
       where('userId', '==', user.uid),
       where('status', '==', 'confirmed')
     );
-    const snap = await getDocs(q);
+    const ordersP = getDocs(q);
+    ordersP.catch(() => {});
+    const blockRec = await findBlockRecord(user);
+    if (blockRec) { showBlockedGate(blockRec); return; }
+    const snap = await ordersP;
     if (!snap.empty) {
       // Access granted — play animation then reveal app
       showAccessGranted(() => {
@@ -611,17 +612,31 @@ window.loadUserRating = async function(uid) {
   return snap.exists() ? snap.data().stars : 0;
 };
 
+const RATING_CACHE_KEY = 'ratingsSummary_v1';
+window.getCachedRatings = function() {
+  try { return JSON.parse(localStorage.getItem(RATING_CACHE_KEY) || 'null'); } catch (e) { return null; }
+};
 window.loadAllRatings = async function() {
-  // Count the real rating docs (not the cached _aggregate) so ratings the
-  // admin deletes disappear from the average immediately.
-  const snap = await getDocs(collection(firestoreDb, 'ratings'));
-  let total = 0, count = 0;
-  snap.forEach(d => {
-    if (d.id === '_aggregate') return;
-    const s = Number(d.data().stars || 0);
-    if (s >= 1 && s <= 5) { total += s; count++; }
-  });
-  return { total, count };
+  let out;
+  try {
+    // One tiny server-side count + average instead of downloading every rating document
+    const q = query(collection(firestoreDb, 'ratings'), where('stars', '>=', 1), where('stars', '<=', 5));
+    const agg = await getAggregateFromServer(q, { n: count(), avg: average('stars') });
+    const n = agg.data().n || 0;
+    out = { total: Math.round((agg.data().avg || 0) * n), count: n };
+  } catch (e) {
+    // Fallback: count the real rating docs (not the cached _aggregate) so deleted ratings disappear immediately
+    const snap = await getDocs(collection(firestoreDb, 'ratings'));
+    let total = 0, n = 0;
+    snap.forEach(d => {
+      if (d.id === '_aggregate') return;
+      const s = Number(d.data().stars || 0);
+      if (s >= 1 && s <= 5) { total += s; n++; }
+    });
+    out = { total, count: n };
+  }
+  try { localStorage.setItem(RATING_CACHE_KEY, JSON.stringify(out)); } catch (e) {}
+  return out;
 };
 
 // ══════════════════════════════════════════════════
@@ -2589,6 +2604,8 @@ async function loadMeta() {
 // ── Bootstrap: open DB → load meta → init UI ─
 (async () => {
   db = await openDB();
+  loadCoverImage();          // cover + cached rating start immediately, in parallel with loading the chapters
+  paintCachedRating();
   await loadMeta();
 
   // Migrate old localStorage data if present (one-time)
@@ -2635,9 +2652,6 @@ async function loadMeta() {
   if (window._adminRoleReady) applyRole();
   document.getElementById('courseTitle').textContent = state.courseTitle;
   document.getElementById('coverTitle').textContent  = state.courseTitle;
-
-  // Load cover image (shared for all users) — never deletes the record on a load failure
-  loadCoverImage();
 
   window._chaptersLoaded = true;
   window.openRequestedChapter();
@@ -2716,26 +2730,49 @@ async function loadCoverImage() {
     img.src = url;
   });
 
-  // Wait for Firebase helpers (they resolve before this runs, but be safe)
+  // 1) Instant: show the copy saved on this device from the last visit (if any)
+  let cached = null, shownFromCache = false;
+  try { cached = await idbGet('files', 'cover_cache'); } catch(e) {}
+  if (cached && cached.src) {
+    try { await tryUrl(cached.src); shownFromCache = true; } catch(e) {}
+  }
+
+  // 2) Check the shared record in the background; only retry when the request itself failed
   try { await window._firebaseReadyPromise; } catch(e) {}
-
-  let rec = null;
-  for (let i = 0; i < 3 && !rec; i++) {
-    try { rec = await window.loadDriveFileRecord?.('cover_image'); } catch(e) { console.warn('Cover record read failed:', e); }
-    if (!rec && i < 2) await new Promise(r => setTimeout(r, 700));
+  let rec = null, answered = false;
+  for (let i = 0; i < 3 && !answered; i++) {
+    try { rec = await window.loadDriveFileRecord?.('cover_image'); answered = true; }
+    catch(e) { console.warn('Cover record read failed:', e); if (i < 2) await new Promise(r => setTimeout(r, 700)); }
   }
 
-  const candidates = [];
-  if (rec?.dataUrl) candidates.push(rec.dataUrl);
-  if (rec?.fileId) {
-    candidates.push(`https://lh3.googleusercontent.com/d/${rec.fileId}=w1600`);
-    candidates.push(`https://drive.google.com/thumbnail?id=${rec.fileId}&sz=w1600`);
-    candidates.push(`https://drive.google.com/uc?export=view&id=${rec.fileId}`);
-  } else if (rec?.publicUrl) candidates.push(rec.publicUrl);
+  if (answered && !rec) {
+    // No cover is set any more: clear any stale copy
+    if (shownFromCache) {
+      img.classList.remove('loaded'); img.removeAttribute('src');
+      if (removeBtn) removeBtn.style.display = 'none';
+      try { await idbDelete('files', 'cover_cache'); } catch(e) {}
+    }
+  } else if (rec) {
+    // Same cover as the cached one? Nothing more to do.
+    if (shownFromCache && cached.updatedAt && cached.updatedAt === rec.updatedAt) return;
 
-  for (const u of candidates) {
-    try { await tryUrl(u); return; } catch(e) {}
+    const candidates = [];
+    if (rec.dataUrl) candidates.push(rec.dataUrl);
+    if (rec.fileId) {
+      candidates.push(`https://lh3.googleusercontent.com/d/${rec.fileId}=w1600`);
+      candidates.push(`https://drive.google.com/thumbnail?id=${rec.fileId}&sz=w1600`);
+      candidates.push(`https://drive.google.com/uc?export=view&id=${rec.fileId}`);
+    } else if (rec.publicUrl) candidates.push(rec.publicUrl);
+
+    for (const u of candidates) {
+      try {
+        await tryUrl(u);
+        idbPut('files', 'cover_cache', { src: u, updatedAt: rec.updatedAt || 0 }).catch(() => {});   // remember for next visit
+        return;
+      } catch(e) {}
+    }
   }
+  if (shownFromCache) return;
 
   // Legacy local fallback (old browsers' IndexedDB copy)
   try {
@@ -2756,6 +2793,7 @@ async function handleCoverImageUpload(e) {
     // remember the old Drive file (if any) so we can clean it up after saving the new one
     const old = await window.loadDriveFileRecord?.('cover_image').catch(()=>null);
 
+    idbDelete('files', 'cover_cache').catch(() => {});
     await window.saveDriveFileRecord('cover_image', { dataUrl, type: 'image', name: file.name, updatedAt: Date.now() });
 
     const img = document.getElementById('coverBgImg');
@@ -2784,6 +2822,7 @@ async function handleRemoveCoverImage() {
     const record = await window.loadDriveFileRecord?.('cover_image').catch(()=>null);
     if (record?.fileId) deleteFromDrive(record.fileId).catch(e => console.warn('Drive delete failed:', e));
     // Delete Firestore record
+    idbDelete('files', 'cover_cache').catch(() => {});
     await window.deleteDriveFileRecord?.('cover_image').catch(()=>{});
     // Delete from IDB legacy fallback too
     await idbDelete('files', 'cover_image').catch(()=>{});
@@ -2860,10 +2899,10 @@ async function submitRating(stars) {
 }
 
 // Load and display the average rating + count with animation
-async function loadRatingSummary() {
+async function loadRatingSummary(prefetched) {
   try {
     await window._firebaseReadyPromise;
-    const data = await window.loadAllRatings?.();
+    const data = await (prefetched || window.loadAllRatings?.());
     const summary = document.getElementById('ratingSummary');
     
     if (!data || data.count === 0) {
@@ -2897,9 +2936,23 @@ async function loadRatingSummary() {
   } catch(e) { /* silent */ }
 }
 
+// Show the last known rating immediately (from this device) while the live numbers load
+function paintCachedRating() {
+  try {
+    const c = JSON.parse(localStorage.getItem('ratingsSummary_v1') || 'null');   // read directly: the module script may not have run yet
+    const summary = document.getElementById('ratingSummary');
+    if (!c || !c.count || !summary) return;
+    summary.textContent = `★ ${(c.total / c.count).toFixed(1)} · ${c.count} rating${c.count !== 1 ? 's' : ''}`;
+    updateStarDisplay(Math.round(c.total / c.count));
+  } catch (e) {}
+}
+
 // Called once on app init to pre-load the user's existing rating + summary
 async function initRating(uid) {
   if (!uid) return;
+  // Start the ratings summary request right away, in parallel with the user's own rating
+  const prefetched = (async () => { await window._firebaseReadyPromise; return window.loadAllRatings?.(); })();
+  prefetched.catch(() => {});
   try {
     await window._firebaseReadyPromise;
     const myRating = await window.loadUserRating?.(uid);
@@ -2911,7 +2964,7 @@ async function initRating(uid) {
     }
   } catch(e) { /* silent */ }
   // This will trigger the animation for new users
-  await loadRatingSummary();
+  await loadRatingSummary(prefetched);
 }
 
 function showCoverScreen() {

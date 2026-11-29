@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, getAggregateFromServer, count, average, query, where } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { useLang } from '../i18n/LangContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -12,20 +12,39 @@ const PRICE_EGP = 750;
 const PRICE_USD = 15;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
+// Same cache key as the course viewer, so both pages share the last known rating
+const RATING_CACHE_KEY = 'ratingsSummary_v1';
+const readRatingCache = () => {
+  try {
+    const c = JSON.parse(localStorage.getItem(RATING_CACHE_KEY) || 'null');
+    return c && c.count ? { avg: c.total / c.count, count: c.count } : { avg: 0, count: 0 };
+  } catch (e) { return { avg: 0, count: 0 }; }
+};
+
 function useRating() {
-  const [r, setR] = useState({ avg: 0, count: 0 });
+  const [r, setR] = useState(readRatingCache);   // last known value shows instantly, live value replaces it
   useEffect(() => {
     (async () => {
       try {
-        const snap = await getDocs(collection(db, 'ratings'));
-        let total = 0, count = 0;
-        snap.forEach((d) => {
-          if (d.id === '_aggregate') return;
-          const s = Number(d.data().stars || 0);
-          if (s >= 1 && s <= 5) { total += s; count++; }
-        });
-        setR({ avg: count ? total / count : 0, count });
-      } catch (e) { console.warn('Could not load rating:', e); }
+        // One tiny server-side count + average instead of downloading every rating document
+        const q = query(collection(db, 'ratings'), where('stars', '>=', 1), where('stars', '<=', 5));
+        const agg = await getAggregateFromServer(q, { n: count(), avg: average('stars') });
+        const n = agg.data().n || 0, avg = agg.data().avg || 0;
+        setR({ avg: n ? avg : 0, count: n });
+        try { localStorage.setItem(RATING_CACHE_KEY, JSON.stringify({ total: Math.round(avg * n), count: n })); } catch (e) {}
+      } catch (e) {
+        try {
+          const snap = await getDocs(collection(db, 'ratings'));
+          let total = 0, n = 0;
+          snap.forEach((d) => {
+            if (d.id === '_aggregate') return;
+            const s = Number(d.data().stars || 0);
+            if (s >= 1 && s <= 5) { total += s; n++; }
+          });
+          setR({ avg: n ? total / n : 0, count: n });
+          try { localStorage.setItem(RATING_CACHE_KEY, JSON.stringify({ total, count: n })); } catch (e2) {}
+        } catch (e2) { console.warn('Could not load rating:', e2); }
+      }
     })();
   }, []);
   return r;

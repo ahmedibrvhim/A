@@ -598,3 +598,18 @@ input:focus, .select:focus { border-color: #8b0000; box-shadow: 0 0 0 3px rgba(1
 /* Unlocked chapter cards on the Courses page link straight to that chapter */
 a.chapter-link { color: inherit; text-decoration: none; cursor: pointer; }
 a.chapter-link:focus-visible { outline: 2px solid #dc143c; outline-offset: 3px; }
+
+/* ── Phone scrolling smoothness (home page getting "stuck") ── */
+/* The bar is almost opaque already, so the blur only costs performance on a fixed element */
+.nav { backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* Touch devices: native momentum scrolling only (CSS smooth-scroll can fight it) */
+@media (hover: none) { html { scroll-behavior: auto; } }
+/* Keep the skull's glow/animation from forcing repaints of the whole hero while scrolling on phones */
+.skull-frame { contain: paint; transform: translateZ(0); }
+@media (max-width: 860px) { .skull:not(.is-speaking) .skull-frame { animation: none; } }
+
+/* ── Scrolling back up to the very top (phones) ── */
+/* Stop the browser from nudging the scroll position when something above the viewport changes size (this can cancel a swipe) */
+html, body { overflow-anchor: none; }
+/* Keep the fixed bar on its own layer so it never lags behind or sticks while the address bar collapses/expands */
+.nav { transform: translateZ(0); will-change: transform; }

@@ -68,10 +68,11 @@ export default function Home() {
               <Link to="/courses" className="btn btn-primary btn-lg">{t('home.cta')}</Link>
               <a href="#how" className="btn btn-ghost btn-lg">{t('home.cta2')}</a>
             </div>
-            {visitors !== null && <div className="hero-stat">
-              <span className="hero-stat-num">{visitors.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>
+            {/* Always rendered (just hidden until the number arrives) so the hero never changes height while you scroll */}
+            <div className="hero-stat" style={{ visibility: visitors === null ? 'hidden' : 'visible' }}>
+              <span className="hero-stat-num">{visitors === null ? '0' : visitors.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>
               <span className="hero-stat-label">{t('home.learners')}</span>
-            </div>}
+            </div>
           </div>
           <div className="hero-visual">
             <div className="cover-frame">

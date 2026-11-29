@@ -15,20 +15,54 @@ function Avatar({ user }) {
 
 export default function Navbar() {
   const { t } = useLang();
-  const { user, signOut } = useAuth();
+  const { user: liveUser, ready, signOut } = useAuth();
   const { count, setOpen } = useCart();
   const [menu, setMenu] = useState(false);
   const loc = useLocation();
   const nav = useNavigate();
 
-  useEffect(() => setMenu(false), [loc.pathname]);
+  // Remember who was signed in, so the right button shows straight away on the next load (no "Login" flash).
+  // It is only a display hint: as soon as the real sign-in state is known it takes over.
+  const [hint] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('navUserHint') || 'null'); } catch (e) { return null; }
+  });
   useEffect(() => {
+    if (!ready) return;
+    try {
+      if (liveUser) localStorage.setItem('navUserHint', JSON.stringify({
+        displayName: liveUser.displayName || '', email: liveUser.email || '', photoURL: liveUser.photoURL || '',
+      }));
+      else localStorage.removeItem('navUserHint');
+    } catch (e) {}
+  }, [ready, liveUser]);
+  const user = liveUser || (!ready && hint ? hint : null);
+
+  // Close the phone menu on every navigation, when the screen gets wide/rotates, and on Escape
+  useEffect(() => setMenu(false), [loc.pathname, loc.key]);
+  useEffect(() => {
+    const close = () => setMenu(false);
+    const onResize = () => { if (window.innerWidth > 860) setMenu(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setMenu(false); };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', close);
+    window.addEventListener('pageshow', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', close);
+      window.removeEventListener('pageshow', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+  // Lock page scrolling only while the phone menu is open — and always release it
+  useEffect(() => {
+    document.documentElement.style.overflow = menu ? 'hidden' : '';
     document.body.style.overflow = menu ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
+    return () => { document.documentElement.style.overflow = ''; document.body.style.overflow = ''; };
   }, [menu]);
 
-  const name = user ? (user.displayName || user.email.split('@')[0]) : '';
-  const isAdmin = user && ADMIN_EMAILS.includes((user.email || '').toLowerCase());
+  const name = user ? (user.displayName || (user.email || '').split('@')[0]) : '';
+  const isAdmin = liveUser && ADMIN_EMAILS.includes((liveUser.email || '').toLowerCase());
   const logout = async () => { await signOut(); nav('/login'); };
 
   const links = (

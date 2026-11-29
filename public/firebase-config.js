@@ -5,7 +5,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword,
          signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc, collection, addDoc,
+import { initializeFirestore, getAggregateFromServer, count, average, doc, setDoc, getDoc, collection, addDoc,
          serverTimestamp, query, where, getDocs, orderBy,
          updateDoc, onSnapshot, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -22,7 +22,8 @@ const firebaseConfig = {
 
 const app  = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db   = getFirestore(app);
+// Auto-detect long-polling so the connection never hangs silently behind proxies/blockers (same as the main site)
+const db   = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
 const googleProvider = new GoogleAuthProvider();
 
 export { auth, db, googleProvider,
@@ -30,4 +31,5 @@ export { auth, db, googleProvider,
   signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile,
   doc, setDoc, getDoc, collection, addDoc, serverTimestamp,
   query, where, getDocs, orderBy,
-  updateDoc, onSnapshot, deleteDoc };
+  updateDoc, onSnapshot, deleteDoc,
+  getAggregateFromServer, count, average };
