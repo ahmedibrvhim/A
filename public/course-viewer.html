@@ -1516,7 +1516,9 @@ html,body,.canvas-wrap{touch-action:pan-x pan-y;}
   color:var(--white);font-size:13px;line-height:1.6;text-align:center;
   opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;z-index:900;
 }
-.pinch-alert.show{opacity:1;transform:translate(-50%,0);}
+.pinch-alert.show{opacity:1;transform:translate(-50%,0);pointer-events:auto;touch-action:none;cursor:grab;}
+.pinch-alert.dragging{transition:none;}
+.pinch-alert.dismissing{transition:opacity .28s ease,transform .28s cubic-bezier(.4,0,.2,1);opacity:0 !important;transform:translate(-50%,-140%) !important;pointer-events:none;}
 .pinch-alert b{color:#dc143c;}
 .pinch-alert .ar{display:block;margin-top:4px;font-family:'Cairo',sans-serif;direction:rtl;}
 @keyframes zoomHint{0%,100%{box-shadow:0 0 0 0 rgba(220,20,60,0);}50%{box-shadow:0 0 0 4px rgba(220,20,60,.7);}}
@@ -3404,8 +3406,7 @@ function subSectionClick(chapterId, page) {
   // Make sure chapter is active first
   if (activeChapterId !== chapterId) {
     chapterClick(chapterId);
-    // Wait for PDF to load then jump
-    setTimeout(() => { if (pdfDoc) jumpToPdfPage(page, true); }, 1200);
+    _pendingLangPage = page;      // opened right after the new PDF finishes loading (no timing guess)
     return;
   }
   if (pdfDoc) {
@@ -3917,10 +3918,8 @@ function _applyPendingLangPage() {
   return true;
 }
 async function _renderAfterLoad(restored) {
-  await renderCurrentView();
-  if (restored && viewMode === 'all') {
-    scrollPageIntoWrap(document.getElementById(`pageContainer_${currentPage}`), false);
-  }
+  // restored (language switch / section jump): go to that page; otherwise a fresh PDF starts at the top
+  await renderCurrentView(restored ? { goToCurrent: true, resetScroll: viewMode === 'single' } : { resetScroll: true });
 }
 
 function _onPdfLoaded(pdf) {
@@ -3948,7 +3947,7 @@ function loadPdfFromDataUrl(dataUrl) {
         totalPages  = pdf.numPages;
         currentPage = 1;
         const restored = _applyPendingLangPage();
-        zoomLevel = 1; document.getElementById('zoomVal').textContent = '100%';   // every PDF starts at 100%
+        if (!restored) { zoomLevel = 1; document.getElementById('zoomVal').textContent = '100%'; }   // a new PDF starts at 100%; a language switch keeps your zoom
         document.getElementById('viewerControls').style.display = 'flex';
         document.getElementById('scrollNav').style.display = 'flex';
         document.getElementById('dropZone').style.display = 'none';
@@ -3975,6 +3974,20 @@ let _overlayGen = 0;
 let _suppressPageTrack = false;
 let _trackTimer = null;
 let _renderTasks = [];       // in-flight pdf.js render tasks (cancelled when a newer render starts)
+// Jump the canvas wrapper instantly (its CSS has smooth scrolling on, which would animate and fight the tracker)
+function instantScroll(wrap, top, left) {
+  const prev = wrap.style.scrollBehavior;
+  wrap.style.scrollBehavior = 'auto';
+  if (top  != null) wrap.scrollTop  = top;
+  if (left != null) wrap.scrollLeft = left;
+  wrap.style.scrollBehavior = prev;
+}
+// Pause page tracking while a programmatic smooth scroll runs
+function pauseTracking(ms) {
+  _suppressPageTrack = true;
+  clearTimeout(_trackTimer);
+  _trackTimer = setTimeout(() => { _suppressPageTrack = false; }, ms);
+}
 async function renderCurrentView(opts) {
   if (!pdfDoc) return;
   const silent = !!(opts && opts.silent);          // zoom/resize: no full-screen overlay
@@ -3985,6 +3998,12 @@ async function renderCurrentView(opts) {
 
   const wrap = document.getElementById('canvasWrap');
   document.getElementById('dropZone').style.display = 'none';
+
+  // Remember where the reader is (as a fraction of the content) so a silent re-render can put them back
+  const keep = (opts && opts.keepScroll) ? {
+    fx: wrap.scrollWidth  > 0 ? (wrap.scrollLeft + wrap.clientWidth  / 2) / wrap.scrollWidth  : 0.5,
+    fy: wrap.scrollHeight > 0 ? (wrap.scrollTop  + wrap.clientHeight / 2) / wrap.scrollHeight : 0.5
+  } : null;
 
   // Build the new pages off-screen; the old ones stay visible until the new ones are ready
   const buffer = document.createElement('div');
@@ -4005,7 +4024,22 @@ async function renderCurrentView(opts) {
 
   wrap.querySelectorAll('.page-canvas-container').forEach(el => el.remove());
   while (buffer.firstChild) wrap.appendChild(buffer.firstChild);
-  if (opts && opts.resetScroll) wrap.scrollTo({ top: 0, left: Math.max(0, (wrap.scrollWidth - wrap.clientWidth) / 2), behavior: 'instant' });   // top of the slide, horizontally centred when zoomed in
+  // Position the view right after the swap (and once more after layout settles)
+  const place = () => {
+    const centerX = Math.max(0, (wrap.scrollWidth - wrap.clientWidth) / 2);
+    if (opts && opts.goToCurrent && viewMode === 'all') {
+      const el = document.getElementById(`pageContainer_${currentPage}`);
+      const top = el ? el.getBoundingClientRect().top - wrap.getBoundingClientRect().top + wrap.scrollTop - 12 : 0;
+      instantScroll(wrap, Math.max(0, top), centerX);
+    } else if (opts && opts.resetScroll) {
+      instantScroll(wrap, 0, centerX);                      // top of the slide, centred horizontally when zoomed in
+    } else if (keep) {
+      instantScroll(wrap, Math.max(0, keep.fy * wrap.scrollHeight - wrap.clientHeight / 2),
+                          Math.max(0, keep.fx * wrap.scrollWidth  - wrap.clientWidth  / 2));
+    }
+  };
+  place();
+  requestAnimationFrame(() => { if (gen === _renderGen) place(); });
   if (showOverlay) { _overlayGen = 0; hideLoading(); }
   updateUI();
   clearTimeout(_trackTimer);
@@ -4079,8 +4113,7 @@ function prevPage() {
     const el = document.getElementById(`pageContainer_${currentPage}`);
     scrollPageIntoWrap(el, true);
   } else {
-    renderCurrentView();
-    scrollToTop();
+    renderCurrentView({ resetScroll: true });
   }
 }
 function nextPage() {
@@ -4091,8 +4124,7 @@ function nextPage() {
     const el = document.getElementById(`pageContainer_${currentPage}`);
     scrollPageIntoWrap(el, true);
   } else {
-    renderCurrentView();
-    scrollToTop();
+    renderCurrentView({ resetScroll: true });
   }
 }
 function jumpToPdfPage(page, animate) {
@@ -4102,8 +4134,7 @@ function jumpToPdfPage(page, animate) {
     const el = document.getElementById(`pageContainer_${currentPage}`);
     scrollPageIntoWrap(el, !!animate);
   } else {
-    renderCurrentView();
-    if (animate) scrollToTop();
+    renderCurrentView({ resetScroll: true });
   }
   updateUI();
 }
@@ -4117,7 +4148,8 @@ function scrollPageIntoWrap(el, smooth) {
   const wrap = document.getElementById('canvasWrap');
   if (!wrap || !el) return;
   const top = el.getBoundingClientRect().top - wrap.getBoundingClientRect().top + wrap.scrollTop - 12;
-  wrap.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'instant' });
+  if (smooth) { pauseTracking(900); wrap.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); }
+  else instantScroll(wrap, Math.max(0, top), null);
 }
 function scrollToTop() {
   document.getElementById('canvasWrap').scrollTo({ top: 0, behavior: 'smooth' });
@@ -4161,9 +4193,13 @@ function zoom(delta) {
     if (now - lastShown < 4000) return;          // don't spam while fingers stay down
     lastShown = now;
     const el = document.getElementById('pinchAlert');
+    el.classList.remove('dismissing','dragging');
+    el.style.transform = ''; el.style.opacity = '';
     el.classList.add('show');
     clearTimeout(el._t);
     el._t = setTimeout(() => el.classList.remove('show'), 3500);
+    // haptic buzz (Android/Chrome; iOS Safari doesn't support the Vibration API)
+    try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) {}
     // pulse the zoom buttons so the user can find them
     const plus = document.getElementById('zoomInBtn');
     const minus = document.getElementById('zoomVal').previousElementSibling;
@@ -4173,6 +4209,40 @@ function zoom(delta) {
       setTimeout(() => b.classList.remove('zoom-hint'), 2200);
     });
   }
+  // Swipe the notice up to dismiss it (with a fly-away animation)
+  (function swipeToDismiss() {
+    const el = document.getElementById('pinchAlert');
+    if (!el) return;
+    let startY = 0, dy = 0, active = false;
+    el.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) return;
+      active = true; startY = e.touches[0].clientY; dy = 0;
+      clearTimeout(el._t);                         // don't auto-hide while the finger is on it
+      el.classList.add('dragging');
+    }, { passive: true });
+    el.addEventListener('touchmove', e => {
+      if (!active) return;
+      dy = Math.min(0, e.touches[0].clientY - startY);   // only upward
+      el.style.transform = `translate(-50%, ${dy}px)`;
+      el.style.opacity = String(Math.max(0.25, 1 + dy / 140));
+    }, { passive: true });
+    const end = () => {
+      if (!active) return;
+      active = false;
+      el.classList.remove('dragging');
+      if (dy < -40) {
+        el.classList.add('dismissing');
+        try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+        setTimeout(() => { el.classList.remove('show','dismissing'); el.style.transform = ''; el.style.opacity = ''; }, 300);
+      } else {
+        el.style.transform = ''; el.style.opacity = '';          // snap back
+        el._t = setTimeout(() => el.classList.remove('show'), 2500);
+      }
+    };
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+  })();
+
   const opt = { passive: false };
   // iOS Safari ignores user-scalable=no — gesture events are how it pinches
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev =>
@@ -4275,13 +4345,14 @@ function zoom(delta) {
       raf = 0;
       const wTop = wrap.getBoundingClientRect().top;
       const probe = wTop + wrap.clientHeight * 0.35;      // the page crossing 35% down the viewport
-      let found = currentPage;
+      let found = 1;
       const pages = wrap.querySelectorAll('.page-canvas-container');
       for (const el of pages) {
         const r = el.getBoundingClientRect();
         if (r.top <= probe) found = parseInt(el.id.replace('pageContainer_', ''), 10) || found;
         else break;
       }
+      if (wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 4) found = totalPages;   // bottom of the document = last page
       if (found !== currentPage) { currentPage = found; updateUI(); }
     });
   }, { passive: true });
@@ -4292,15 +4363,7 @@ function setViewMode(mode) {
   viewMode = mode;
   document.getElementById('btnSingle').classList.toggle('active', mode === 'single');
   document.getElementById('btnAll').classList.toggle('active', mode === 'all');
-  if (pdfDoc) {
-    renderCurrentView({ resetScroll: mode === 'single' }).then(() => {
-      if (mode === 'all') {
-        scrollPageIntoWrap(document.getElementById(`pageContainer_${currentPage}`), false);
-        const w = document.getElementById('canvasWrap');
-        w.scrollTo({ left: Math.max(0, (w.scrollWidth - w.clientWidth) / 2), behavior: 'instant' });   // centred when zoomed in
-      }
-    });
-  }
+  if (pdfDoc) renderCurrentView({ resetScroll: mode === 'single', goToCurrent: mode === 'all' });
 }
 
 // ══ UI UPDATE ══
@@ -4322,7 +4385,7 @@ window.addEventListener('resize', () => {
     // Ignore height-only changes (mobile address bar show/hide) — they don't need a re-render
     if (window.innerWidth === _lastResizeW) return;
     _lastResizeW = window.innerWidth;
-    if (pdfDoc) renderCurrentView({ silent: true });
+    if (pdfDoc) renderCurrentView({ silent: true, keepScroll: true });
   }, 250);
 });
 
@@ -4330,7 +4393,7 @@ window.addEventListener('resize', () => {
 document.addEventListener('fullscreenchange', () => {
   if (pdfDoc) {
     // Small delay so the browser has time to update layout dimensions
-    setTimeout(() => renderCurrentView({ silent: true }), 120);
+    setTimeout(() => renderCurrentView({ silent: true, keepScroll: true }), 120);
   }
 });
 
@@ -4694,7 +4757,7 @@ async function confirmAttachVideo() {
 
   await saveState();
   closeAttachVidModal();
-  renderCurrentView();
+  renderCurrentView({ silent: true, keepScroll: true });
 }
 
 // ── RENDER VIDEO BUTTONS onto a page container ───
