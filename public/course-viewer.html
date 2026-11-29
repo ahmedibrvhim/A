@@ -4005,7 +4005,7 @@ async function renderCurrentView(opts) {
 
   wrap.querySelectorAll('.page-canvas-container').forEach(el => el.remove());
   while (buffer.firstChild) wrap.appendChild(buffer.firstChild);
-  if (opts && opts.resetScroll) wrap.scrollTo({ top: 0, left: 0, behavior: 'instant' });   // single view starts at the top of the slide
+  if (opts && opts.resetScroll) wrap.scrollTo({ top: 0, left: Math.max(0, (wrap.scrollWidth - wrap.clientWidth) / 2), behavior: 'instant' });   // top of the slide, horizontally centred when zoomed in
   if (showOverlay) { _overlayGen = 0; hideLoading(); }
   updateUI();
   clearTimeout(_trackTimer);
@@ -4294,7 +4294,11 @@ function setViewMode(mode) {
   document.getElementById('btnAll').classList.toggle('active', mode === 'all');
   if (pdfDoc) {
     renderCurrentView({ resetScroll: mode === 'single' }).then(() => {
-      if (mode === 'all') scrollPageIntoWrap(document.getElementById(`pageContainer_${currentPage}`), false);
+      if (mode === 'all') {
+        scrollPageIntoWrap(document.getElementById(`pageContainer_${currentPage}`), false);
+        const w = document.getElementById('canvasWrap');
+        w.scrollTo({ left: Math.max(0, (w.scrollWidth - w.clientWidth) / 2), behavior: 'instant' });   // centred when zoomed in
+      }
     });
   }
 }
