@@ -4005,6 +4005,7 @@ async function renderCurrentView(opts) {
 
   wrap.querySelectorAll('.page-canvas-container').forEach(el => el.remove());
   while (buffer.firstChild) wrap.appendChild(buffer.firstChild);
+  if (opts && opts.resetScroll) wrap.scrollTo({ top: 0, left: 0, behavior: 'instant' });   // single view starts at the top of the slide
   if (showOverlay) { _overlayGen = 0; hideLoading(); }
   updateUI();
   clearTimeout(_trackTimer);
@@ -4292,7 +4293,7 @@ function setViewMode(mode) {
   document.getElementById('btnSingle').classList.toggle('active', mode === 'single');
   document.getElementById('btnAll').classList.toggle('active', mode === 'all');
   if (pdfDoc) {
-    renderCurrentView().then(() => {
+    renderCurrentView({ resetScroll: mode === 'single' }).then(() => {
       if (mode === 'all') scrollPageIntoWrap(document.getElementById(`pageContainer_${currentPage}`), false);
     });
   }
