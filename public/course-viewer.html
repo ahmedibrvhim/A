@@ -3229,6 +3229,7 @@ function hideCoverScreen() {
 }
 
 function goHome() {
+  _pendingLangPage = null;   // a normal chapter/cover open always starts at the beginning
   closeMobileSidebar();
   activeChapterId = null;
   // Deactivate all chapter buttons
@@ -3350,6 +3351,7 @@ function escHtml(str) {
 
 // ══ CHAPTER CLICK ══
 async function chapterClick(id) {
+  _pendingLangPage = null;   // a normal chapter/cover open always starts at the beginning
   closeMobileSidebar();
   activeChapterId = id;
   const ch = state.chapters.find(c => c.id === id);
@@ -3474,6 +3476,7 @@ function _updateLangToggleUI(ch, lang) {
 }
 
 // Called by the toggle buttons in the toolbar
+let _pendingLangPage = null;   // page to return to after a language switch
 async function switchLang(lang) {
   if (!activeChapterId) return;
   const ch = state.chapters.find(c => c.id === activeChapterId);
@@ -3487,6 +3490,9 @@ async function switchLang(lang) {
 
   chapterLang[activeChapterId] = lang;
   _updateLangToggleUI(ch, lang);
+
+  // Keep the reader on the same page in the other language (both Single and All Pages modes)
+  _pendingLangPage = pdfDoc ? currentPage : null;
 
   showLoading('Switching language…');
   await window._firebaseReadyPromise;
@@ -3902,16 +3908,32 @@ function _loadPdfFromBuffer(buf) {
   });
 }
 
+
+// After a language switch, return to the page the reader was on (clamped to the new PDF's length)
+function _applyPendingLangPage() {
+  if (_pendingLangPage == null) return false;
+  currentPage = Math.max(1, Math.min(_pendingLangPage, totalPages));
+  _pendingLangPage = null;
+  return true;
+}
+async function _renderAfterLoad(restored) {
+  await renderCurrentView();
+  if (restored && viewMode === 'all') {
+    scrollPageIntoWrap(document.getElementById(`pageContainer_${currentPage}`), false);
+  }
+}
+
 function _onPdfLoaded(pdf) {
   pdfDoc      = pdf;
   totalPages  = pdf.numPages;
   currentPage = 1;
+  const restored = _applyPendingLangPage();
   document.getElementById('viewerControls').style.display = 'flex';
   document.getElementById('scrollNav').style.display = 'flex';
   document.getElementById('dropZone').style.display = 'none';
   document.getElementById('pageJumpInput').max = totalPages;
   hideLoading();
-  renderCurrentView();
+  _renderAfterLoad(restored);
   showToast('PDF loaded — ' + totalPages + ' pages');
 }
 
@@ -3925,13 +3947,14 @@ function loadPdfFromDataUrl(dataUrl) {
         pdfDoc      = pdf;
         totalPages  = pdf.numPages;
         currentPage = 1;
+        const restored = _applyPendingLangPage();
         zoomLevel = 1; document.getElementById('zoomVal').textContent = '100%';   // every PDF starts at 100%
         document.getElementById('viewerControls').style.display = 'flex';
         document.getElementById('scrollNav').style.display = 'flex';
         document.getElementById('dropZone').style.display = 'none';
         document.getElementById('pageJumpInput').max = totalPages;
         hideLoading();
-        renderCurrentView();
+        _renderAfterLoad(restored);
         showToast('PDF loaded — ' + totalPages + ' pages');
       }).catch(err => {
         hideLoading();
