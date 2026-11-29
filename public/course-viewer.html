@@ -9,6 +9,535 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>How To Rebirth</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<script id="viewer-i18n">
+/* ══════════════════════════════════════════════════════════════
+   WEBSITE-LANGUAGE (UI) TRANSLATION for the course viewer
+   · Separate from the PDF AR / EN switch (that only swaps the book's PDF).
+   · Uses the same saved setting as the main site ("brandA_lang"),
+     so the viewer opens in the language the visitor already chose.
+   ══════════════════════════════════════════════════════════════ */
+(function () {
+  var D = {
+    en: {
+      'site.lang.title': 'Website language',
+      'site.lang.btn': 'العربية',
+      'pdf.lang.title': 'PDF language',
+      'pdf.lang.ar': 'Arabic PDF',
+      'pdf.lang.en': 'English PDF',
+
+      /* access gate + granted animation */
+      'gate.verifying': 'Verifying your access…',
+      'gate.sealed': 'Seal verified…',
+      'gate.blocked.title': 'Access Blocked',
+      'gate.blocked.sub': 'Your account has been restricted.',
+      'gate.reason': '⛔ Reason: {reason}',
+      'gate.discord': 'Contact Support on Discord',
+      'gate.signout': 'Sign Out',
+      'gate.denied.title': 'Access Denied',
+      'gate.denied.sub': 'You need to purchase the course to access this content.',
+      'gate.denied.q': 'Already bought it?',
+      'gate.denied.link': 'Sign in here',
+      'gate.gocourse': 'Go to Course Page',
+      'gate.pending.title': 'Order Pending',
+      'gate.pending.sub': "Your order is being reviewed. You'll get access once it's confirmed.",
+      'gate.pending.detail': 'Check back soon or contact support.',
+      'gate.back': 'Back to Course Page',
+      'gate.nopurchase.title': 'No Purchase Found',
+      'gate.nopurchase.sub': "You haven't purchased this course yet — nice try! 😈",
+      'gate.nopurchase.detail': 'Buy the course to unlock full access.',
+      'gate.buy': 'Buy the Course',
+      'gate.failed.title': 'Verification Failed',
+      'gate.failed.sub': 'Could not verify your purchase. Please try again.',
+      'granted.label': 'Access Granted',
+      'granted.sub': 'Welcome back. Your book is ready.',
+
+      /* Google Drive sign-in errors */
+      'drive.fail': 'Google authorization failed: {msg}',
+      'drive.notoken': 'no token',
+      'drive.popup': 'Google popup was blocked. Allow pop-ups for this site and try again.',
+      'drive.closed': 'Google sign-in window was closed before finishing.',
+      'drive.err': 'Google sign-in error: {msg}',
+      'drive.unknown': 'unknown',
+
+      /* top bar */
+      'tb.chapters': 'Chapters',
+      'tb.chapters.aria': 'Chapters menu',
+      'tb.admin.title': 'Admin tools',
+      'tb.admin': 'Admin',
+      'tb.addvideo': '▶ Add Video',
+      'tb.cancel': '✕ Cancel',
+      'tb.warm': '⚙ Warm Up All Videos',
+      'tb.warm.title': 'Ping Drive to start transcoding all uploaded videos so they load faster for students',
+      'tb.fullscreen': 'Fullscreen',
+
+      /* sidebar */
+      'sb.back': 'Back to Course Page',
+      'sb.chapters': 'Chapters',
+      'sb.add': '+ Add',
+      'sb.cover': 'Cover',
+      'sb.none.admin': 'No chapters yet.<br>Click + Add to create one.',
+      'sb.none': 'No chapters available yet.',
+      'sb.nopdf.ar': 'No Arabic PDF',
+      'sb.nopdf.en': 'No English PDF',
+      'sb.hidden': 'HIDDEN',
+      'sb.attach.ar': '📎 Attach AR PDF',
+      'sb.attach.en': '📎 Attach EN PDF',
+      'sb.edit': '✎ Edit',
+      'sb.show': '👁 Show',
+      'sb.hide': '🚫 Hide',
+      'sb.delete': '✕ Delete',
+      'sb.page': 'p.{n}',
+      'sb.pt.ph': 'Point name',
+      'sb.pg.ph': 'Pg',
+
+      /* toolbar */
+      'ctl.zoom': 'Zoom',
+      'ctl.zoomout': 'Zoom out',
+      'ctl.zoomin': 'Zoom in',
+      'ctl.viewmode': 'View mode',
+      'ctl.single': 'Single',
+      'ctl.all': 'All Pages',
+      'ctl.goto': 'Go to page',
+      'ctl.go': 'Go',
+      'page.of': 'Page {n} of {t}',
+      'page.n': 'Page {n}',
+
+      /* cover */
+      'cover.sub': 'Select a Chapter to Begin',
+      'cover.hint': 'Choose a chapter from the sidebar to open your course',
+      'rate.label': 'Rate This Book',
+      'rate.first': 'Be the first to rate!',
+      'rate.click': 'Click a star to rate',
+      'rate.yours': '★ {n} · Your rating',
+      'rate.agg': '★ {avg} · {n} ratings',
+      'rate.agg1': '★ {avg} · 1 rating',
+      'rate.thanks': '💀 Thank you for your rating!',
+      'cover.set': 'Set Cover Image',
+      'cover.upload.hint': 'Upload a custom background image',
+      'cover.remove': '✕ Remove Cover Image',
+      'drop.text': 'No PDF loaded',
+      'drop.sub': 'Select a chapter from the sidebar<br>and attach a PDF to it via "📂 Attach PDFs button"',
+
+      /* PDF library */
+      'pm.title': 'PDF Library',
+      'pm.empty': 'No PDFs uploaded yet',
+      'pm.pick': 'Language of the PDF you upload:',
+      'pm.opt.ar': '🇪🇬 Arabic',
+      'pm.opt.en': '🇬🇧 English',
+      'pm.upload': 'Upload New PDF',
+      'pm.upload.ar': 'Upload New ARABIC PDF',
+      'pm.upload.en': 'Upload New ENGLISH PDF',
+      'pm.head': '📎 ATTACH {lang} TO: ',
+      'pm.lbl.ar': '🇪🇬 ARABIC PDF',
+      'pm.lbl.en': '🇬🇧 ENGLISH PDF',
+      'pm.none': 'No PDFs uploaded yet.',
+      'pm.none.ar': 'No Arabic PDFs uploaded yet.',
+      'pm.none.en': 'No English PDFs uploaded yet.',
+      'pm.use': 'Use the upload button below',
+      'pm.inuse': 'In use',
+      'pm.avail': 'Available',
+      'pm.preview': 'Preview',
+      'pm.rename': 'Rename',
+      'pm.delete': 'Delete',
+      'pm.rename.prompt': 'Rename PDF:',
+      'pm.del.t': 'Delete PDF',
+      'pm.del.m': 'Delete "{name}"? Chapters using it will lose their PDF attachment.',
+
+      /* chapter modal / confirm */
+      'ch.add': 'Add Chapter',
+      'ch.edit': 'Edit Chapter',
+      'ch.name': 'Chapter Name',
+      'ch.name.ph': 'e.g. The Death of the Old Self',
+      'ch.desc': 'Description / Subtitle',
+      'ch.desc.ph': 'e.g. Identity & Letting Go',
+      'btn.cancel': 'Cancel',
+      'btn.save': 'Save',
+      'confirm.title': 'Confirm',
+      'confirm.msg': 'Are you sure?',
+      'del.pt.t': 'Delete Point',
+      'del.pt.m': 'Delete "{name}"?',
+      'del.ch.t': 'Delete Chapter',
+      'del.ch.m': 'Delete chapter "{name}" and all its points?',
+
+      /* video */
+      'vid.title': '▶ Video',
+      'vid.word': 'Video',
+      'warm.working': '⏳ Working…',
+      'warm.done': '✔ Done ({n})',
+      'vid.loading': 'Loading video…',
+      'vid.notfound': 'Video file not found.',
+      'vid.nosource': 'No video source configured.',
+      'vid.nosupport': 'Your browser does not support video.',
+      'av.title': '▶ Attach Video',
+      'av.label': 'Video Label (name shown on hover)',
+      'av.label.ph': 'e.g. Chapter Intro',
+      'av.url': 'Paste Video URL (YouTube, Vimeo, MP4 link…)',
+      'av.or': '— or —',
+      'av.file': 'Upload Video File (MP4, WebM…)',
+      'av.place': 'Place Button',
+      'av.ready': '✔ {name} ({mb} MB, ready to upload)',
+
+      /* loading */
+      'load.pdf': 'Loading PDF…',
+      'load.pdf.mb': 'Loading PDF… {mb} / {total} MB',
+      'load.pdf.mb2': 'Loading PDF… {mb} MB',
+      'load.slow': 'Connection slow — retrying…',
+      'load.prep': 'Preparing pages… {a} / {b}',
+      'load.done': 'Done',
+      'load.lang.ar': 'Loading Arabic…',
+      'load.lang.en': 'Loading English…',
+      'load.cover.save': 'Saving cover image…',
+      'load.cover.rm': 'Removing cover image…',
+      'load.video.up': 'Uploading video to Drive…',
+
+      /* notifications */
+      't.savefail': '⚠ Could not save state: {msg}',
+      't.migrating': '⏳ Migrating old data to IndexedDB…',
+      't.migrated': '✅ Data migrated successfully!',
+      't.cover.saved': '✅ Cover image saved!',
+      't.cover.fail': '⚠ Cover upload failed: {msg}',
+      't.cover.removed': '✅ Cover image removed',
+      't.cover.rmfail': '⚠ Remove failed: {msg}',
+      't.signin': '⚠ Sign in to rate',
+      't.rated': '💀 Rating saved!',
+      't.ratefail': '⚠ Could not save: {msg}',
+      't.ch.hidden': '🚫 "{name}" hidden from users',
+      't.ch.visible': '👁 "{name}" now visible to users',
+      't.nopdf.attach': 'No PDF attached to this chapter — use 📎 Attach PDF',
+      't.nopdf.loaded': 'No PDF loaded for this chapter',
+      't.pt.name': 'Enter a point name',
+      't.pt.page': 'Enter a valid page number',
+      't.pt.added': 'Point "{name}" added',
+      't.pt.deleted': 'Point deleted',
+      't.ch.entername': 'Enter a chapter name',
+      't.ch.added': 'Chapter "{name}" added',
+      't.ch.updated': 'Chapter updated',
+      't.ch.deleted': 'Chapter deleted',
+      't.pdf.wronglang': '⚠ This PDF is tagged {have} — pick a {want} PDF instead',
+      't.pdf.attached': '✅ {lang} PDF attached to "{name}"',
+      't.pdf.notfound': '⚠ PDF not found',
+      't.pdf.loadedname': '✅ Loaded: {name}',
+      't.pdf.uploaded': '✅ "{name}" uploaded to Drive!',
+      't.pdf.upfail': '⚠ Upload failed: {msg}',
+      't.pdf.renamed': 'PDF renamed',
+      't.pdf.rmpartial': '⚠ Removed from site, but Drive file not deleted: {msg}',
+      't.pdf.deleted': 'PDF deleted',
+      't.pdf.loaded': 'PDF loaded — {n} pages',
+      't.pdf.slow': '⚠ Connection too slow — tap the chapter again to retry',
+      't.pdf.loadfail': '⚠ Could not load PDF: {msg}',
+      't.pdf.preload': '⚠ Could not preload the {lang} PDF',
+      't.pdf.noar': '⚠ No Arabic PDF attached',
+      't.pdf.noen': '⚠ No English PDF attached',
+      't.lang.en': 'English',
+      't.lang.ar': 'Arabic',
+      't.vid.loadpdf': 'Load a PDF first',
+      't.vid.click': 'Click on the PDF where you want the video button',
+      't.vid.listfail': '⚠ Could not load video list',
+      't.vid.none': 'No videos found in Drive records',
+      't.vid.pinged': '✔ Pinged {n} video(s) — Drive is now transcoding them in the background',
+      't.vid.need': 'Paste a video URL or upload a video file',
+      't.vid.selch': 'Select a chapter first',
+      't.vid.upfail': '⚠ Video upload failed',
+      't.vid.updated': 'Video button updated',
+      't.vid.placed': '▶ Video button placed!',
+      't.vid.removed': 'Video button removed',
+
+      /* pinch notice */
+      'pinch.msg': 'Pinch-to-zoom is disabled. Use the <b>+</b> / <b>−</b> zoom buttons instead.'
+    },
+
+    ar: {
+      'site.lang.title': 'لغة الموقع',
+      'site.lang.btn': 'English',
+      'pdf.lang.title': 'لغة ملف PDF',
+      'pdf.lang.ar': 'ملف PDF عربي',
+      'pdf.lang.en': 'ملف PDF إنجليزي',
+
+      'gate.verifying': 'جارٍ التحقق من صلاحية الدخول…',
+      'gate.sealed': 'تم التحقق من الختم…',
+      'gate.blocked.title': 'تم حظر الدخول',
+      'gate.blocked.sub': 'تم تقييد حسابك.',
+      'gate.reason': '⛔ السبب: {reason}',
+      'gate.discord': 'تواصل مع الدعم على ديسكورد',
+      'gate.signout': 'تسجيل الخروج',
+      'gate.denied.title': 'تم رفض الدخول',
+      'gate.denied.sub': 'يجب شراء الدورة للوصول إلى هذا المحتوى.',
+      'gate.denied.q': 'اشتريتها بالفعل؟',
+      'gate.denied.link': 'سجّل الدخول من هنا',
+      'gate.gocourse': 'اذهب إلى صفحة الدورة',
+      'gate.pending.title': 'الطلب قيد المراجعة',
+      'gate.pending.sub': 'طلبك قيد المراجعة. ستحصل على الوصول فور تأكيده.',
+      'gate.pending.detail': 'عُد قريباً أو تواصل مع الدعم.',
+      'gate.back': 'العودة إلى صفحة الدورة',
+      'gate.nopurchase.title': 'لا يوجد شراء',
+      'gate.nopurchase.sub': 'لم تشترِ هذه الدورة بعد — محاولة جيدة! 😈',
+      'gate.nopurchase.detail': 'اشترِ الدورة لفتح الوصول الكامل.',
+      'gate.buy': 'اشترِ الدورة',
+      'gate.failed.title': 'فشل التحقق',
+      'gate.failed.sub': 'تعذّر التحقق من عملية الشراء. حاول مرة أخرى.',
+      'granted.label': 'تم السماح بالدخول',
+      'granted.sub': 'أهلاً بعودتك. كتابك جاهز.',
+
+      'drive.fail': 'فشل تفويض Google: {msg}',
+      'drive.notoken': 'لا يوجد رمز',
+      'drive.popup': 'تم حظر نافذة Google المنبثقة. اسمح بالنوافذ المنبثقة لهذا الموقع وحاول مرة أخرى.',
+      'drive.closed': 'تم إغلاق نافذة تسجيل الدخول إلى Google قبل الانتهاء.',
+      'drive.err': 'خطأ في تسجيل الدخول إلى Google: {msg}',
+      'drive.unknown': 'غير معروف',
+
+      'tb.chapters': 'الفصول',
+      'tb.chapters.aria': 'قائمة الفصول',
+      'tb.admin.title': 'أدوات المشرف',
+      'tb.admin': 'المشرف',
+      'tb.addvideo': '▶ إضافة فيديو',
+      'tb.cancel': '✕ إلغاء',
+      'tb.warm': '⚙ تسخين كل الفيديوهات',
+      'tb.warm.title': 'أرسل طلباً إلى Drive لبدء معالجة كل الفيديوهات المرفوعة لتُحمَّل أسرع للطلاب',
+      'tb.fullscreen': 'ملء الشاشة',
+
+      'sb.back': 'العودة إلى صفحة الدورة',
+      'sb.chapters': 'الفصول',
+      'sb.add': '+ إضافة',
+      'sb.cover': 'الغلاف',
+      'sb.none.admin': 'لا توجد فصول بعد.<br>اضغط + إضافة لإنشاء فصل.',
+      'sb.none': 'لا توجد فصول متاحة بعد.',
+      'sb.nopdf.ar': 'لا يوجد ملف PDF عربي',
+      'sb.nopdf.en': 'لا يوجد ملف PDF إنجليزي',
+      'sb.hidden': 'مخفي',
+      'sb.attach.ar': '📎 إرفاق PDF عربي',
+      'sb.attach.en': '📎 إرفاق PDF إنجليزي',
+      'sb.edit': '✎ تعديل',
+      'sb.show': '👁 إظهار',
+      'sb.hide': '🚫 إخفاء',
+      'sb.delete': '✕ حذف',
+      'sb.page': 'ص {n}',
+      'sb.pt.ph': 'اسم النقطة',
+      'sb.pg.ph': 'ص',
+
+      'ctl.zoom': 'التكبير',
+      'ctl.zoomout': 'تصغير',
+      'ctl.zoomin': 'تكبير',
+      'ctl.viewmode': 'وضع العرض',
+      'ctl.single': 'صفحة واحدة',
+      'ctl.all': 'كل الصفحات',
+      'ctl.goto': 'اذهب إلى صفحة',
+      'ctl.go': 'اذهب',
+      'page.of': 'صفحة {n} من {t}',
+      'page.n': 'صفحة {n}',
+
+      'cover.sub': 'اختر فصلاً لتبدأ',
+      'cover.hint': 'اختر فصلاً من القائمة الجانبية لفتح دورتك',
+      'rate.label': 'قيّم هذا الكتاب',
+      'rate.first': 'كن أول من يقيّم!',
+      'rate.click': 'اضغط على نجمة للتقييم',
+      'rate.yours': '★ {n} · تقييمك',
+      'rate.agg': '★ {avg} · {n} تقييمات',
+      'rate.agg1': '★ {avg} · تقييم واحد',
+      'rate.thanks': '💀 شكراً على تقييمك!',
+      'cover.set': 'تعيين صورة الغلاف',
+      'cover.upload.hint': 'ارفع صورة خلفية مخصصة',
+      'cover.remove': '✕ حذف صورة الغلاف',
+      'drop.text': 'لم يتم تحميل أي ملف PDF',
+      'drop.sub': 'اختر فصلاً من القائمة الجانبية<br>وأرفق به ملف PDF عبر زر "📂 إرفاق ملفات PDF"',
+
+      'pm.title': 'مكتبة ملفات PDF',
+      'pm.empty': 'لم يتم رفع أي ملفات PDF بعد',
+      'pm.pick': 'لغة ملف PDF الذي ترفعه:',
+      'pm.opt.ar': '🇪🇬 العربية',
+      'pm.opt.en': '🇬🇧 الإنجليزية',
+      'pm.upload': 'رفع ملف PDF جديد',
+      'pm.upload.ar': 'رفع ملف PDF عربي جديد',
+      'pm.upload.en': 'رفع ملف PDF إنجليزي جديد',
+      'pm.head': '📎 إرفاق {lang} بالفصل: ',
+      'pm.lbl.ar': '🇪🇬 ملف PDF عربي',
+      'pm.lbl.en': '🇬🇧 ملف PDF إنجليزي',
+      'pm.none': 'لم يتم رفع أي ملفات PDF بعد.',
+      'pm.none.ar': 'لم يتم رفع أي ملفات PDF عربية بعد.',
+      'pm.none.en': 'لم يتم رفع أي ملفات PDF إنجليزية بعد.',
+      'pm.use': 'استخدم زر الرفع بالأسفل',
+      'pm.inuse': 'قيد الاستخدام',
+      'pm.avail': 'متاح',
+      'pm.preview': 'معاينة',
+      'pm.rename': 'إعادة تسمية',
+      'pm.delete': 'حذف',
+      'pm.rename.prompt': 'إعادة تسمية ملف PDF:',
+      'pm.del.t': 'حذف ملف PDF',
+      'pm.del.m': 'حذف "{name}"؟ ستفقد الفصول التي تستخدمه ملف PDF المرفق.',
+
+      'ch.add': 'إضافة فصل',
+      'ch.edit': 'تعديل الفصل',
+      'ch.name': 'اسم الفصل',
+      'ch.name.ph': 'مثال: موت الذات القديمة',
+      'ch.desc': 'الوصف / العنوان الفرعي',
+      'ch.desc.ph': 'مثال: الهوية والتخلّي',
+      'btn.cancel': 'إلغاء',
+      'btn.save': 'حفظ',
+      'confirm.title': 'تأكيد',
+      'confirm.msg': 'هل أنت متأكد؟',
+      'del.pt.t': 'حذف النقطة',
+      'del.pt.m': 'حذف "{name}"؟',
+      'del.ch.t': 'حذف الفصل',
+      'del.ch.m': 'حذف الفصل "{name}" وكل نقاطه؟',
+
+      'vid.title': '▶ فيديو',
+      'vid.word': 'فيديو',
+      'warm.working': '⏳ جارٍ العمل…',
+      'warm.done': '✔ تم ({n})',
+      'vid.loading': 'جارٍ تحميل الفيديو…',
+      'vid.notfound': 'ملف الفيديو غير موجود.',
+      'vid.nosource': 'لم يتم تحديد مصدر للفيديو.',
+      'vid.nosupport': 'متصفحك لا يدعم تشغيل الفيديو.',
+      'av.title': '▶ إرفاق فيديو',
+      'av.label': 'اسم الفيديو (يظهر عند تمرير المؤشر)',
+      'av.label.ph': 'مثال: مقدمة الفصل',
+      'av.url': 'الصق رابط الفيديو (يوتيوب، فيميو، رابط MP4…)',
+      'av.or': '— أو —',
+      'av.file': 'ارفع ملف فيديو (MP4, WebM…)',
+      'av.place': 'وضع الزر',
+      'av.ready': '✔ {name} ({mb} ميجابايت، جاهز للرفع)',
+
+      'load.pdf': 'جارٍ تحميل ملف PDF…',
+      'load.pdf.mb': 'جارٍ تحميل ملف PDF… {mb} / {total} ميجابايت',
+      'load.pdf.mb2': 'جارٍ تحميل ملف PDF… {mb} ميجابايت',
+      'load.slow': 'الاتصال بطيء — جارٍ إعادة المحاولة…',
+      'load.prep': 'جارٍ تجهيز الصفحات… {a} / {b}',
+      'load.done': 'تم',
+      'load.lang.ar': 'جارٍ تحميل النسخة العربية…',
+      'load.lang.en': 'جارٍ تحميل النسخة الإنجليزية…',
+      'load.cover.save': 'جارٍ حفظ صورة الغلاف…',
+      'load.cover.rm': 'جارٍ حذف صورة الغلاف…',
+      'load.video.up': 'جارٍ رفع الفيديو إلى Drive…',
+
+      't.savefail': '⚠ تعذّر حفظ الحالة: {msg}',
+      't.migrating': '⏳ جارٍ نقل البيانات القديمة إلى IndexedDB…',
+      't.migrated': '✅ تم نقل البيانات بنجاح!',
+      't.cover.saved': '✅ تم حفظ صورة الغلاف!',
+      't.cover.fail': '⚠ فشل رفع صورة الغلاف: {msg}',
+      't.cover.removed': '✅ تم حذف صورة الغلاف',
+      't.cover.rmfail': '⚠ فشل الحذف: {msg}',
+      't.signin': '⚠ سجّل الدخول لتقييم الكتاب',
+      't.rated': '💀 تم حفظ تقييمك!',
+      't.ratefail': '⚠ تعذّر الحفظ: {msg}',
+      't.ch.hidden': '🚫 تم إخفاء "{name}" عن المستخدمين',
+      't.ch.visible': '👁 أصبح "{name}" ظاهراً للمستخدمين',
+      't.nopdf.attach': 'لا يوجد ملف PDF مرفق بهذا الفصل — استخدم 📎 إرفاق PDF',
+      't.nopdf.loaded': 'لم يتم تحميل ملف PDF لهذا الفصل',
+      't.pt.name': 'أدخل اسم النقطة',
+      't.pt.page': 'أدخل رقم صفحة صحيحاً',
+      't.pt.added': 'تمت إضافة النقطة "{name}"',
+      't.pt.deleted': 'تم حذف النقطة',
+      't.ch.entername': 'أدخل اسم الفصل',
+      't.ch.added': 'تمت إضافة الفصل "{name}"',
+      't.ch.updated': 'تم تحديث الفصل',
+      't.ch.deleted': 'تم حذف الفصل',
+      't.pdf.wronglang': '⚠ هذا الملف مصنّف {have} — اختر ملف PDF {want}',
+      't.pdf.attached': '✅ تم إرفاق ملف PDF {lang} بالفصل "{name}"',
+      't.pdf.notfound': '⚠ ملف PDF غير موجود',
+      't.pdf.loadedname': '✅ تم التحميل: {name}',
+      't.pdf.uploaded': '✅ تم رفع "{name}" إلى Drive!',
+      't.pdf.upfail': '⚠ فشل الرفع: {msg}',
+      't.pdf.renamed': 'تمت إعادة تسمية ملف PDF',
+      't.pdf.rmpartial': '⚠ تمت الإزالة من الموقع لكن ملف Drive لم يُحذف: {msg}',
+      't.pdf.deleted': 'تم حذف ملف PDF',
+      't.pdf.loaded': 'تم تحميل ملف PDF — {n} صفحة',
+      't.pdf.slow': '⚠ الاتصال بطيء جداً — اضغط على الفصل مرة أخرى لإعادة المحاولة',
+      't.pdf.loadfail': '⚠ تعذّر تحميل ملف PDF: {msg}',
+      't.pdf.preload': '⚠ تعذّر التحميل المسبق لملف PDF {lang}',
+      't.pdf.noar': '⚠ لا يوجد ملف PDF عربي مرفق',
+      't.pdf.noen': '⚠ لا يوجد ملف PDF إنجليزي مرفق',
+      't.lang.en': 'إنجليزي',
+      't.lang.ar': 'عربي',
+      't.vid.loadpdf': 'حمّل ملف PDF أولاً',
+      't.vid.click': 'اضغط على الصفحة في المكان الذي تريد وضع زر الفيديو فيه',
+      't.vid.listfail': '⚠ تعذّر تحميل قائمة الفيديوهات',
+      't.vid.none': 'لم يتم العثور على فيديوهات في سجلات Drive',
+      't.vid.pinged': '✔ تم إرسال طلب لـ {n} فيديو — يقوم Drive الآن بمعالجتها في الخلفية',
+      't.vid.need': 'الصق رابط فيديو أو ارفع ملف فيديو',
+      't.vid.selch': 'اختر فصلاً أولاً',
+      't.vid.upfail': '⚠ فشل رفع الفيديو',
+      't.vid.updated': 'تم تحديث زر الفيديو',
+      't.vid.placed': '▶ تم وضع زر الفيديو!',
+      't.vid.removed': 'تم حذف زر الفيديو',
+
+      'pinch.msg': 'التكبير بالأصابع غير مفعّل. استخدم أزرار التكبير <b>+</b> / <b>−</b> بدلاً من ذلك.'
+    }
+  };
+
+  function initial() {
+    try { var s = localStorage.getItem('brandA_lang'); if (s === 'ar' || s === 'en') return s; } catch (e) {}
+    return (navigator.language || '').toLowerCase().indexOf('ar') === 0 ? 'ar' : 'en';
+  }
+
+  var VI = { lang: initial() };
+  var dyn = [];                       /* elements whose text was set from a key (re-translated on switch) */
+
+  function t(key, vars) {
+    var s = (D[VI.lang] && D[VI.lang][key]);
+    if (s == null) s = D.en[key];
+    if (s == null) return key;
+    if (vars) for (var k in vars) { if (Object.prototype.hasOwnProperty.call(vars, k)) s = s.split('{' + k + '}').join(vars[k]); }
+    return s;
+  }
+  VI.t = t;
+
+  /* set an element's text from a key and remember it, so it follows the language switch */
+  VI.set = function (el, key, vars) {
+    if (!el) return;
+    el._vi = { key: key, vars: vars };
+    if (dyn.indexOf(el) < 0) dyn.push(el);
+    el.textContent = t(key, vars);
+  };
+
+  /* containers that get right-to-left text in Arabic (page canvases and layout order are left alone) */
+  var RTL_SEL = ['#accessGate', '#grantedOverlay', '.sidebar', '.modal', '.confirm-modal', '.pdf-manager-box',
+                 '.attach-vid-box', '.vid-modal-head', '.cover-content', '.drop-zone', '#toast', '#pinchAlert',
+                 '.scroll-page-label'];
+
+  VI.apply = function () {
+    var ar = VI.lang === 'ar', root = document.documentElement;
+    root.setAttribute('data-vlang', VI.lang);
+    var q = function (s, cb) { var n = document.querySelectorAll(s); for (var i = 0; i < n.length; i++) cb(n[i]); };
+    q('[data-i18n]',        function (e) { e.textContent = t(e.getAttribute('data-i18n')); });
+    q('[data-i18n-html]',   function (e) { e.innerHTML   = t(e.getAttribute('data-i18n-html')); });
+    q('[data-i18n-title]',  function (e) { e.setAttribute('title',       t(e.getAttribute('data-i18n-title'))); });
+    q('[data-i18n-aria]',   function (e) { e.setAttribute('aria-label',  t(e.getAttribute('data-i18n-aria'))); });
+    q('[data-i18n-ph]',     function (e) { e.setAttribute('placeholder', t(e.getAttribute('data-i18n-ph'))); });
+    q('[data-vi-page]', function (e) { e.textContent = t('page.n', { n: e.getAttribute('data-vi-page') }); });
+    for (var i = dyn.length - 1; i >= 0; i--) {
+      var el = dyn[i];
+      if (!el.isConnected) { dyn.splice(i, 1); continue; }
+      el.textContent = t(el._vi.key, el._vi.vars);
+    }
+    RTL_SEL.forEach(function (s) { q(s, function (e) { e.setAttribute('dir', ar ? 'rtl' : 'ltr'); }); });
+    root.lang = VI.lang;
+    var b = document.getElementById('siteLangBtnLabel'); if (b) b.textContent = t('site.lang.btn');
+  };
+
+  VI.setLang = function (l) {
+    if (l !== 'ar' && l !== 'en') return;
+    VI.lang = l;
+    try { localStorage.setItem('brandA_lang', l); } catch (e) {}
+    VI.apply();
+    /* re-draw the parts that are built from templates */
+    try { if (typeof buildSidebar === 'function' && window._gateOpen) buildSidebar(); } catch (e) {}
+    try { var pm = document.getElementById('pdfManager'); if (pm && pm.classList.contains('open') && typeof renderPdfManager === 'function') renderPdfManager(); } catch (e) {}
+    try { if (typeof updateUI === 'function' && window._gateOpen && typeof totalPages !== 'undefined' && totalPages) updateUI(); } catch (e) {}
+    try { VI.apply(); } catch (e) {}
+    document.dispatchEvent(new CustomEvent('vi-lang', { detail: l }));
+  };
+  VI.toggle = function () { VI.setLang(VI.lang === 'ar' ? 'en' : 'ar'); };
+
+  window.VI = VI;
+  window.vt = t;
+  document.documentElement.setAttribute('data-vlang', VI.lang);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', VI.apply); else VI.apply();
+
+  /* the main site may change the language in another tab */
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'brandA_lang' && (e.newValue === 'ar' || e.newValue === 'en') && e.newValue !== VI.lang) VI.setLang(e.newValue);
+  });
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://apis.google.com/js/api.js"></script>
 <script>
@@ -70,14 +599,14 @@ function _getDriveTokenClient() {
         _driveTokenExpiry = Date.now() + ((resp.expires_in || 3600) - 60) * 1000;
         _settleDriveAuth('resolve', resp.access_token);
       } else {
-        _settleDriveAuth('reject', new Error('Google authorization failed: ' + ((resp && (resp.error_description || resp.error)) || 'no token')));
+        _settleDriveAuth('reject', new Error(vt('drive.fail',{msg:((resp && (resp.error_description || resp.error)) || vt('drive.notoken'))})));
       }
     },
     error_callback: (err) => {
       const t = err && err.type;
-      const msg = t === 'popup_failed_to_open' ? 'Google popup was blocked. Allow pop-ups for this site and try again.'
-                : t === 'popup_closed' ? 'Google sign-in window was closed before finishing.'
-                : 'Google sign-in error: ' + ((err && (err.message || err.type)) || 'unknown');
+      const msg = t === 'popup_failed_to_open' ? vt('drive.popup')
+                : t === 'popup_closed' ? vt('drive.closed')
+                : vt('drive.err',{msg:((err && (err.message || err.type)) || vt('drive.unknown'))});
       _settleDriveAuth('reject', new Error(msg));
     }
   });
@@ -429,14 +958,14 @@ function showBlockedGate(rec) {
   gate.style.display = 'flex';
   document.getElementById('appShell').style.display = 'none';
   const reason = rec && rec.reason
-    ? `<div class="gate-detail" style="color:#c084fc;">⛔ Reason: ${String(rec.reason).replace(/</g,'&lt;')}</div>` : '';
+    ? `<div class="gate-detail" style="color:#c084fc;">${vt('gate.reason',{reason:String(rec.reason).replace(/</g,'&lt;')})}</div>` : '';
   gateMsg.innerHTML = `
     <div class="gate-icon">⛔</div>
-    <div class="gate-title">Access Blocked</div>
-    <div class="gate-sub">Your account has been restricted.</div>
+    <div class="gate-title">${vt('gate.blocked.title')}</div>
+    <div class="gate-sub">${vt('gate.blocked.sub')}</div>
     ${reason}
-    <a href="https://discord.gg/W3Vm3sgyRG" target="_blank" rel="noopener" class="gate-btn">Contact Support on Discord</a>
-    <a href="#" class="gate-btn" id="blockedSignOutBtn" style="margin-top:10px;">Sign Out</a>`;
+    <a href="https://discord.gg/W3Vm3sgyRG" target="_blank" rel="noopener" class="gate-btn">${vt('gate.discord')}</a>
+    <a href="#" class="gate-btn" id="blockedSignOutBtn" style="margin-top:10px;">${vt('gate.signout')}</a>`;
   document.getElementById('blockedSignOutBtn').onclick = (e) => {
     e.preventDefault();
     signOut(auth).then(() => location.href = '/courses');
@@ -451,10 +980,10 @@ async function checkAccess(user) {
   if (!user) {
     gateMsg.innerHTML = `
       <div class="gate-icon">🔒</div>
-      <div class="gate-title">Access Denied</div>
-      <div class="gate-sub">You need to purchase the course to access this content.</div>
-      <div class="gate-detail">Already bought it? <a href="/login" class="gate-link">Sign in here</a></div>
-      <a href="/courses" class="gate-btn">Go to Course Page</a>`;
+      <div class="gate-title">${vt('gate.denied.title')}</div>
+      <div class="gate-sub">${vt('gate.denied.sub')}</div>
+      <div class="gate-detail">${vt('gate.denied.q')} <a href="/login" class="gate-link">${vt('gate.denied.link')}</a></div>
+      <a href="/courses" class="gate-btn">${vt('gate.gocourse')}</a>`;
     return;
   }
 
@@ -470,7 +999,7 @@ async function checkAccess(user) {
   }
 
   // Blocked users never get in, even with a confirmed order
-  gateMsg.innerHTML = `<div class="gate-icon" style="animation:skullPulse 1.8s ease-in-out infinite;"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div><div class="gate-sub" style="letter-spacing:3px;">Verifying your access…</div>`;
+  gateMsg.innerHTML = `<div class="gate-icon" style="animation:skullPulse 1.8s ease-in-out infinite;"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div><div class="gate-sub" style="letter-spacing:3px;">${vt('gate.verifying')}</div>`;
   // Check Firestore for a confirmed order (the block check and the order check run at the same time)
   try {
     const q = query(
@@ -502,25 +1031,25 @@ async function checkAccess(user) {
       if (!pendingSnap.empty) {
         gateMsg.innerHTML = `
           <div class="gate-icon">⏳</div>
-          <div class="gate-title">Order Pending</div>
-          <div class="gate-sub">Your order is being reviewed. You'll get access once it's confirmed.</div>
-          <div class="gate-detail">Check back soon or contact support.</div>
-          <a href="/courses" class="gate-btn">Back to Course Page</a>`;
+          <div class="gate-title">${vt('gate.pending.title')}</div>
+          <div class="gate-sub">${vt('gate.pending.sub')}</div>
+          <div class="gate-detail">${vt('gate.pending.detail')}</div>
+          <a href="/courses" class="gate-btn">${vt('gate.back')}</a>`;
       } else {
         gateMsg.innerHTML = `
           <div class="gate-icon">🚫</div>
-          <div class="gate-title">No Purchase Found</div>
-          <div class="gate-sub">You haven't purchased this course yet — nice try! 😈</div>
-          <div class="gate-detail">Buy the course to unlock full access.</div>
-          <a href="/courses" class="gate-btn">Buy the Course</a>`;
+          <div class="gate-title">${vt('gate.nopurchase.title')}</div>
+          <div class="gate-sub">${vt('gate.nopurchase.sub')}</div>
+          <div class="gate-detail">${vt('gate.nopurchase.detail')}</div>
+          <a href="/courses" class="gate-btn">${vt('gate.buy')}</a>`;
       }
     }
   } catch(e) {
     gateMsg.innerHTML = `
       <div class="gate-icon">⚠️</div>
-      <div class="gate-title">Verification Failed</div>
-      <div class="gate-sub">Could not verify your purchase. Please try again.</div>
-      <a href="/courses" class="gate-btn">Back to Course Page</a>`;
+      <div class="gate-title">${vt('gate.failed.title')}</div>
+      <div class="gate-sub">${vt('gate.failed.sub')}</div>
+      <a href="/courses" class="gate-btn">${vt('gate.back')}</a>`;
   }
 }
 
@@ -659,7 +1188,7 @@ function showAccessGranted(onComplete) {
   // ── Phase 1: Shimmer + gold pulse on the gate box (0ms) ──
   gateMsg.innerHTML = `
     <div class="gate-icon" style="animation:skullPulse 1s ease-in-out infinite;filter:drop-shadow(0 0 12px gold);"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
-    <div class="gate-sub" style="letter-spacing:3px;color:var(--gold-light);">Seal verified…</div>`;
+    <div class="gate-sub" style="letter-spacing:3px;color:var(--gold-light);">${vt('gate.sealed')}</div>`;
   gateBox.classList.add('gold-pulse');
 
   // ── Phase 2: Stamp appear (300ms) ──
@@ -2372,7 +2901,7 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
   border-bottom:1px solid var(--border);background:none;
   color:var(--ash);font-size:11px;letter-spacing:2px;font-weight:600;
 }
-.sidebar-back-btn span{
+.sidebar-back-btn .back-arrow{
   width:30px;height:30px;flex-shrink:0;border-radius:8px;
   display:flex;align-items:center;justify-content:center;
   background:rgba(139,0,0,.15);border:1px solid rgba(139,0,0,.4);
@@ -2435,6 +2964,38 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
   position:relative;z-index:1;
 }
 .ctrl-icon:active{background:var(--blood);color:#fff;}
+<style id="i18n-and-notices">
+/* ── Website-language button ── */
+.site-lang-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;font-size:11px;font-weight:600;letter-spacing:.4px;white-space:nowrap;}
+.site-lang-btn svg{width:15px;height:15px;flex:none;}
+@media(max-width:480px){.site-lang-btn{padding:0 8px;font-size:10px;gap:4px;}.site-lang-btn svg{width:14px;height:14px;}}
+/* Arabic: letter-spacing breaks the joined letters, so switch it off everywhere */
+html[data-vlang="ar"] *{letter-spacing:0 !important;}
+#starRow{direction:ltr;}
+html[data-vlang="ar"] *{font-style:normal !important;}
+.sidebar-back-btn [data-i18n]{flex:1;min-width:0;text-align:start;line-height:1.35;}
+html[data-vlang="ar"] .back-arrow{transform:scaleX(-1);}
+html[data-vlang="ar"] .chapter-info,html[data-vlang="ar"] .chapter-name,html[data-vlang="ar"] .chapter-sub{text-align:right;}
+
+/* ── Notifications ── */
+.toast{
+  white-space:normal;width:max-content;max-width:min(92vw,520px);
+  text-align:center;line-height:1.55;font-size:12px;letter-spacing:.3px;text-transform:none;
+  padding:12px 20px;border-radius:10px;
+  box-shadow:0 8px 30px rgba(0,0,0,.55),0 0 0 1px rgba(217,45,67,.25);
+}
+/* the pinch notice is placed under the toolbar by script, so the glowing + / − stay visible */
+.pinch-alert{contain:layout;border-radius:12px;padding:14px 18px;font-size:13px;}
+.pinch-alert::before{
+  content:"";position:absolute;top:-7px;left:var(--arrow-x,50%);width:12px;height:12px;margin-left:-6px;
+  background:var(--panel);border-left:1px solid var(--blood);border-top:1px solid var(--blood);
+  transform:rotate(45deg);
+}
+.pinch-alert b{
+  display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 4px;
+  margin:0 2px;border-radius:6px;background:var(--blood);color:#fff;font-weight:700;vertical-align:middle;
+}
+@media(prefers-reduced-motion:reduce){.zoom-hint{animation:none;box-shadow:0 0 0 3px rgba(220,20,60,.9);}}
 </style>
 <script>
 /* keep hamburger icon + sliding pills in sync with existing UI code (no changes to its logic) */
@@ -2489,7 +3050,7 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
   <div class="gate-box">
     <div id="gateMsg">
       <div class="gate-icon" style="animation:skullPulse 1.8s ease-in-out infinite;"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
-      <div class="gate-sub" style="letter-spacing:3px;">Verifying your access…</div>
+      <div class="gate-sub" style="letter-spacing:3px;" data-i18n="gate.verifying">Verifying your access…</div>
     </div>
   </div>
 </div>
@@ -2511,8 +3072,8 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
     </div>
     <div class="book-glow" id="bookGlow"></div>
   </div>
-  <div class="granted-label" id="grantedLabel">Access Granted</div>
-  <div class="granted-sub" id="grantedSub">Welcome back. Your book is ready.</div>
+  <div class="granted-label" id="grantedLabel" data-i18n="granted.label">Access Granted</div>
+  <div class="granted-sub" id="grantedSub" data-i18n="granted.sub">Welcome back. Your book is ready.</div>
 </div>
 
 <!-- APP SHELL — hidden until access verified -->
@@ -2525,24 +3086,25 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 <div class="loading-overlay" id="loadingOverlay">
   <div class="loading-skull"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
   <div class="loading-bar-wrap"><div class="loading-bar" id="loadingBar"></div></div>
-  <div class="loading-txt" id="loadingTxt">Loading PDF...</div>
+  <div class="loading-txt" id="loadingTxt" data-i18n="load.pdf">Loading PDF...</div>
 </div>
 
 <!-- TOPBAR -->
 <div class="topbar">
-  <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleMobileSidebar()" title="Chapters" aria-label="Chapters menu" aria-expanded="false"><span class="hb-bar"></span><span class="hb-bar"></span><span class="hb-bar"></span></button>
+  <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleMobileSidebar()" title="Chapters" data-i18n-title="tb.chapters" aria-label="Chapters menu" data-i18n-aria="tb.chapters.aria" aria-expanded="false"><span class="hb-bar"></span><span class="hb-bar"></span><span class="hb-bar"></span></button>
   <div class="topbar-divider"></div>
   <div class="course-title-bar" id="courseTitle">How To Rebirth — Course Viewer</div>
   <div class="topbar-right">
     <div class="page-indicator" id="topPageIndicator">— / —</div>
     <div class="admin-tools admin-only" id="adminTools">
-      <button class="topbar-btn admin-toggle" id="adminToggleBtn" onclick="toggleAdminMenu(event)" aria-haspopup="true" aria-expanded="false" title="Admin tools">⚙<span class="at-label">Admin</span><span class="at-caret">▾</span></button>
+      <button class="topbar-btn admin-toggle" id="adminToggleBtn" onclick="toggleAdminMenu(event)" aria-haspopup="true" aria-expanded="false" title="Admin tools" data-i18n-title="tb.admin.title">⚙<span class="at-label" data-i18n="tb.admin">Admin</span><span class="at-caret">▾</span></button>
       <div class="admin-menu" id="adminMenu">
-        <button class="add-vid-btn admin-only" id="addVidModeBtn" onclick="toggleAddVideoMode();closeAdminMenu()">▶ Add Video</button>
-        <button class="add-vid-btn admin-only" id="warmUpAllBtn" onclick="warmUpAllVideos();closeAdminMenu()" title="Ping Drive to start transcoding all uploaded videos so they load faster for students">⚙ Warm Up All Videos</button>
+        <button class="add-vid-btn admin-only" id="addVidModeBtn" onclick="toggleAddVideoMode();closeAdminMenu()" data-i18n="tb.addvideo">▶ Add Video</button>
+        <button class="add-vid-btn admin-only" id="warmUpAllBtn" onclick="warmUpAllVideos();closeAdminMenu()" title="Ping Drive to start transcoding all uploaded videos so they load faster for students" data-i18n-title="tb.warm.title" data-i18n="tb.warm">⚙ Warm Up All Videos</button>
       </div>
     </div>
-    <button class="fullscreen-btn" onclick="toggleFullscreen()" title="Fullscreen">⛶</button>
+    <button class="topbar-btn site-lang-btn" id="siteLangBtn" type="button" onclick="VI.toggle()" title="Website language" data-i18n-title="site.lang.title" aria-label="Website language" data-i18n-aria="site.lang.title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span id="siteLangBtnLabel">العربية</span></button>
+    <button class="fullscreen-btn" onclick="toggleFullscreen()" title="Fullscreen" data-i18n-title="tb.fullscreen">⛶</button>
   </div>
 </div>
 
@@ -2551,16 +3113,16 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 
   <!-- SIDEBAR -->
   <div class="sidebar">
-    <button class="sidebar-back-btn" onclick="window.location.href='/courses'" title="Back to Course Page" aria-label="Back to Course Page"><span aria-hidden="true">←</span> Back to Course Page</button>
+    <button class="sidebar-back-btn" onclick="window.location.href='/courses'" title="Back to Course Page" data-i18n-title="sb.back" aria-label="Back to Course Page" data-i18n-aria="sb.back"><span aria-hidden="true" class="back-arrow">←</span> <span data-i18n="sb.back">Back to Course Page</span></button>
     <div class="sidebar-head">
-      <h3>Chapters</h3>
-      <button class="add-chapter-btn admin-only" onclick="openAddChapterModal()">+ Add</button>
+      <h3 data-i18n="sb.chapters">Chapters</h3>
+      <button class="add-chapter-btn admin-only" onclick="openAddChapterModal()" data-i18n="sb.add">+ Add</button>
     </div>
     <div class="sidebar-inner" id="sidebarInner">
       <!-- HOME / COVER button -->
       <button class="home-btn active" id="homeBtn" onclick="goHome()">
         <div class="home-icon"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
-        <div class="home-label">Cover</div>
+        <div class="home-label" data-i18n="sb.cover">Cover</div>
       </button>
       <div id="chapterList"></div>
     </div>
@@ -2569,23 +3131,23 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
   <!-- PDF VIEWER -->
   <div class="viewer-area" id="viewerArea">
     <div class="viewer-controls" id="viewerControls" style="display:none;">
-      <div class="vc-group vc-zoom" role="group" aria-label="Zoom">
-        <button class="ctrl-btn ctrl-icon" id="zoomOutBtn" onclick="zoom(-0.25)" aria-label="Zoom out">−</button>
+      <div class="vc-group vc-zoom" role="group" aria-label="Zoom" data-i18n-aria="ctl.zoom">
+        <button class="ctrl-btn ctrl-icon" id="zoomOutBtn" onclick="zoom(-0.25)" aria-label="Zoom out" data-i18n-aria="ctl.zoomout">−</button>
         <div class="zoom-val" id="zoomVal">100%</div>
-        <button class="ctrl-btn ctrl-icon" id="zoomInBtn" onclick="zoom(0.25)" aria-label="Zoom in">+</button>
+        <button class="ctrl-btn ctrl-icon" id="zoomInBtn" onclick="zoom(0.25)" aria-label="Zoom in" data-i18n-aria="ctl.zoomin">+</button>
       </div>
-      <div class="vc-group vc-seg" role="group" aria-label="View mode">
-        <button class="ctrl-btn active" id="btnSingle" onclick="setViewMode('single')">Single</button>
-        <button class="ctrl-btn" id="btnAll" onclick="setViewMode('all')">All Pages</button>
+      <div class="vc-group vc-seg" role="group" aria-label="View mode" data-i18n-aria="ctl.viewmode">
+        <button class="ctrl-btn active" id="btnSingle" onclick="setViewMode('single')" data-i18n="ctl.single">Single</button>
+        <button class="ctrl-btn" id="btnAll" onclick="setViewMode('all')" data-i18n="ctl.all">All Pages</button>
       </div>
-      <div id="langToggleWrap">
-        <button class="lang-tab active" id="langTabAr" onclick="switchLang('ar')">AR</button>
-        <button class="lang-tab" id="langTabEn" onclick="switchLang('en')">EN</button>
+      <div id="langToggleWrap" role="group" title="PDF language" data-i18n-title="pdf.lang.title" aria-label="PDF language" data-i18n-aria="pdf.lang.title">
+        <button class="lang-tab active" id="langTabAr" onclick="switchLang('ar')" title="Arabic PDF" data-i18n-title="pdf.lang.ar">AR</button>
+        <button class="lang-tab" id="langTabEn" onclick="switchLang('en')" title="English PDF" data-i18n-title="pdf.lang.en">EN</button>
       </div>
       <div class="page-jump">
-        <span>Go to page</span>
+        <span data-i18n="ctl.goto">Go to page</span>
         <input type="number" id="pageJumpInput" min="1" inputmode="numeric" onkeydown="if(event.key==='Enter')jumpToPage()">
-        <button class="ctrl-btn" onclick="jumpToPage()">Go</button>
+        <button class="ctrl-btn" onclick="jumpToPage()" data-i18n="ctl.go">Go</button>
       </div>
     </div>
     <div class="canvas-wrap" id="canvasWrap">
@@ -2597,11 +3159,11 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
         <div class="cover-content">
           <div class="cover-skull"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
           <div class="cover-title" id="coverTitle">How To Rebirth</div>
-          <div class="cover-sub">Select a Chapter to Begin</div>
-          <div class="cover-hint">Choose a chapter from the sidebar to open your course</div>
+          <div class="cover-sub" data-i18n="cover.sub">Select a Chapter to Begin</div>
+          <div class="cover-hint" data-i18n="cover.hint">Choose a chapter from the sidebar to open your course</div>
           <!-- RATING SYSTEM — visible to all users & admin -->
           <div class="cover-rating-area" id="coverRatingArea">
-            <div class="cover-rating-label">Rate This Book</div>
+            <div class="cover-rating-label" data-i18n="rate.label">Rate This Book</div>
             <div class="star-row" id="starRow">
               <button class="star-btn" data-star="1" onclick="submitRating(1)" onmouseover="hoverStars(1)" onmouseout="resetStarHover()">★</button>
               <button class="star-btn" data-star="2" onclick="submitRating(2)" onmouseover="hoverStars(2)" onmouseout="resetStarHover()">★</button>
@@ -2609,23 +3171,23 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
               <button class="star-btn" data-star="4" onclick="submitRating(4)" onmouseover="hoverStars(4)" onmouseout="resetStarHover()">★</button>
               <button class="star-btn" data-star="5" onclick="submitRating(5)" onmouseover="hoverStars(5)" onmouseout="resetStarHover()">★</button>
             </div>
-            <div class="cover-rating-summary" id="ratingSummary">Be the first to rate!</div>
-            <div class="cover-rating-thanks" id="ratingThanks">💀 Thank you for your rating!</div>
+            <div class="cover-rating-summary" id="ratingSummary" data-i18n="rate.first">Be the first to rate!</div>
+            <div class="cover-rating-thanks" id="ratingThanks" data-i18n="rate.thanks">💀 Thank you for your rating!</div>
           </div>
 
           <div class="cover-upload-area admin-only" id="coverUploadArea">
-            <label class="cover-upload-btn" for="coverImgInput">Set Cover Image</label>
+            <label class="cover-upload-btn" for="coverImgInput" data-i18n="cover.set">Set Cover Image</label>
             <input type="file" id="coverImgInput" accept="image/*" style="display:none" onchange="handleCoverImageUpload(event)">
-            <div class="cover-upload-label">Upload a custom background image</div>
-            <button id="removeCoverBtn" onclick="handleRemoveCoverImage()" style="display:none;background:rgba(192,57,43,.15);border:1px solid var(--danger);color:var(--danger);padding:7px 18px;font-family:'Inter','Cairo',sans-serif;font-size:8px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;margin-top:4px;transition:all .25s;">✕ Remove Cover Image</button>
+            <div class="cover-upload-label" data-i18n="cover.upload.hint">Upload a custom background image</div>
+            <button id="removeCoverBtn" onclick="handleRemoveCoverImage()" style="display:none;background:rgba(192,57,43,.15);border:1px solid var(--danger);color:var(--danger);padding:7px 18px;font-family:'Inter','Cairo',sans-serif;font-size:8px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;margin-top:4px;transition:all .25s;" data-i18n="cover.remove">✕ Remove Cover Image</button>
           </div>
         </div>
       </div>
       <!-- DROP ZONE (hidden, kept for compat) -->
       <div class="drop-zone" id="dropZone" style="display:none;">
         <div class="drop-icon"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
-        <div class="drop-text">No PDF loaded</div>
-        <div class="drop-sub">Select a chapter from the sidebar<br>and attach a PDF to it via "📂 Attach PDFs button"</div>
+        <div class="drop-text" data-i18n="drop.text">No PDF loaded</div>
+        <div class="drop-sub" data-i18n-html="drop.sub">Select a chapter from the sidebar<br>and attach a PDF to it via "📂 Attach PDFs button"</div>
       </div>
     </div>
   </div>
@@ -2642,23 +3204,21 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 <div class="pdf-manager" id="pdfManager" onclick="if(event.target===this)closePdfManager()">
   <div class="pdf-manager-box">
     <div class="pdf-manager-head">
-      <div class="pdf-manager-title">PDF Library</div>
+      <div class="pdf-manager-title" data-i18n="pm.title">PDF Library</div>
       <button class="pdf-manager-close" onclick="closePdfManager()">✕</button>
     </div>
     <div class="pdf-manager-body" id="pdfManagerBody">
-      <div class="pdf-manager-empty">No PDFs uploaded yet</div>
+      <div class="pdf-manager-empty" data-i18n="pm.empty">No PDFs uploaded yet</div>
     </div>
     <div class="pdf-manager-upload admin-only">
       <div id="pmLangPickWrap" style="display:none;margin-bottom:8px;text-align:center;font-size:11px;letter-spacing:1px;color:var(--ash);">
-        Language of the PDF you upload:
+        <span data-i18n="pm.pick">Language of the PDF you upload:</span>
         <select id="pmUploadLang" onchange="renderPdfManager()" style="background:#0d0d0d;color:#eee;border:1px solid #444;padding:5px 8px;margin-left:6px;">
-          <option value="ar">🇪🇬 Arabic</option>
-          <option value="en">🇬🇧 English</option>
+          <option value="ar" data-i18n="pm.opt.ar">🇪🇬 Arabic</option>
+          <option value="en" data-i18n="pm.opt.en">🇬🇧 English</option>
         </select>
       </div>
-      <label class="pm-upload-label" for="globalPdfUpload" id="pmUploadLabel">
-        Upload New PDF
-      </label>
+      <label class="pm-upload-label" for="globalPdfUpload" id="pmUploadLabel" data-i18n="pm.upload">Upload New PDF</label>
       <input type="file" id="globalPdfUpload" accept=".pdf" multiple style="display:none" onchange="handleGlobalPdfUpload(event)">
     </div>
   </div>
@@ -2667,18 +3227,18 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 <!-- ADD/EDIT CHAPTER MODAL -->
 <div class="modal-overlay" id="chapterModal">
   <div class="modal">
-    <h2 id="chapterModalTitle">Add Chapter</h2>
+    <h2 id="chapterModalTitle" data-i18n="ch.add">Add Chapter</h2>
     <div class="modal-field">
-      <label>Chapter Name</label>
-      <input type="text" id="chModalName" placeholder="e.g. The Death of the Old Self">
+      <label data-i18n="ch.name">Chapter Name</label>
+      <input type="text" id="chModalName" placeholder="e.g. The Death of the Old Self" data-i18n-ph="ch.name.ph">
     </div>
     <div class="modal-field">
-      <label>Description / Subtitle</label>
-      <input type="text" id="chModalDesc" placeholder="e.g. Identity & Letting Go">
+      <label data-i18n="ch.desc">Description / Subtitle</label>
+      <input type="text" id="chModalDesc" placeholder="e.g. Identity & Letting Go" data-i18n-ph="ch.desc.ph">
     </div>
     <div class="modal-actions">
-      <button class="modal-btn" onclick="closeChapterModal()">Cancel</button>
-      <button class="modal-btn primary" onclick="saveChapterModal()">Save</button>
+      <button class="modal-btn" onclick="closeChapterModal()" data-i18n="btn.cancel">Cancel</button>
+      <button class="modal-btn primary" onclick="saveChapterModal()" data-i18n="btn.save">Save</button>
     </div>
   </div>
 </div>
@@ -2686,24 +3246,24 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 <!-- CONFIRM MODAL -->
 <div class="modal-overlay" id="confirmModal">
   <div class="confirm-modal">
-    <h2 id="confirmTitle">Confirm</h2>
-    <p id="confirmMsg">Are you sure?</p>
+    <h2 id="confirmTitle" data-i18n="confirm.title">Confirm</h2>
+    <p id="confirmMsg" data-i18n="confirm.msg">Are you sure?</p>
     <div class="confirm-actions">
-      <button class="confirm-btn" onclick="closeConfirm()">Cancel</button>
-      <button class="confirm-btn danger-btn" id="confirmOkBtn">Confirm</button>
+      <button class="confirm-btn" onclick="closeConfirm()" data-i18n="btn.cancel">Cancel</button>
+      <button class="confirm-btn danger-btn" id="confirmOkBtn" data-i18n="confirm.title">Confirm</button>
     </div>
   </div>
 </div>
 
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
-<div class="pinch-alert" id="pinchAlert" role="alert" aria-live="assertive">Pinch-to-zoom is disabled. Use the <b>+</b> / <b>−</b> zoom buttons instead.<span class="ar">التكبير بالأصابع غير مفعّل. استخدم أزرار التكبير <b>+</b> / <b>−</b>.</span></div>
+<div class="pinch-alert" id="pinchAlert" role="alert" aria-live="assertive" data-i18n-html="pinch.msg">Pinch-to-zoom is disabled. Use the <b>+</b> / <b>−</b> zoom buttons instead.</div>
 
 <!-- VIDEO PLAYER MODAL -->
 <div class="vid-modal-overlay" id="vidPlayerModal">
   <div class="vid-modal-box">
     <div class="vid-modal-head">
-      <div class="vid-modal-title" id="vidPlayerTitle">▶ Video</div>
+      <div class="vid-modal-title" id="vidPlayerTitle" data-i18n="vid.title">▶ Video</div>
       <button class="vid-modal-close" onclick="closeVidPlayer()">✕</button>
     </div>
     <div class="vid-modal-body" id="vidPlayerBody"></div>
@@ -2714,28 +3274,28 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 <div class="attach-vid-modal" id="attachVidModal">
   <div class="attach-vid-box">
     <div class="attach-vid-head">
-      <h2>▶ Attach Video</h2>
+      <h2 data-i18n="av.title">▶ Attach Video</h2>
       <button class="vid-modal-close" onclick="closeAttachVidModal()">✕</button>
     </div>
     <div class="attach-vid-body">
       <div class="av-field">
-        <label>Video Label (name shown on hover)</label>
-        <input type="text" id="avLabel" placeholder="e.g. Chapter Intro">
+        <label data-i18n="av.label">Video Label (name shown on hover)</label>
+        <input type="text" id="avLabel" placeholder="e.g. Chapter Intro" data-i18n-ph="av.label.ph">
       </div>
       <div class="av-field">
-        <label>Paste Video URL (YouTube, Vimeo, MP4 link…)</label>
+        <label data-i18n="av.url">Paste Video URL (YouTube, Vimeo, MP4 link…)</label>
         <input type="text" id="avUrl" placeholder="https://youtube.com/watch?v=...">
       </div>
-      <div class="av-or">— or —</div>
+      <div class="av-or" data-i18n="av.or">— or —</div>
       <div class="av-field">
-        <label class="av-upload-label" for="avFileInput">Upload Video File (MP4, WebM…)</label>
+        <label class="av-upload-label" for="avFileInput" data-i18n="av.file">Upload Video File (MP4, WebM…)</label>
         <input type="file" id="avFileInput" accept="video/*" style="display:none;">
         <div class="av-progress" id="avProgress"><div class="av-progress-fill" id="avProgressFill"></div></div>
         <div id="avFileName" style="font-size:8px;color:var(--gold);letter-spacing:2px;margin-top:6px;"></div>
       </div>
       <div class="av-actions">
-        <button class="av-btn" onclick="closeAttachVidModal()">Cancel</button>
-        <button class="av-btn pri" onclick="confirmAttachVideo()">Place Button</button>
+        <button class="av-btn" onclick="closeAttachVidModal()" data-i18n="btn.cancel">Cancel</button>
+        <button class="av-btn pri" onclick="confirmAttachVideo()" data-i18n="av.place">Place Button</button>
       </div>
     </div>
   </div>
@@ -2858,7 +3418,7 @@ async function saveState() {
     await idbPut('meta', 'state', s);                      // local backup
     await window.saveAppState?.(s).catch(() => {});         // shared via Firestore
   } catch(e) {
-    showToast('⚠ Could not save state: ' + e.message);
+    showToast(vt('t.savefail',{msg:e.message}));
   }
 }
 
@@ -2909,7 +3469,7 @@ async function loadMeta() {
     if (raw) {
       const old = JSON.parse(raw);
       if (old && old.chapters) {
-        showToast('⏳ Migrating old data to IndexedDB…');
+        showToast(vt('t.migrating'));
         // Migrate pdfs (dataUrls → IDB files store)
         const pdfMigrations = Object.entries(old.pdfs || {}).map(async ([key, pdf]) => {
           if (pdf.dataUrl) {
@@ -2934,7 +3494,7 @@ async function loadMeta() {
         await Promise.all([...pdfMigrations, ...vbMigrations]);
         await saveState();
         localStorage.removeItem(OLD_KEY);
-        showToast('✅ Data migrated successfully!');
+        showToast(vt('t.migrated'));
       }
     }
   } catch(e) { /* ignore migration errors */ }
@@ -3079,7 +3639,7 @@ async function handleCoverImageUpload(e) {
   const file = e.target.files[0];
   if (!file) return;
   e.target.value = '';
-  showLoading('Saving cover image…');
+  showLoading(vt('load.cover.save'));
   try {
     if (!file.type.startsWith('image/')) throw new Error('Please choose an image file.');
     const dataUrl = await compressImageToDataUrl(file);
@@ -3097,12 +3657,12 @@ async function handleCoverImageUpload(e) {
     const removeBtn = document.getElementById('removeCoverBtn');
     if (removeBtn) removeBtn.style.display = '';
     hideLoading();
-    showToast('✅ Cover image saved!');
+    showToast(vt('t.cover.saved'));
 
     if (old?.fileId) deleteFromDrive(old.fileId).catch(e => console.warn('Drive delete failed:', e));
   } catch(err) {
     hideLoading();
-    showToast('⚠ Cover upload failed: ' + (err && err.message || err));
+    showToast(vt('t.cover.fail',{msg:(err && err.message || err)}));
     console.error(err);
   }
 }
@@ -3110,7 +3670,7 @@ async function handleCoverImageUpload(e) {
 // ── REMOVE COVER IMAGE ──────────────────────────
 async function handleRemoveCoverImage() {
   if (!confirm('Remove the cover image? This will delete it from Drive and Firestore.')) return;
-  showLoading('Removing cover image…');
+  showLoading(vt('load.cover.rm'));
   try {
     // Delete from Drive (needs the fileId stored in Firestore)
     const record = await window.loadDriveFileRecord?.('cover_image').catch(()=>null);
@@ -3127,10 +3687,10 @@ async function handleRemoveCoverImage() {
     const removeBtn = document.getElementById('removeCoverBtn');
     if (removeBtn) removeBtn.style.display = 'none';
     hideLoading();
-    showToast('✅ Cover image removed');
+    showToast(vt('t.cover.removed'));
   } catch(err) {
     hideLoading();
-    showToast('⚠ Remove failed: ' + err.message);
+    showToast(vt('t.cover.rmfail',{msg:err.message}));
   }
 }
 // ══ RATING SYSTEM ══
@@ -3168,7 +3728,7 @@ function updateStarDisplay(rating) {
 // Submit a rating — saves to Firestore under ratings/{userId} and updates aggregate
 async function submitRating(stars) {
   const uid = window._currentUserId;
-  if (!uid) { showToast('⚠ Sign in to rate'); return; }
+  if (!uid) { showToast(vt('t.signin')); return; }
 
   try {
     // Wait for the Firebase module to finish registering all helpers
@@ -3185,9 +3745,9 @@ async function submitRating(stars) {
 
     // Refresh the aggregate summary
     await loadRatingSummary();
-    showToast('💀 Rating saved!');
+    showToast(vt('t.rated'));
   } catch(e) {
-    showToast('⚠ Could not save: ' + (e?.code || e?.message || e));
+    showToast(vt('t.ratefail',{msg:(e?.code || e?.message || e)}));
     console.error('submitRating error:', e);
   }
 }
@@ -3200,7 +3760,7 @@ async function loadRatingSummary(prefetched) {
     const summary = document.getElementById('ratingSummary');
     
     if (!data || data.count === 0) {
-      if (summary) summary.textContent = 'Be the first to rate!';
+      if (summary) VI.set(summary,'rate.first');
       return;
     }
     
@@ -3210,20 +3770,20 @@ async function loadRatingSummary(prefetched) {
     // If user already rated, show their rating
     if (_userRating > 0) {
       updateStarDisplay(_userRating);
-      if (summary) summary.textContent = `★ ${_userRating} · Your rating`;
+      if (summary) VI.set(summary,'rate.yours',{n:_userRating});
       return;
     }
     
     // NEW USER: Show aggregate rating temporarily for 1 second to draw attention
     updateStarDisplay(filledStars);
-    if (summary) summary.textContent = `★ ${avg} · ${data.count} rating${data.count !== 1 ? 's' : ''}`;
+    if (summary) VI.set(summary, data.count !== 1 ? 'rate.agg' : 'rate.agg1', {avg:avg, n:data.count});
     
     // After 1 second, reset stars to empty so user can rate
     setTimeout(() => {
       // Only reset if user still hasn't rated (check _userRating again)
       if (_userRating === 0) {
         updateStarDisplay(0);
-        if (summary) summary.textContent = 'Click a star to rate';
+        if (summary) VI.set(summary,'rate.click');
       }
     }, 1000);
     
@@ -3236,7 +3796,7 @@ function paintCachedRating() {
     const c = JSON.parse(localStorage.getItem('ratingsSummary_v1') || 'null');   // read directly: the module script may not have run yet
     const summary = document.getElementById('ratingSummary');
     if (!c || !c.count || !summary) return;
-    summary.textContent = `★ ${(c.total / c.count).toFixed(1)} · ${c.count} rating${c.count !== 1 ? 's' : ''}`;
+    VI.set(summary, c.count !== 1 ? 'rate.agg' : 'rate.agg1', {avg:(c.total / c.count).toFixed(1), n:c.count});
     updateStarDisplay(Math.round(c.total / c.count));
   } catch (e) {}
 }
@@ -3298,7 +3858,7 @@ function buildSidebar() {
   if (!visibleChapters.length) {
     list.innerHTML = `<div style="padding:28px 18px;text-align:center;">
       <div style="font-size:28px;opacity:.1;margin-bottom:10px;"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
-      <p style="font-size:8px;letter-spacing:3px;color:var(--smoke);text-transform:uppercase;line-height:2;">${window.IS_ADMIN ? 'No chapters yet.<br>Click + Add to create one.' : 'No chapters available yet.'}</p>
+      <p style="font-size:8px;letter-spacing:3px;color:var(--smoke);text-transform:uppercase;line-height:2;">${window.IS_ADMIN ? vt('sb.none.admin') : vt('sb.none')}</p>
     </div>`;
     return;
   }
@@ -3312,10 +3872,10 @@ function buildSidebar() {
     // Arabic badge always shown; English badge only shown when attached
     const arBadge = pdf
       ? `<div class="chapter-pdf-badge">🇪🇬 ${escHtml(pdf.name)}</div>`
-      : `<div class="chapter-pdf-badge" style="color:var(--smoke)">No Arabic PDF</div>`;
+      : `<div class="chapter-pdf-badge" style="color:var(--smoke)">${vt('sb.nopdf.ar')}</div>`;
     const enBadge = pdfEn
       ? `<div class="chapter-pdf-badge" style="color:#5b9bd5;">🇬🇧 ${escHtml(pdfEn.name)}</div>`
-      : (window.IS_ADMIN ? `<div class="chapter-pdf-badge" style="color:var(--smoke)">No English PDF</div>` : '');
+      : (window.IS_ADMIN ? `<div class="chapter-pdf-badge" style="color:var(--smoke)">${vt('sb.nopdf.en')}</div>` : '');
 
     return `
     <div class="chapter-item${ch.hidden ? ' ch-hidden' : ''}" id="chItem_${ch.id}">
@@ -3326,7 +3886,7 @@ function buildSidebar() {
           onclick="chapterClick('${ch.id}')">
           <div class="chapter-num">${romanNum}</div>
           <div class="chapter-info">
-            <div class="chapter-name">${escHtml(ch.name)}${ch.hidden && window.IS_ADMIN ? '<span class="ch-hidden-badge">HIDDEN</span>' : ''}</div>
+            <div class="chapter-name">${escHtml(ch.name)}${ch.hidden && window.IS_ADMIN ? '<span class="ch-hidden-badge">' + vt('sb.hidden') + '</span>' : ''}</div>
             <div class="chapter-sub">${escHtml(ch.desc)}</div>
             ${arBadge}${enBadge}
           </div>
@@ -3335,11 +3895,11 @@ function buildSidebar() {
 
       ${window.IS_ADMIN ? `
       <div class="chapter-actions">
-        <button class="ch-action-btn upload-pdf-btn" onclick="attachPdfToChapter('${ch.id}')">📎 Attach AR PDF</button>
-        <button class="ch-action-btn upload-pdf-en-btn" onclick="attachEnPdfToChapter('${ch.id}')">📎 Attach EN PDF</button>
-        <button class="ch-action-btn" onclick="openEditChapterModal('${ch.id}')">✎ Edit</button>
-        <button class="ch-action-btn ${ch.hidden ? 'show-btn' : 'hide-btn'}" onclick="toggleChapterVisibility('${ch.id}')">${ch.hidden ? '👁 Show' : '🚫 Hide'}</button>
-        <button class="ch-action-btn danger" onclick="confirmDeleteChapter('${ch.id}')">✕ Delete</button>
+        <button class="ch-action-btn upload-pdf-btn" onclick="attachPdfToChapter('${ch.id}')">${vt('sb.attach.ar')}</button>
+        <button class="ch-action-btn upload-pdf-en-btn" onclick="attachEnPdfToChapter('${ch.id}')">${vt('sb.attach.en')}</button>
+        <button class="ch-action-btn" onclick="openEditChapterModal('${ch.id}')">${vt('sb.edit')}</button>
+        <button class="ch-action-btn ${ch.hidden ? 'show-btn' : 'hide-btn'}" onclick="toggleChapterVisibility('${ch.id}')">${ch.hidden ? vt('sb.show') : vt('sb.hide')}</button>
+        <button class="ch-action-btn danger" onclick="confirmDeleteChapter('${ch.id}')">${vt('sb.delete')}</button>
       </div>` : ''}
 
       <div class="sub-sections ${isActive ? 'open' : ''}" id="sub_${ch.id}">
@@ -3347,13 +3907,13 @@ function buildSidebar() {
           <div class="sub-btn" id="subBtn_${s.id}" onclick="subSectionClick('${ch.id}', ${s.page})">
             <span class="sub-bullet"></span>
             <span>${escHtml(s.name)}</span>
-            <span class="sub-page-num">p.${s.page}</span>
+            <span class="sub-page-num">${vt('sb.page',{n:s.page})}</span>
             ${window.IS_ADMIN ? `<button class="sub-delete-btn" onclick="event.stopPropagation();confirmDeleteSection('${ch.id}','${s.id}')">✕</button>` : ''}
           </div>
         `).join('')}
         ${window.IS_ADMIN ? `<div class="add-section-row">
-          <input class="add-section-input" id="secName_${ch.id}" placeholder="Point name" maxlength="50">
-          <input class="add-section-pg" id="secPage_${ch.id}" type="number" min="1" placeholder="Pg">
+          <input class="add-section-input" id="secName_${ch.id}" placeholder="${vt('sb.pt.ph')}" maxlength="50">
+          <input class="add-section-pg" id="secPage_${ch.id}" type="number" min="1" placeholder="${vt('sb.pg.ph')}">
           <button class="add-section-btn" onclick="addSection('${ch.id}')">+</button>
         </div>` : ''}
       </div>
@@ -3383,7 +3943,7 @@ function toggleChapterVisibility(id) {
   ch.hidden = !ch.hidden;
   saveState();
   buildSidebar();
-  showToast(ch.hidden ? '\uD83D\uDEAB "' + ch.name + '" hidden from users' : '\uD83D\uDC41 "' + ch.name + '" now visible to users');
+  showToast(ch.hidden ? vt('t.ch.hidden',{name:ch.name}) : vt('t.ch.visible',{name:ch.name}));
 }
 
 function toRoman(n) {
@@ -3427,7 +3987,7 @@ async function chapterClick(id, jumpPage) {
     document.getElementById('scrollNav').style.display = 'none';
     document.getElementById('dropZone').style.display = 'flex';
     document.getElementById('topPageIndicator').textContent = '— / —';
-    showToast('No PDF attached to this chapter — use 📎 Attach PDF');
+    showToast(vt('t.nopdf.attach'));
   }
 }
 
@@ -3441,7 +4001,7 @@ function subSectionClick(chapterId, page) {
   if (pdfDoc) {
     jumpToPdfPage(page, true);
   } else {
-    showToast('No PDF loaded for this chapter');
+    showToast(vt('t.nopdf.loaded'));
   }
 }
 
@@ -3452,8 +4012,8 @@ function addSection(chId) {
   const name   = nameEl.value.trim();
   const page   = parseInt(pgEl.value);
 
-  if (!name) { showToast('Enter a point name'); nameEl.focus(); return; }
-  if (!page || page < 1) { showToast('Enter a valid page number'); pgEl.focus(); return; }
+  if (!name) { showToast(vt('t.pt.name')); nameEl.focus(); return; }
+  if (!page || page < 1) { showToast(vt('t.pt.page')); pgEl.focus(); return; }
 
   const ch = state.chapters.find(c => c.id === chId);
   if (!ch) return;
@@ -3461,7 +4021,7 @@ function addSection(chId) {
   ch.subSections.push({ id: genId(), name, page });
   saveState();
   buildSidebar();
-  showToast(`Point "${name}" added`);
+  showToast(vt('t.pt.added',{name:name}));
 }
 
 // ══ DELETE SECTION ══
@@ -3470,13 +4030,13 @@ function confirmDeleteSection(chId, secId) {
   const sec = ch?.subSections.find(s => s.id === secId);
   if (!sec) return;
   showConfirm(
-    'Delete Point',
-    `Delete "${sec.name}"?`,
+    vt('del.pt.t'),
+    vt('del.pt.m',{name:sec.name}),
     () => {
       ch.subSections = ch.subSections.filter(s => s.id !== secId);
       saveState();
       buildSidebar();
-      showToast('Point deleted');
+      showToast(vt('t.pt.deleted'));
     }
   );
 }
@@ -3511,7 +4071,7 @@ let _pendingLangPage = null;   // (kept for compatibility — language switching
 function openAddChapterModal() {
   chapterModalMode = 'add';
   chapterModalEditId = null;
-  document.getElementById('chapterModalTitle').textContent = 'Add Chapter';
+  VI.set(document.getElementById('chapterModalTitle'),'ch.add');
   document.getElementById('chModalName').value = '';
   document.getElementById('chModalDesc').value = '';
   document.getElementById('chapterModal').classList.add('open');
@@ -3523,7 +4083,7 @@ function openEditChapterModal(id) {
   if (!ch) return;
   chapterModalMode = 'edit';
   chapterModalEditId = id;
-  document.getElementById('chapterModalTitle').textContent = 'Edit Chapter';
+  VI.set(document.getElementById('chapterModalTitle'),'ch.edit');
   document.getElementById('chModalName').value = ch.name;
   document.getElementById('chModalDesc').value = ch.desc;
   document.getElementById('chapterModal').classList.add('open');
@@ -3537,7 +4097,7 @@ function closeChapterModal() {
 function saveChapterModal() {
   const name = document.getElementById('chModalName').value.trim();
   const desc = document.getElementById('chModalDesc').value.trim();
-  if (!name) { showToast('Enter a chapter name'); return; }
+  if (!name) { showToast(vt('t.ch.entername')); return; }
 
   if (chapterModalMode === 'add') {
     state.chapters.push({
@@ -3547,11 +4107,11 @@ function saveChapterModal() {
       pdfKey: null,
       subSections: []
     });
-    showToast(`Chapter "${name}" added`);
+    showToast(vt('t.ch.added',{name:name}));
   } else {
     const ch = state.chapters.find(c => c.id === chapterModalEditId);
     if (ch) { ch.name = name; ch.desc = desc; }
-    showToast('Chapter updated');
+    showToast(vt('t.ch.updated'));
   }
 
   saveState();
@@ -3564,14 +4124,14 @@ function confirmDeleteChapter(id) {
   const ch = state.chapters.find(c => c.id === id);
   if (!ch) return;
   showConfirm(
-    'Delete Chapter',
-    `Delete chapter "${ch.name}" and all its points?`,
+    vt('del.ch.t'),
+    vt('del.ch.m',{name:ch.name}),
     () => {
       state.chapters = state.chapters.filter(c => c.id !== id);
       if (activeChapterId === id) activeChapterId = state.chapters[0]?.id || null;
       saveState();
       buildSidebar();
-      showToast('Chapter deleted');
+      showToast(vt('t.ch.deleted'));
     }
   );
 }
@@ -3622,22 +4182,22 @@ function renderPdfManager() {
   const pickWrap = document.getElementById('pmLangPickWrap');
   if (pickWrap) pickWrap.style.display = pdfManagerTargetChId ? 'none' : '';
   const upLbl = document.getElementById('pmUploadLabel');
-  if (upLbl) upLbl.textContent = currentUploadLang() === 'en' ? 'Upload New ENGLISH PDF' : 'Upload New ARABIC PDF';
+  if (upLbl) upLbl.textContent = vt(currentUploadLang() === 'en' ? 'pm.upload.en' : 'pm.upload.ar');
   let heading = '';
   
   if (pdfManagerTargetChId) {
     const ch = state.chapters.find(c => c.id === pdfManagerTargetChId);
     if (ch) {
-      const langLabel = pdfManagerTargetLang === 'en' ? '🇬🇧 ENGLISH PDF' : '🇪🇬 ARABIC PDF';
+      const langLabel = vt(pdfManagerTargetLang === 'en' ? 'pm.lbl.en' : 'pm.lbl.ar');
       heading = `<div style="background:rgba(184,150,12,.08);border:1px solid var(--gold);padding:12px 16px;margin-bottom:16px;font-size:9px;letter-spacing:2px;color:var(--gold);text-transform:uppercase;border-radius:4px;">
-        📎 ATTACH ${langLabel} TO: <strong style="color:var(--gold-light);">${escHtml(ch.name)}</strong>
+        ${vt('pm.head',{lang:langLabel})}<strong style="color:var(--gold-light);">${escHtml(ch.name)}</strong>
       </div>`;
     }
   }
 
   if (!keys.length) {
     body.innerHTML = heading + `<div class="pdf-manager-empty">
-      No ${pdfManagerTargetChId ? (pdfManagerTargetLang === 'en' ? 'English' : 'Arabic') + ' ' : ''}PDFs uploaded yet.<br><strong>Use the upload button below <svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></strong>
+      ${vt(pdfManagerTargetChId ? (pdfManagerTargetLang === 'en' ? 'pm.none.en' : 'pm.none.ar') : 'pm.none')}<br><strong>${vt('pm.use')} <svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></strong>
     </div>`;
     return;
   }
@@ -3652,12 +4212,12 @@ function renderPdfManager() {
       <div class="pdf-item-icon">📄</div>
       <div class="pdf-item-info">
         <div class="pdf-item-name">${escHtml(pdf.name)}</div>
-        <div class="pdf-item-meta">${badge ? badge + ' • ' : ''}${sizeKb}KB • ${attached ? 'In use' : 'Available'}</div>
+        <div class="pdf-item-meta">${badge ? badge + ' • ' : ''}${sizeKb}KB • ${attached ? vt('pm.inuse') : vt('pm.avail')}</div>
       </div>
       <div class="pdf-item-actions" onclick="event.stopPropagation()">
-        <button class="pdf-icon-btn" onclick="previewPdf('${key}')" title="Preview">👁</button>
-        <button class="pdf-icon-btn" onclick="renamePdf('${key}')" title="Rename">✎</button>
-        <button class="pdf-icon-btn del" onclick="confirmDeletePdf('${key}')" title="Delete">✕</button>
+        <button class="pdf-icon-btn" onclick="previewPdf('${key}')" title="${vt('pm.preview')}">👁</button>
+        <button class="pdf-icon-btn" onclick="renamePdf('${key}')" title="${vt('pm.rename')}">✎</button>
+        <button class="pdf-icon-btn del" onclick="confirmDeletePdf('${key}')" title="${vt('pm.delete')}">✕</button>
       </div>
     </div>`;
   }).join('');
@@ -3671,7 +4231,7 @@ async function pdfManagerItemClick(key) {
     if (ch) {
       const existing = pdfLangOf(key);
       if (existing && existing !== pdfManagerTargetLang) {
-        showToast(`⚠ This is an ${existing === 'en' ? 'English' : 'Arabic'} PDF — pick a ${pdfManagerTargetLang === 'en' ? 'English' : 'Arabic'} one`);
+        showToast(vt('t.pdf.wronglang',{have:vt(existing === 'en' ? 't.lang.en' : 't.lang.ar'),want:vt(pdfManagerTargetLang === 'en' ? 't.lang.en' : 't.lang.ar')}));
         return;
       }
       state.pdfs[key].lang = pdfManagerTargetLang;
@@ -3682,8 +4242,8 @@ async function pdfManagerItemClick(key) {
       }
       await saveState();
       buildSidebar();
-      const langLabel = pdfManagerTargetLang === 'en' ? 'English' : 'Arabic';
-      showToast(`✅ ${langLabel} PDF attached to "${ch.name}"`);
+      const langLabel = vt(pdfManagerTargetLang === 'en' ? 't.lang.en' : 't.lang.ar');
+      showToast(vt('t.pdf.attached',{lang:langLabel,name:ch.name}));
       closePdfManager();
       // Refresh toggle in case we just completed the pair
       const activeLang = chapterLang[pdfManagerTargetChId] || 'ar';
@@ -3697,17 +4257,17 @@ async function pdfManagerItemClick(key) {
   }
   
   // Preview mode
-  showLoading('Loading PDF…');
+  showLoading(vt('load.pdf'));
   const record = await window.loadDriveFileRecord?.('pdf_' + key).catch(()=>null);
   if (record?.fileId) {
     loadPdfFromDriveId(record.fileId);
   } else {
     const dataUrl = await idbGet('files', 'pdf_' + key);
     if (dataUrl) loadPdfFromDataUrl(dataUrl);
-    else { hideLoading(); showToast('⚠ PDF not found'); }
+    else { hideLoading(); showToast(vt('t.pdf.notfound')); }
   }
   closePdfManager();
-  showToast(`📖 Loaded: ${state.pdfs[key].name}`);
+  showToast(vt('t.pdf.loadedname',{name:state.pdfs[key].name}));
 }
 
 function previewPdf(key) {
@@ -3743,14 +4303,14 @@ async function handleGlobalPdfUpload(e) {
       await saveState();
       renderPdfManager();
       hideLoading();
-      showToast(`✅ "${state.pdfs[key].name}" uploaded to Drive!`);
+      showToast(vt('t.pdf.uploaded',{name:state.pdfs[key].name}));
       
       if (pdfManagerTargetChId) {
         pdfManagerItemClick(key);
       }
     } catch(err) {
       hideLoading();
-      showToast('⚠ Upload failed: ' + err.message);
+      showToast(vt('t.pdf.upfail',{msg:err.message}));
       console.error(err);
     }
   }
@@ -3759,13 +4319,13 @@ async function handleGlobalPdfUpload(e) {
 function renamePdf(key) {
   const pdf = state.pdfs[key];
   if (!pdf) return;
-  const newName = prompt('Rename PDF:', pdf.name);
+  const newName = prompt(vt('pm.rename.prompt'), pdf.name);
   if (newName && newName.trim()) {
     pdf.name = newName.trim();
     saveState();  // async but no await needed here
     renderPdfManager();
     buildSidebar();
-    showToast('PDF renamed');
+    showToast(vt('t.pdf.renamed'));
   }
 }
 
@@ -3773,8 +4333,8 @@ async function confirmDeletePdf(key) {
   const pdf = state.pdfs[key];
   if (!pdf) return;
   showConfirm(
-    'Delete PDF',
-    `Delete "${pdf.name}"? Chapters using it will lose their PDF attachment.`,
+    vt('pm.del.t'),
+    vt('pm.del.m',{name:pdf.name}),
     async () => {
       // Get Drive authorization FIRST (still inside the click), before any other await
       let driveOk = true;
@@ -3783,7 +4343,7 @@ async function confirmDeletePdf(key) {
       const record = await window.loadDriveFileRecord?.('pdf_' + key).catch(()=>null);
       if (record?.fileId && driveOk) {
         try { await deleteFromDrive(record.fileId); }
-        catch (err) { driveOk = false; console.error(err); showToast('⚠ Removed from site, but Drive file not deleted: ' + err.message); }
+        catch (err) { driveOk = false; console.error(err); showToast(vt('t.pdf.rmpartial',{msg:err.message})); }
       }
       await window.deleteDriveFileRecord?.('pdf_' + key).catch(()=>{});
       // Also clean up IDB fallback
@@ -3794,7 +4354,7 @@ async function confirmDeletePdf(key) {
       await saveState();
       renderPdfManager();
       buildSidebar();
-      if (driveOk) showToast('PDF deleted');
+      if (driveOk) showToast(vt('t.pdf.deleted'));
     }
   );
 }
@@ -3821,8 +4381,8 @@ async function _fetchWithProgress(url, opts, report = true) {
       chunks.push(value); got += value.length; arm();
       if (report) {
         const mb = (got / 1048576).toFixed(1);
-        if (total) setLoadingProgress(Math.min(99, got / total * 100), `Loading PDF… ${mb} / ${(total / 1048576).toFixed(1)} MB`);
-        else setLoadingProgress(50, `Loading PDF… ${mb} MB`);
+        if (total) setLoadingProgress(Math.min(99, got / total * 100), vt('load.pdf.mb',{mb:mb,total:(total / 1048576).toFixed(1)}));
+        else setLoadingProgress(50, vt('load.pdf.mb2',{mb:mb}));
       }
     }
     const out = new Uint8Array(got); let o = 0;
@@ -3855,7 +4415,7 @@ async function _getDriveBuffer(fileId, report = true) {
   let r;
   try { r = await attempt(); }
   catch (e) {
-    if (report) setLoadingProgress(0, 'Connection slow — retrying…');
+    if (report) setLoadingProgress(0, vt('load.slow'));
     r = await attempt();
   }
   if (!r || !r.res.ok) throw new Error('Drive fetch failed: ' + (r ? r.res.status : 'no response'));
@@ -3880,8 +4440,8 @@ async function _loadDocForKey(key, report) {
 
 function _toastLoadError(err) {
   const slow = err && err.name === 'AbortError';
-  showToast(slow ? '⚠ Connection too slow — tap the chapter again to retry'
-                 : '⚠ Could not load PDF: ' + ((err && err.message) || err));
+  showToast(slow ? vt('t.pdf.slow')
+                 : vt('t.pdf.loadfail',{msg:((err && err.message) || err)}));
   console.error(err);
 }
 
@@ -3968,7 +4528,7 @@ function _makePageShell(lang, n, vw, vh) {
   w.style.aspectRatio = vw + ' / ' + vh;
   const label = document.createElement('div');
   label.className = 'page-overlay-label';
-  label.textContent = `Page ${n}`;
+  label.textContent = vt('page.n',{n:n}); label.setAttribute('data-vi-page', n);
   w.appendChild(label);
   w.addEventListener('click', (e) => {
     if (e.target.closest('.vid-btn')) return;
@@ -4011,7 +4571,7 @@ async function buildLayer(lang, token, report) {
     }
     await Promise.all(jobs);
     if (token !== _openToken) return false;
-    if (report && n > CH) setLoadingProgress(Math.min(99, (s + CH) / n * 100), `Preparing pages… ${Math.min(n, s + CH)} / ${n}`);
+    if (report && n > CH) setLoadingProgress(Math.min(99, (s + CH) / n * 100), vt('load.prep',{a:Math.min(n, s + CH),b:n}));
   }
   if (!_refBw) _refBw = sizes[0][0];             // first language opened = reference slide width
   const L = layerEl(lang);
@@ -4224,7 +4784,7 @@ async function _presentFirst(lang, token, page, report) {
   if (token !== _openToken) return false;
   place();
   hideLoading();
-  showToast('PDF loaded — ' + totalPages + ' pages');
+  showToast(vt('t.pdf.loaded',{n:totalPages}));
   scheduleFill(0);
   return true;
 }
@@ -4246,7 +4806,7 @@ async function openChapterPdfs(id, opts) {
 
   resetEngine();
   const token = _openToken;
-  showLoading('Loading PDF…');
+  showLoading(vt('load.pdf'));
   let doc;
   try { doc = await _loadDocForKey(keys[first], true); }
   catch (err) { if (token !== _openToken) return; hideLoading(); _toastLoadError(err); return; }
@@ -4267,7 +4827,7 @@ async function openChapterPdfs(id, opts) {
         scheduleFill(0);
       } catch (err) {
         console.warn('Preloading the other language failed', err);
-        if (token === _openToken) showToast('⚠ Could not preload the ' + (second === 'en' ? 'English' : 'Arabic') + ' PDF');
+        if (token === _openToken) showToast(vt('t.pdf.preload',{lang:vt(second === 'en' ? 't.lang.en' : 't.lang.ar')}));
       } finally { if (token === _openToken) _setPending(second, false); }
     })();
   }
@@ -4277,7 +4837,7 @@ async function openChapterPdfs(id, opts) {
 async function _openSingle(getDoc) {
   resetEngine();
   const token = _openToken;
-  showLoading('Loading PDF…');
+  showLoading(vt('load.pdf'));
   try {
     const doc = await getDoc();
     if (token !== _openToken) { try { doc.destroy(); } catch (e) {} return; }
@@ -4306,7 +4866,7 @@ async function switchLang(lang) {
   if (!ch) return;
   const key = lang === 'en' ? ch.pdfEnKey : ch.pdfKey;
   if (!key || !state.pdfs[key]) {
-    showToast(lang === 'en' ? '⚠ No English PDF attached' : '⚠ No Arabic PDF attached');
+    showToast(vt(lang === 'en' ? 't.pdf.noen' : 't.pdf.noar'));
     return;
   }
   if (lang === shownLang && chapterLang[activeChapterId] === lang) return;
@@ -4318,7 +4878,7 @@ async function switchLang(lang) {
   if (!docs[lang]) {
     // still downloading in the background (or it failed)
     if (docReady[lang]) {
-      showLoading('Loading ' + (lang === 'en' ? 'English' : 'Arabic') + '…');
+      showLoading(vt(lang === 'en' ? 'load.lang.en' : 'load.lang.ar'));
       try { await docReady[lang]; } catch (e) {}
       hideLoading();
     }
@@ -4440,8 +5000,27 @@ function haptic(pattern) {
       if (b) b.classList.toggle('zoom-hint', on);
     });
   }
+  function controlsVisible() {
+    const vc = document.getElementById('viewerControls');
+    return !!(vc && vc.style.display !== 'none' && vc.offsetParent !== null);
+  }
+  // Put the notice UNDER the toolbar (it used to sit on top of it and hide the buttons it points at),
+  // with a little arrow aimed at the + / − pair.
+  function placeAlert() {
+    const vc = document.getElementById('viewerControls');
+    if (!vc || !controlsVisible()) { el.style.top = ''; return; }
+    el.style.top = Math.round(vc.getBoundingClientRect().bottom + 12) + 'px';
+    const zi = document.getElementById('zoomInBtn'), zo = document.getElementById('zoomOutBtn');
+    if (zi && zo) {
+      const a = zo.getBoundingClientRect(), b = zi.getBoundingClientRect();
+      const w = el.offsetWidth || Math.min(innerWidth * 0.92, 380);
+      const cx = (a.left + b.right) / 2 - (innerWidth - w) / 2;
+      el.style.setProperty('--arrow-x', Math.max(18, Math.min(w - 18, cx)) + 'px');
+    }
+  }
   function showAlert() {
     clearTimeout(hideT); clearTimeout(dismissT);
+    placeAlert();
     if (!el.classList.contains('show') || el.classList.contains('dismissing')) {
       el.classList.remove('dismissing', 'dragging');
       el.style.transform = ''; el.style.opacity = '';
@@ -4451,6 +5030,7 @@ function haptic(pattern) {
   }
   // Every pinch shows the notice immediately (no cool-down), lights the + / − buttons and buzzes
   function hint() {
+    if (!controlsVisible()) return;      // no zoom buttons on screen (cover page) → nothing to point at
     showAlert();
     glowButtons(true);
     clearTimeout(glowT);
@@ -4650,7 +5230,7 @@ function setViewMode(mode) {
 function updateUI() {
   const pg = currentPage, tot = totalPages || 1;
   document.getElementById('topPageIndicator').textContent = `${pg} / ${tot}`;
-  document.getElementById('scrollPageLabel').textContent  = `Page ${pg} of ${tot}`;
+  VI.set(document.getElementById('scrollPageLabel'),'page.of',{n:pg,t:tot});
   document.getElementById('navPrev').disabled = pg <= 1;
   document.getElementById('navNext').disabled = pg >= totalPages;
   document.getElementById('pageJumpInput').value = pg;
@@ -4743,7 +5323,7 @@ function showLoading(txt) {
   setLoadingProgress(0, txt);
 }
 function hideLoading() {
-  setLoadingProgress(100, 'Done');
+  setLoadingProgress(100, vt('load.done'));
   setTimeout(() => document.getElementById('loadingOverlay').classList.remove('active'), 300);
 }
 function setLoadingProgress(pct, txt) {
@@ -4822,15 +5402,15 @@ function setCanvasMode(mode) {
 
   // Reset all
   vidBtn.classList.remove('active-add');
-  vidBtn.textContent = '▶ Add Video';
+  VI.set(vidBtn,'tb.addvideo');
   wrap.style.cursor  = '';
 
   if (mode === 'addVideo') {
-    if (!pdfDoc) { showToast('Load a PDF first'); canvasMode='none'; return; }
+    if (!pdfDoc) { showToast(vt('t.vid.loadpdf')); canvasMode='none'; return; }
     vidBtn.classList.add('active-add');
-    vidBtn.textContent = '✕ Cancel';
+    VI.set(vidBtn,'tb.cancel');
     wrap.style.cursor  = 'crosshair';
-    showToast('Click on the PDF where you want the video button');
+    showToast(vt('t.vid.click'));
   }
 }
 
@@ -4913,7 +5493,7 @@ document.getElementById('avFileInput').addEventListener('change', async function
     } catch(err) {
       uploadedVideoFile = file;
       fill.style.width = '100%';
-      name.textContent = `\u2714 ${file.name} (${sizeMB} MB, ready to upload)`;
+      name.textContent = vt('av.ready',{name:file.name,mb:sizeMB});
       name.style.color = 'var(--ash)';
     }
   } else {
@@ -4921,7 +5501,7 @@ document.getElementById('avFileInput').addEventListener('change', async function
     uploadedVideoFile = file;
     prog.style.display = 'block';
     fill.style.width = '100%';
-    name.textContent = `\u2714 ${file.name} (${sizeMB} MB, ready to upload)`;
+    name.textContent = vt('av.ready',{name:file.name,mb:sizeMB});
     name.style.color = 'var(--gold)';
   }
 });
@@ -4942,20 +5522,20 @@ function warmUpDriveTranscoding(fileId) {
 async function warmUpAllVideos() {
   if (!window.IS_ADMIN) return;
   const btn = document.getElementById('warmUpAllBtn');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Working…'; }
+  if (btn) { btn.disabled = true; btn.textContent = vt('warm.working'); }
 
   let records = [];
   try {
     records = await window.getAllDriveVideoRecords?.() || [];
   } catch(e) {
-    showToast('⚠ Could not load video list');
-    if (btn) { btn.disabled = false; btn.textContent = '⚙ Warm Up All Videos'; }
+    showToast(vt('t.vid.listfail'));
+    if (btn) { btn.disabled = false; btn.textContent = vt('tb.warm'); }
     return;
   }
 
   if (records.length === 0) {
-    showToast('No videos found in Drive records');
-    if (btn) { btn.disabled = false; btn.textContent = '⚙ Warm Up All Videos'; }
+    showToast(vt('t.vid.none'));
+    if (btn) { btn.disabled = false; btn.textContent = vt('tb.warm'); }
     return;
   }
 
@@ -4963,17 +5543,17 @@ async function warmUpAllVideos() {
   for (const rec of records) {
     warmUpDriveTranscoding(rec.fileId);
     done++;
-    if (btn) btn.textContent = `⏳ ${done}/${records.length}…`;
+    if (btn) btn.textContent = '⏳ ' + done + '/' + records.length + '…';
     // Small delay between pings to avoid rate-limiting
     await new Promise(r => setTimeout(r, 400));
   }
 
-  showToast(`✔ Pinged ${records.length} video${records.length !== 1 ? 's' : ''} — Drive is now transcoding them in the background`);
+  showToast(vt('t.vid.pinged',{n:records.length}));
   if (btn) {
-    btn.textContent = `✔ Done (${records.length})`;
+    btn.textContent = vt('warm.done',{n:records.length});
     setTimeout(() => {
       btn.disabled = false;
-      btn.textContent = '⚙ Warm Up All Videos';
+      btn.textContent = vt('tb.warm');
     }, 4000);
   }
 }
@@ -4983,10 +5563,10 @@ async function confirmAttachVideo() {
   const url   = document.getElementById('avUrl').value.trim();
 
   if (!uploadedVideoFile && !uploadedVideoDataUrl && !url) {
-    showToast('Paste a video URL or upload a video file');
+    showToast(vt('t.vid.need'));
     return;
   }
-  if (!activeChapterId) { showToast('Select a chapter first'); return; }
+  if (!activeChapterId) { showToast(vt('t.vid.selch')); return; }
 
   if (!state.videoButtons[activeChapterId]) state.videoButtons[activeChapterId] = [];
 
@@ -4998,7 +5578,7 @@ async function confirmAttachVideo() {
       btn.label = label;
       btn.url   = url || null;
       if (uploadedVideoFile) {
-        showLoading('Uploading video to Drive…');
+        showLoading(vt('load.video.up'));
         try {
           const fk = btn.fileKey || ('vid_' + btn.id);
           const { fileId, embedUrl, streamUrl } = await uploadToDrive(uploadedVideoFile, label + '_' + Date.now() + '.mp4');
@@ -5007,11 +5587,11 @@ async function confirmAttachVideo() {
           btn.driveEmbed = embedUrl;
           btn.streamUrl  = streamUrl;
           warmUpDriveTranscoding(fileId);
-        } catch(err) { hideLoading(); showToast('⚠ Video upload failed'); return; }
+        } catch(err) { hideLoading(); showToast(vt('t.vid.upfail')); return; }
         hideLoading();
       }
     }
-    showToast('Video button updated');
+    showToast(vt('t.vid.updated'));
   } else {
     // New button
     const newId  = genId();
@@ -5027,7 +5607,7 @@ async function confirmAttachVideo() {
       driveEmbed: null
     };
     if (uploadedVideoFile) {
-      showLoading('Uploading video to Drive…');
+      showLoading(vt('load.video.up'));
       try {
         const fk = 'vid_' + newId;
         const { fileId, embedUrl, streamUrl } = await uploadToDrive(uploadedVideoFile, label + '_' + Date.now() + '.mp4');
@@ -5036,11 +5616,11 @@ async function confirmAttachVideo() {
         newBtn.driveEmbed = embedUrl;
         newBtn.streamUrl  = streamUrl;
         warmUpDriveTranscoding(fileId);
-      } catch(err) { hideLoading(); showToast('⚠ Video upload failed'); return; }
+      } catch(err) { hideLoading(); showToast(vt('t.vid.upfail')); return; }
       hideLoading();
     }
     state.videoButtons[activeChapterId].push(newBtn);
-    showToast('▶ Video button placed!');
+    showToast(vt('t.vid.placed'));
   }
 
   await saveState();
@@ -5117,7 +5697,7 @@ function createVidBtnEl(container, vb) {
       saveState();
       el.remove();
       refreshVideoButtons();
-      showToast('Video button removed');
+      showToast(vt('t.vid.removed'));
     });
     el.appendChild(delEl);
   }
@@ -5358,9 +5938,9 @@ async function streamDriveVideo(fileId, bodyEl, token, mimeType) {
 }
 
 async function playVideo(vb) {
-  document.getElementById('vidPlayerTitle').textContent = '\u25B6 ' + (vb.label || 'Video');
+  document.getElementById('vidPlayerTitle').textContent = '\u25B6 ' + (vb.label || vt('vid.word'));
   const body = document.getElementById('vidPlayerBody');
-  body.innerHTML = `<p style="color:var(--ash);padding:40px 20px;text-align:center;font-size:10px;letter-spacing:3px;text-transform:uppercase;">Loading video\u2026</p>`;
+  body.innerHTML = `<p style="color:var(--ash);padding:40px 20px;text-align:center;font-size:10px;letter-spacing:3px;text-transform:uppercase;">${vt('vid.loading')}</p>`;
   document.getElementById('vidPlayerModal').classList.add('open');
 
   // Revoke any previous blob URL to free memory
@@ -5381,21 +5961,21 @@ async function playVideo(vb) {
     // Legacy IDB fallback
     const dataUrl = await idbGet('files', vb.fileKey).catch(()=>null);
     if (dataUrl) {
-      body.innerHTML = `<video controls autoplay controlsList="nodownload nofullscreen" disablePictureInPicture oncontextmenu="return false" style="width:100%;height:100%;background:#000;"><source src="${dataUrl}">Your browser does not support video.</video>`;
+      body.innerHTML = `<video controls autoplay controlsList="nodownload nofullscreen" disablePictureInPicture oncontextmenu="return false" style="width:100%;height:100%;background:#000;"><source src="${dataUrl}">${vt('vid.nosupport')}</video>`;
       return;
     }
 
-    body.innerHTML = `<p style="color:var(--ash);padding:40px 20px;text-align:center;">Video file not found.</p>`;
+    body.innerHTML = `<p style="color:var(--ash);padding:40px 20px;text-align:center;">${vt('vid.notfound')}</p>`;
 
   } else if (vb.url) {
     const src = toEmbedUrl(vb.url);
     if (src.embed) {
       body.innerHTML = `<iframe src="${src.url}" allow="autoplay; fullscreen" allowfullscreen style="width:100%;height:100%;border:none;"></iframe>`;
     } else {
-      body.innerHTML = `<video controls autoplay controlsList="nodownload nofullscreen" disablePictureInPicture oncontextmenu="return false" style="width:100%;height:100%;background:#000;"><source src="${src.url}">Your browser does not support video.</video>`;
+      body.innerHTML = `<video controls autoplay controlsList="nodownload nofullscreen" disablePictureInPicture oncontextmenu="return false" style="width:100%;height:100%;background:#000;"><source src="${src.url}">${vt('vid.nosupport')}</video>`;
     }
   } else {
-    body.innerHTML = `<p style="color:var(--ash);padding:40px 20px;text-align:center;">No video source configured.</p>`;
+    body.innerHTML = `<p style="color:var(--ash);padding:40px 20px;text-align:center;">${vt('vid.nosource')}</p>`;
   }
 }
 

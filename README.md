@@ -16,3 +16,4 @@ Framework preset: Vite · Build command: `npm run build` · Output directory: `d
 - `src/firebase.js` — Firebase config and ADMIN_EMAILS
 - `src/pages/` — Home, Courses, Login, Checkout, Admin, Privacy
 - `public/course-viewer.html` — the book reader (kept as a standalone page; restyled, not rewritten)
+- `public/course-viewer.html` also has its own English / Arabic interface text (the `viewer-i18n` script near the top). It reads the same saved language as the main site (`brandA_lang`) and has its own language button in the top bar. This is separate from the AR / EN switch that changes the PDF.
