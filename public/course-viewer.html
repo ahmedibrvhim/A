@@ -1542,6 +1542,19 @@ html,body,.canvas-wrap{touch-action:pan-x pan-y;}
 ::-webkit-scrollbar-track{background:var(--dark);}
 ::-webkit-scrollbar-thumb{background:var(--smoke);}
 
+
+/* ══ Back button (inside sidebar / hamburger menu) ══ */
+.sidebar-back-btn{
+  display:flex;align-items:center;gap:8px;flex-shrink:0;
+  width:100%;background:rgba(139,0,0,.12);
+  border:none;border-bottom:1px solid var(--blood);
+  color:var(--blood);padding:13px 18px;
+  font-family:'Inter','Cairo',sans-serif;
+  font-size:10px;letter-spacing:2px;text-transform:uppercase;
+  cursor:pointer;text-align:left;transition:background .3s;
+}
+.sidebar-back-btn:hover{background:rgba(139,0,0,.25);}
+
 /* ══ HAMBURGER BTN (mobile only) ══ */
 .hamburger-btn{
   display:none;
@@ -2446,7 +2459,6 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleMobileSidebar()" title="Chapters" aria-label="Chapters menu" aria-expanded="false"><span class="hb-bar"></span><span class="hb-bar"></span><span class="hb-bar"></span></button>
-  <button class="topbar-btn" onclick="window.location.href='/courses'" title="Back to Course Page" style="gap:6px;flex-shrink:0;">← Back</button>
   <div class="topbar-divider"></div>
   <div class="course-title-bar" id="courseTitle">How To Rebirth — Course Viewer</div>
   <div class="topbar-right">
@@ -2467,6 +2479,7 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 
   <!-- SIDEBAR -->
   <div class="sidebar">
+    <button class="sidebar-back-btn" onclick="window.location.href='/courses'" title="Back to Course Page" aria-label="Back to Course Page"><span aria-hidden="true">←</span> Back to Course Page</button>
     <div class="sidebar-head">
       <h3>Chapters</h3>
       <button class="add-chapter-btn admin-only" onclick="openAddChapterModal()">+ Add</button>
