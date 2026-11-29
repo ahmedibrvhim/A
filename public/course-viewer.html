@@ -3947,27 +3947,45 @@ function loadPdfFromDataUrl(dataUrl) {
 }
 
 // ══ RENDER ══
-async function renderCurrentView() {
+let _renderGen = 0;          // bumps on every render request so stale renders stop themselves
+let _overlayGen = 0;
+let _renderTasks = [];       // in-flight pdf.js render tasks (cancelled when a newer render starts)
+async function renderCurrentView(opts) {
   if (!pdfDoc) return;
+  const silent = !!(opts && opts.silent);          // zoom/resize: no full-screen overlay
+  const gen = ++_renderGen;
+  _renderTasks.forEach(t => { try { t.cancel(); } catch (e) {} });
+  _renderTasks = [];
+
   const wrap = document.getElementById('canvasWrap');
   document.getElementById('dropZone').style.display = 'none';
-  wrap.querySelectorAll('.page-canvas-container').forEach(el => el.remove());
+
+  // Build the new pages off-screen; the old ones stay visible until the new ones are ready
+  const buffer = document.createElement('div');
+  const showOverlay = viewMode !== 'single' && !silent;
+  if (showOverlay) { showLoading('Rendering all pages…'); _overlayGen = gen; }
+  else if (_overlayGen) { _overlayGen = 0; hideLoading(); }   // a superseded overlay render must not leave the overlay stuck
 
   if (viewMode === 'single') {
-    await renderPage(currentPage, wrap);
+    await renderPage(currentPage, buffer, gen);
   } else {
-    showLoading('Rendering all pages…');
     for (let p = 1; p <= totalPages; p++) {
-      setLoadingProgress(p / totalPages * 100, `Page ${p} of ${totalPages}`);
-      await renderPage(p, wrap);
+      if (gen !== _renderGen) return;              // a newer render took over
+      if (showOverlay) setLoadingProgress(p / totalPages * 100, `Page ${p} of ${totalPages}`);
+      await renderPage(p, buffer, gen);
     }
-    hideLoading();
   }
+  if (gen !== _renderGen) return;                  // stale: don't touch the DOM or the overlay
+
+  wrap.querySelectorAll('.page-canvas-container').forEach(el => el.remove());
+  while (buffer.firstChild) wrap.appendChild(buffer.firstChild);
+  if (showOverlay) { _overlayGen = 0; hideLoading(); }
   updateUI();
 }
 
-async function renderPage(pageNum, container) {
+async function renderPage(pageNum, container, gen) {
   const page = await pdfDoc.getPage(pageNum);
+  if (gen !== undefined && gen !== _renderGen) return;
 
   // Auto-fit: scale so the PDF fills the available canvas width
   const baseViewport = page.getViewport({ scale: 1 });
@@ -4005,7 +4023,11 @@ async function renderPage(pageNum, container) {
   container.appendChild(wrapper);
 
   const ctx = canvas.getContext('2d');
-  await page.render({ canvasContext: ctx, viewport }).promise;
+  const task = page.render({ canvasContext: ctx, viewport });
+  _renderTasks.push(task);
+  try { await task.promise; }
+  catch (e) { if (e && e.name === 'RenderingCancelledException') return; throw e; }
+  finally { _renderTasks = _renderTasks.filter(t => t !== task); }
 
   wrapper.addEventListener('click', (e) => {
     if (e.target.closest('.vid-btn')) return;
@@ -4073,23 +4095,33 @@ function scrollToTop() {
 }
 
 // ══ ZOOM ══
-async function zoom(delta) {
+let _zoomTimer = null;
+let _zoomAnchor = null;
+function zoom(delta) {
   const prev = zoomLevel;
   zoomLevel = Math.max(1, Math.min(3, zoomLevel + delta));
   document.getElementById('zoomVal').textContent = Math.round(zoomLevel * 100) + '%';
   if (!pdfDoc || zoomLevel === prev) return;
 
-  // Zoom around the centre of what the reader is looking at (not the top-left corner):
-  // remember which point of the page is in the middle of the screen, re-render, then scroll back to that point.
+  // Remember which point of the page is in the middle of the screen (only on the first click of a burst)
   const wrap = document.getElementById('canvasWrap');
-  const fx = wrap.scrollWidth  > 0 ? (wrap.scrollLeft + wrap.clientWidth  / 2) / wrap.scrollWidth  : 0.5;
-  const fy = wrap.scrollHeight > 0 ? (wrap.scrollTop  + wrap.clientHeight / 2) / wrap.scrollHeight : 0.5;
-  await renderCurrentView();
-  wrap.scrollTo({
-    left: Math.max(0, fx * wrap.scrollWidth  - wrap.clientWidth  / 2),
-    top:  Math.max(0, fy * wrap.scrollHeight - wrap.clientHeight / 2),
-    behavior: 'instant'            // the wrap has smooth scrolling on; jump straight there
-  });
+  if (!_zoomAnchor) {
+    _zoomAnchor = {
+      fx: wrap.scrollWidth  > 0 ? (wrap.scrollLeft + wrap.clientWidth  / 2) / wrap.scrollWidth  : 0.5,
+      fy: wrap.scrollHeight > 0 ? (wrap.scrollTop  + wrap.clientHeight / 2) / wrap.scrollHeight : 0.5
+    };
+  }
+  // Debounce: rapid +/- clicks produce ONE re-render at the final zoom level
+  clearTimeout(_zoomTimer);
+  _zoomTimer = setTimeout(async () => {
+    const a = _zoomAnchor; _zoomAnchor = null;
+    await renderCurrentView({ silent: true });
+    wrap.scrollTo({
+      left: Math.max(0, a.fx * wrap.scrollWidth  - wrap.clientWidth  / 2),
+      top:  Math.max(0, a.fy * wrap.scrollHeight - wrap.clientHeight / 2),
+      behavior: 'instant'
+    });
+  }, 250);
 }
 
 // ══ PINCH-TO-ZOOM blocked — show hint pointing to the + / - buttons ══
@@ -4221,10 +4253,14 @@ function updateUI() {
 
 // Re-render PDF on resize (handles mobile orientation changes)
 let _resizeTimer = null;
+let _lastResizeW = window.innerWidth;
 window.addEventListener('resize', () => {
   clearTimeout(_resizeTimer);
   _resizeTimer = setTimeout(() => {
-    if (pdfDoc) renderCurrentView();
+    // Ignore height-only changes (mobile address bar show/hide) — they don't need a re-render
+    if (window.innerWidth === _lastResizeW) return;
+    _lastResizeW = window.innerWidth;
+    if (pdfDoc) renderCurrentView({ silent: true });
   }, 250);
 });
 
@@ -4232,7 +4268,7 @@ window.addEventListener('resize', () => {
 document.addEventListener('fullscreenchange', () => {
   if (pdfDoc) {
     // Small delay so the browser has time to update layout dimensions
-    setTimeout(() => renderCurrentView(), 120);
+    setTimeout(() => renderCurrentView({ silent: true }), 120);
   }
 });
 
