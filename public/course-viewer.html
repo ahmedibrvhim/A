@@ -5,6 +5,9 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark only">
 <meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Rebirth">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2432,6 +2435,63 @@ body.immersive .immersive-exit{
   border:1px solid var(--border);box-shadow:0 6px 24px rgba(0,0,0,.5);
 }
 </style>
+<style id="install-app">
+.drawer-install{display:none;}
+.install-sheet{position:fixed;inset:0;z-index:1000;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);}
+.install-sheet.open{display:flex;}
+.install-box{width:min(440px,100%);background:var(--panel);border:1px solid var(--border);border-radius:20px 20px 0 0;padding:26px 22px max(22px,env(safe-area-inset-bottom));text-align:center;animation:sheetUp .35s cubic-bezier(.2,.8,.2,1);box-shadow:0 -20px 60px rgba(0,0,0,.6);}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@media(min-width:600px){.install-sheet{align-items:center}.install-box{border-radius:20px}}
+.install-ico{font-size:42px;color:var(--blood);line-height:1;filter:drop-shadow(0 0 14px rgba(217,45,67,.6));margin-bottom:10px;}
+.install-box h2{font-size:18px;color:var(--white);margin-bottom:8px;}
+.install-lead{font-size:13px;line-height:1.6;color:var(--ash);margin-bottom:16px;}
+.install-go,.install-close{display:block;width:100%;border:none;border-radius:12px;padding:14px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;touch-action:manipulation;}
+.install-go{background:linear-gradient(135deg,var(--crimson),var(--blood));color:#fff;margin-bottom:6px;box-shadow:0 6px 20px rgba(217,45,67,.4);}
+.install-close{background:transparent;color:var(--ash);margin-top:6px;}
+.install-steps{text-align:left;list-style:none;counter-reset:st;margin:0 0 6px;padding:0;}
+.install-steps li{counter-increment:st;position:relative;padding:11px 12px 11px 46px;margin-bottom:8px;background:var(--panel2);border:1px solid var(--border);border-radius:12px;font-size:13px;line-height:1.5;color:var(--white);}
+.install-steps li::before{content:counter(st);position:absolute;left:12px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;background:var(--blood);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;}
+.kbd{display:inline-block;padding:0 7px;border:1px solid var(--smoke);border-radius:6px;background:var(--dark);}
+@media(max-width:768px){
+  .drawer-install{display:flex;align-items:center;gap:12px;flex-shrink:0;width:100%;text-align:left;padding:13px 18px;background:linear-gradient(90deg,rgba(217,45,67,.14),transparent);border:none;border-bottom:1px solid var(--border);color:var(--white);font-family:inherit;cursor:pointer;touch-action:manipulation;}
+  .di-ico{width:30px;height:30px;border-radius:8px;background:var(--blood);display:flex;align-items:center;justify-content:center;font-size:15px;}
+  .di-txt b{display:block;font-size:12px;font-weight:600;}
+  .di-txt small{display:block;font-size:10.5px;color:var(--ash);margin-top:2px;}
+}
+/* Installed app (standalone / fullscreen): no fullscreen/install buttons, respect notch */
+html.is-standalone .fullscreen-btn,html.is-standalone .drawer-install{display:none !important;}
+html.is-standalone{--topbar-h:calc(58px + env(safe-area-inset-top));}
+html.is-standalone .topbar{padding-top:env(safe-area-inset-top);}
+html.is-standalone .scroll-nav{bottom:max(16px,env(safe-area-inset-bottom));}
+@media (display-mode: standalone),(display-mode: fullscreen){
+  :root{--topbar-h:calc(58px + env(safe-area-inset-top));}
+  .topbar{padding-top:env(safe-area-inset-top);}
+  .fullscreen-btn,.drawer-install{display:none !important;}
+}
+</style>
+<script>
+/* ══ Install-as-app (true full screen on phones) ══ */
+var IS_STANDALONE = (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) || window.navigator.standalone === true;
+if (IS_STANDALONE) document.documentElement.classList.add('is-standalone');
+var _deferredInstall = null;
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); _deferredInstall = e; });
+window.addEventListener('appinstalled', function(){ _deferredInstall = null; closeInstallSheet(); });
+function openInstallSheet(){
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  document.getElementById('installStepsIos').style.display = ios ? 'block' : 'none';
+  document.getElementById('installStepsAndroid').style.display = (!ios && !_deferredInstall) ? 'block' : 'none';
+  document.getElementById('installGo').style.display = (!ios && _deferredInstall) ? 'block' : 'none';
+  document.getElementById('installSheet').classList.add('open');
+}
+function closeInstallSheet(){ document.getElementById('installSheet').classList.remove('open'); }
+async function runInstall(){
+  if (!_deferredInstall) return;
+  _deferredInstall.prompt();
+  try { await _deferredInstall.userChoice; } catch(e){}
+  _deferredInstall = null; closeInstallSheet();
+}
+if ('serviceWorker' in navigator) window.addEventListener('load', function(){ navigator.serviceWorker.register('/sw.js').catch(function(){}); });
+</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -2510,6 +2570,7 @@ body.immersive .immersive-exit{
   <!-- SIDEBAR -->
   <div class="sidebar">
     <a class="drawer-back" href="/courses"><span>←</span> Back to Course Page</a>
+    <button class="drawer-install" id="installBtn" onclick="openInstallSheet()" type="button"><span class="di-ico">⤓</span><span class="di-txt"><b>Install as app</b><small>Full screen, no browser bars</small></span></button>
     <div class="sidebar-head">
       <h3>Chapters</h3>
       <button class="add-chapter-btn admin-only" onclick="openAddChapterModal()">+ Add</button>
@@ -2652,6 +2713,27 @@ body.immersive .immersive-exit{
       <button class="confirm-btn" onclick="closeConfirm()">Cancel</button>
       <button class="confirm-btn danger-btn" id="confirmOkBtn">Confirm</button>
     </div>
+  </div>
+</div>
+
+<!-- INSTALL-AS-APP SHEET -->
+<div class="install-sheet" id="installSheet" onclick="if(event.target===this)closeInstallSheet()">
+  <div class="install-box" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+    <div class="install-ico"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
+    <h2 id="installTitle">Open it like an app</h2>
+    <p class="install-lead">A website can't hide the browser's address bar by itself. Add it to your home screen and it opens full screen, with no browser bars.</p>
+    <button class="install-go" id="installGo" onclick="runInstall()" type="button">Install now</button>
+    <ol class="install-steps" id="installStepsIos">
+      <li>Tap the <b>Share</b> button <span class="kbd">⎋</span> in Safari</li>
+      <li>Choose <b>Add to Home Screen</b></li>
+      <li>Tap <b>Add</b>, then open <b>Rebirth</b> from your home screen</li>
+    </ol>
+    <ol class="install-steps" id="installStepsAndroid">
+      <li>Tap the browser menu <span class="kbd">⋮</span></li>
+      <li>Choose <b>Install app</b> or <b>Add to Home screen</b></li>
+      <li>Open <b>Rebirth</b> from your home screen</li>
+    </ol>
+    <button class="install-close" onclick="closeInstallSheet()" type="button">Not now</button>
   </div>
 </div>
 
@@ -4310,11 +4392,9 @@ async function toggleFullscreen() {
       return;                            // fullscreenchange updates the UI
     } catch (e) { /* not allowed -> fall back */ }
   }
-  // iPhone Safari can't do real fullscreen from a web page: maximise inside the browser and show a tip
+  // No real fullscreen here (iPhone, in-app browsers): maximise inside the browser and offer the install-as-app route
   setImmersive(true);
-  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
-    showToast('For true full screen: Share ▸ Add to Home Screen, then open from there');
-  }
+  if (!IS_STANDALONE && typeof openInstallSheet === 'function') openInstallSheet();
 }
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, syncFsUI));
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('immersive')) setImmersive(false); });
