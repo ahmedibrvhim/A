@@ -3972,11 +3972,14 @@ function loadPdfFromDataUrl(dataUrl) {
 // ══ RENDER ══
 let _renderGen = 0;          // bumps on every render request so stale renders stop themselves
 let _overlayGen = 0;
+let _suppressPageTrack = false;
+let _trackTimer = null;
 let _renderTasks = [];       // in-flight pdf.js render tasks (cancelled when a newer render starts)
 async function renderCurrentView(opts) {
   if (!pdfDoc) return;
   const silent = !!(opts && opts.silent);          // zoom/resize: no full-screen overlay
   const gen = ++_renderGen;
+  _suppressPageTrack = true;
   _renderTasks.forEach(t => { try { t.cancel(); } catch (e) {} });
   _renderTasks = [];
 
@@ -4004,6 +4007,8 @@ async function renderCurrentView(opts) {
   while (buffer.firstChild) wrap.appendChild(buffer.firstChild);
   if (showOverlay) { _overlayGen = 0; hideLoading(); }
   updateUI();
+  clearTimeout(_trackTimer);
+  _trackTimer = setTimeout(() => { if (gen === _renderGen) _suppressPageTrack = false; }, 200);
 }
 
 async function renderPage(pageNum, container, gen) {
@@ -4256,12 +4261,41 @@ function zoom(delta) {
   };
 })();
 
+
+// ══ ALL-PAGES MODE: keep currentPage in sync with what the reader is looking at ══
+(function trackCurrentPage() {
+  const wrap = document.getElementById('canvasWrap');
+  if (!wrap) return;
+  let raf = 0;
+  wrap.addEventListener('scroll', () => {
+    if (viewMode !== 'all' || !pdfDoc || _suppressPageTrack) return;
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const wTop = wrap.getBoundingClientRect().top;
+      const probe = wTop + wrap.clientHeight * 0.35;      // the page crossing 35% down the viewport
+      let found = currentPage;
+      const pages = wrap.querySelectorAll('.page-canvas-container');
+      for (const el of pages) {
+        const r = el.getBoundingClientRect();
+        if (r.top <= probe) found = parseInt(el.id.replace('pageContainer_', ''), 10) || found;
+        else break;
+      }
+      if (found !== currentPage) { currentPage = found; updateUI(); }
+    });
+  }, { passive: true });
+})();
+
 // ══ VIEW MODE ══
 function setViewMode(mode) {
   viewMode = mode;
   document.getElementById('btnSingle').classList.toggle('active', mode === 'single');
   document.getElementById('btnAll').classList.toggle('active', mode === 'all');
-  if (pdfDoc) renderCurrentView();
+  if (pdfDoc) {
+    renderCurrentView().then(() => {
+      if (mode === 'all') scrollPageIntoWrap(document.getElementById(`pageContainer_${currentPage}`), false);
+    });
+  }
 }
 
 // ══ UI UPDATE ══
