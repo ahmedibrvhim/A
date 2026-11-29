@@ -2390,6 +2390,44 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
 })();
 </script>
+<style id="back-fullscreen-fix">
+/* Back button */
+.topbar-back{text-decoration:none;flex-shrink:0;gap:6px;position:relative;z-index:2;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;border-radius:10px;min-height:36px;font-size:11px;letter-spacing:.8px;font-weight:600;}
+.topbar-back .tb-arrow{font-size:16px;line-height:1;}
+.fullscreen-btn{touch-action:manipulation;border-radius:10px;width:36px;height:36px;color:var(--white);flex-shrink:0;}
+.fullscreen-btn.is-on{background:var(--blood);border-color:var(--blood);}
+.drawer-back{display:none;}
+@media(max-width:768px){
+  .topbar-back{padding:0 12px;}
+  .drawer-back{
+    display:flex;align-items:center;gap:10px;flex-shrink:0;
+    padding:15px 18px;text-decoration:none;color:var(--white);
+    font-size:12px;font-weight:600;letter-spacing:.6px;
+    background:var(--panel2);border-bottom:1px solid var(--border);
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  }
+  .drawer-back span{font-size:18px;color:var(--blood);}
+  .drawer-back:active{background:var(--panel3);}
+}
+@media(max-width:480px){
+  .topbar-back .tb-text{display:none;}
+  .topbar-back{width:36px;padding:0;justify-content:center;}
+  .topbar{gap:6px;}
+}
+/* Immersive mode (phones without a Fullscreen API) */
+.immersive-exit{display:none;}
+body.immersive .topbar,body.immersive .viewer-controls{display:none !important;}
+body.immersive .app{padding-top:0;}
+body.immersive .sidebar{top:0;}
+body.immersive .immersive-exit{
+  display:flex;position:fixed;z-index:300;align-items:center;justify-content:center;
+  top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
+  width:42px;height:42px;border-radius:50%;font-size:18px;color:#fff;cursor:pointer;
+  background:rgba(14,15,19,.8);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--border);box-shadow:0 6px 24px rgba(0,0,0,.5);
+}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -2446,7 +2484,7 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleMobileSidebar()" title="Chapters" aria-label="Chapters menu" aria-expanded="false"><span class="hb-bar"></span><span class="hb-bar"></span><span class="hb-bar"></span></button>
-  <button class="topbar-btn" onclick="window.location.href='/courses'" title="Back to Course Page" style="gap:6px;flex-shrink:0;">← Back</button>
+  <a class="topbar-btn topbar-back" href="/courses" title="Back to Course Page" aria-label="Back to Course Page"><span class="tb-arrow">←</span><span class="tb-text">Back</span></a>
   <div class="topbar-divider"></div>
   <div class="course-title-bar" id="courseTitle">How To Rebirth — Course Viewer</div>
   <div class="topbar-right">
@@ -2467,6 +2505,7 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 
   <!-- SIDEBAR -->
   <div class="sidebar">
+    <a class="drawer-back" href="/courses"><span>←</span> Back to Course Page</a>
     <div class="sidebar-head">
       <h3>Chapters</h3>
       <button class="add-chapter-btn admin-only" onclick="openAddChapterModal()">+ Add</button>
@@ -2545,6 +2584,8 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
     </div>
   </div>
 </div>
+
+<button class="immersive-exit" id="immersiveExit" onclick="toggleFullscreen()" aria-label="Exit full screen">⤡</button>
 
 <!-- SCROLL NAV -->
 <div class="scroll-nav" id="scrollNav" style="display:none;">
@@ -4237,10 +4278,34 @@ document.addEventListener('click', e => { if (!e.target.closest('#adminTools')) 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAdminMenu(); });
 
 // ══ FULLSCREEN ══
-function toggleFullscreen() {
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen();
-  else document.exitFullscreen();
+function isRealFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
 }
+function setImmersive(on) {
+  document.body.classList.toggle('immersive', on);
+  document.querySelectorAll('.fullscreen-btn').forEach(b => b.classList.toggle('is-on', on || isRealFullscreen()));
+  setTimeout(() => { if (typeof pdfDoc !== 'undefined' && pdfDoc) renderCurrentView(); }, 150);
+}
+async function toggleFullscreen() {
+  // Already in immersive (phone) mode -> leave it
+  if (document.body.classList.contains('immersive') && !isRealFullscreen()) { setImmersive(false); return; }
+  if (isRealFullscreen()) {
+    try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {}
+    setImmersive(false);
+    return;
+  }
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req) {
+    try { await req.call(el); setImmersive(true); return; } catch (e) { /* fall through to immersive mode */ }
+  }
+  // iPhone Safari (and some in-app browsers) have no Fullscreen API: hide the bars instead
+  setImmersive(true);
+}
+['fullscreenchange','webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
+  if (!isRealFullscreen()) setImmersive(false);
+}));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('immersive')) setImmersive(false); });
 
 // ══ LOADING ══
 function showLoading(txt) {
