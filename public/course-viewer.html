@@ -2363,6 +2363,40 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 @media(prefers-reduced-motion:reduce){
   .hb-bar,.pill,.loading-skull,.gate-icon,.cover-skull{transition:none !important;animation:none !important;}
 }
+
+/* ══ Sidebar structure: one grid — 18px gutters, 60px text column ══ */
+.sidebar-back-btn{
+  padding:14px 18px;gap:12px;min-height:52px;
+  border-bottom:1px solid var(--border);background:none;
+  color:var(--ash);font-size:11px;letter-spacing:2px;font-weight:600;
+}
+.sidebar-back-btn span{
+  width:30px;height:30px;flex-shrink:0;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(139,0,0,.15);border:1px solid rgba(139,0,0,.4);
+  color:var(--blood);font-size:14px;letter-spacing:0;
+}
+.sidebar-back-btn:hover{background:rgba(139,0,0,.08);color:var(--white);}
+.sidebar-head{min-height:52px;padding:0 18px;}
+.home-btn{padding:14px 18px;min-height:58px;}
+
+/* Admin action buttons: even 2-column grid, same height, aligned to the chapter title */
+.chapter-actions{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;padding:2px 18px 12px 60px;
+}
+.ch-action-btn{
+  justify-content:center;text-align:center;
+  min-height:32px;padding:6px 8px;font-size:9px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.chapter-actions .ch-action-btn.danger{grid-column:1 / -1;}
+
+/* Sub-sections + add-point row on the same text column */
+.sub-sections{margin:0 18px 10px 60px;}
+.add-section-row{align-items:stretch;padding:8px 0 8px 10px;gap:6px;}
+.add-section-input,.add-section-pg,.add-section-btn{height:32px;box-sizing:border-box;font-size:10px;}
+.add-section-btn{width:36px;padding:0;}
 </style>
 <script>
 /* keep hamburger icon + sliding pills in sync with existing UI code (no changes to its logic) */
