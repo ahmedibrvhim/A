@@ -2224,7 +2224,7 @@ body,html{font-family:'Inter','Cairo',system-ui,sans-serif}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleMobileSidebar()" title="Chapters">☰</button>
-  <button class="topbar-btn" onclick="window.location.href='/'" title="Back to Home" style="gap:6px;flex-shrink:0;">← Back</button>
+  <button class="topbar-btn" onclick="window.location.href='/courses'" title="Back to Course Page" style="gap:6px;flex-shrink:0;">← Back</button>
   <div class="topbar-divider"></div>
   <div class="course-title-bar" id="courseTitle">How To Rebirth — Course Viewer</div>
   <div class="topbar-right">
@@ -3730,10 +3730,23 @@ function scrollToTop() {
 }
 
 // ══ ZOOM ══
-function zoom(delta) {
+async function zoom(delta) {
+  const prev = zoomLevel;
   zoomLevel = Math.max(1, Math.min(3, zoomLevel + delta));
   document.getElementById('zoomVal').textContent = Math.round(zoomLevel * 100) + '%';
-  if (pdfDoc) renderCurrentView();
+  if (!pdfDoc || zoomLevel === prev) return;
+
+  // Zoom around the centre of what the reader is looking at (not the top-left corner):
+  // remember which point of the page is in the middle of the screen, re-render, then scroll back to that point.
+  const wrap = document.getElementById('canvasWrap');
+  const fx = wrap.scrollWidth  > 0 ? (wrap.scrollLeft + wrap.clientWidth  / 2) / wrap.scrollWidth  : 0.5;
+  const fy = wrap.scrollHeight > 0 ? (wrap.scrollTop  + wrap.clientHeight / 2) / wrap.scrollHeight : 0.5;
+  await renderCurrentView();
+  wrap.scrollTo({
+    left: Math.max(0, fx * wrap.scrollWidth  - wrap.clientWidth  / 2),
+    top:  Math.max(0, fy * wrap.scrollHeight - wrap.clientHeight / 2),
+    behavior: 'instant'            // the wrap has smooth scrolling on; jump straight there
+  });
 }
 
 // ══ PINCH-TO-ZOOM blocked — show hint pointing to the + / - buttons ══
