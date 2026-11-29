@@ -2400,6 +2400,42 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 .add-section-input,.add-section-pg,.add-section-btn{height:32px;box-sizing:border-box;font-size:10px;}
 .add-section-btn{width:36px;padding:0;}
 </style>
+<style id="viewer-engine">
+/* ══ Two-language page layers ══ */
+.lang-layer{display:flex;flex-direction:column;align-items:flex-start;flex:none;width:max-content;min-width:100%;}
+.lang-layer.single>.page-canvas-container:not(.cur){display:none;}
+.page-canvas-container{background:var(--panel2,#15161b);}
+.page-canvas-container.has-canvas{background:transparent;}
+.page-canvas-container>canvas{position:relative;z-index:0;}
+.lang-tab.pending{animation:langPending 1s ease-in-out infinite;}
+@keyframes langPending{0%,100%{opacity:1;}50%{opacity:.4;}}
+
+/* ══ Notifications: always on top, never blocked by the loading veil, light on the GPU ══ */
+.toast{
+  z-index:2000;
+  bottom:calc(88px + env(safe-area-inset-bottom,0px));
+  transition:opacity .25s ease,transform .25s ease;
+  will-change:opacity,transform;
+}
+.pinch-alert{
+  z-index:2100;
+  transition:opacity .22s ease,transform .22s ease;
+  will-change:opacity,transform;
+  contain:layout paint;
+}
+
+/* + / − buttons light up when the pinch notice shows */
+@keyframes zoomHint{
+  0%,100%{box-shadow:0 0 0 0 rgba(220,20,60,0),0 0 0 rgba(220,20,60,0);transform:scale(1);}
+  50%{box-shadow:0 0 0 4px rgba(220,20,60,.7),0 0 20px rgba(220,20,60,.9);transform:scale(1.14);}
+}
+.zoom-hint{
+  animation:zoomHint .8s ease-in-out infinite;
+  background:var(--blood) !important;color:#fff !important;
+  position:relative;z-index:1;
+}
+.ctrl-icon:active{background:var(--blood);color:#fff;}
+</style>
 <script>
 /* keep hamburger icon + sliding pills in sync with existing UI code (no changes to its logic) */
 (function(){
@@ -2534,7 +2570,7 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
   <div class="viewer-area" id="viewerArea">
     <div class="viewer-controls" id="viewerControls" style="display:none;">
       <div class="vc-group vc-zoom" role="group" aria-label="Zoom">
-        <button class="ctrl-btn ctrl-icon" onclick="zoom(-0.25)" aria-label="Zoom out">−</button>
+        <button class="ctrl-btn ctrl-icon" id="zoomOutBtn" onclick="zoom(-0.25)" aria-label="Zoom out">−</button>
         <div class="zoom-val" id="zoomVal">100%</div>
         <button class="ctrl-btn ctrl-icon" id="zoomInBtn" onclick="zoom(0.25)" aria-label="Zoom in">+</button>
       </div>
@@ -2797,6 +2833,15 @@ function defaultMeta() {
 
 let state = defaultMeta();
 let pdfDoc = null;
+// two-language page engine state (see "TWO-LANGUAGE PAGE ENGINE")
+const docs = { ar: null, en: null };       // pdf.js documents of the open chapter
+const docReady = { ar: null, en: null };   // promise while a language is still loading in the background
+const layers = {};                         // lang -> <div class="lang-layer"> holding that language's pages
+let shownLang = null;                      // which layer is on screen
+let _openToken = 0;                        // bumps whenever a chapter is opened/closed (drops stale work)
+let _fillToken = 0, _fillTimer = 0;
+let _refBw = null;                         // reference slide width shared by both languages
+const MAX_LIVE_PAGES = 24;                 // painted pages kept per language (memory guard)
 let currentPage = 1;
 let totalPages  = 0;
 let zoomLevel   = 1;   // 100% = the PDF's own size
@@ -3220,10 +3265,9 @@ function showCoverScreen() {
   document.getElementById('coverScreen').style.display   = 'flex';
   document.getElementById('viewerControls').style.display = 'none';
   document.getElementById('scrollNav').style.display      = 'none';
-  document.getElementById('canvasWrap').querySelectorAll('.page-canvas-container').forEach(el => el.remove());
+  resetEngine();
   document.getElementById('topPageIndicator').textContent  = '— / —';
   document.getElementById('dropZone').style.display = 'none';
-  pdfDoc = null; totalPages = 0;
 }
 
 function hideCoverScreen() {
@@ -3352,8 +3396,7 @@ function escHtml(str) {
 }
 
 // ══ CHAPTER CLICK ══
-async function chapterClick(id) {
-  _pendingLangPage = null;   // a normal chapter/cover open always starts at the beginning
+async function chapterClick(id, jumpPage) {
   closeMobileSidebar();
   activeChapterId = id;
   const ch = state.chapters.find(c => c.id === id);
@@ -3368,34 +3411,21 @@ async function chapterClick(id) {
   const sub = document.getElementById(`sub_${id}`);
   if (sub) sub.classList.add('open');
 
-  // Load the attached PDF — respect active language
+  // Load BOTH language PDFs of this chapter (active language first, the other one in the background)
   const activeLang = chapterLang[id] || 'ar';
-  const activeKey  = activeLang === 'en' ? ch.pdfEnKey : ch.pdfKey;
-
-  // Show/hide the lang toggle in the toolbar
+  const hasAr = !!(ch.pdfKey   && state.pdfs[ch.pdfKey]);
+  const hasEn = !!(ch.pdfEnKey && state.pdfs[ch.pdfEnKey]);
   _updateLangToggleUI(ch, activeLang);
 
-  if (activeKey && state.pdfs[activeKey]) {
-    showLoading('Loading PDF…');
-    await window._firebaseReadyPromise;
-    const record = await window.loadDriveFileRecord?.('pdf_' + activeKey).catch(()=>null);
-    if (record?.fileId) {
-      loadPdfFromDriveId(record.fileId);
-    } else {
-      idbGet('files', 'pdf_' + activeKey).then(dataUrl => {
-        if (dataUrl) loadPdfFromDataUrl(dataUrl);
-        else { hideLoading(); showToast('⚠ PDF not found — please re-upload'); }
-      });
-    }
+  if (hasAr || hasEn) {
+    openChapterPdfs(id, { page: jumpPage });
   } else {
     // No PDF — show a minimal empty state (not the cover)
+    resetEngine();
     document.getElementById('langToggleWrap').classList.remove('visible');
-    pdfDoc = null;
-    totalPages = 0;
     document.getElementById('viewerControls').style.display = 'none';
     document.getElementById('scrollNav').style.display = 'none';
     document.getElementById('dropZone').style.display = 'flex';
-    document.getElementById('canvasWrap').querySelectorAll('.page-canvas-container').forEach(el => el.remove());
     document.getElementById('topPageIndicator').textContent = '— / —';
     showToast('No PDF attached to this chapter — use 📎 Attach PDF');
   }
@@ -3405,8 +3435,7 @@ async function chapterClick(id) {
 function subSectionClick(chapterId, page) {
   // Make sure chapter is active first
   if (activeChapterId !== chapterId) {
-    chapterClick(chapterId);
-    _pendingLangPage = page;      // opened right after the new PDF finishes loading (no timing guess)
+    chapterClick(chapterId, page);   // opens the chapter straight at that page
     return;
   }
   if (pdfDoc) {
@@ -3476,37 +3505,7 @@ function _updateLangToggleUI(ch, lang) {
   }
 }
 
-// Called by the toggle buttons in the toolbar
-let _pendingLangPage = null;   // page to return to after a language switch
-async function switchLang(lang) {
-  if (!activeChapterId) return;
-  const ch = state.chapters.find(c => c.id === activeChapterId);
-  if (!ch) return;
-
-  const key = lang === 'en' ? ch.pdfEnKey : ch.pdfKey;
-  if (!key || !state.pdfs[key]) {
-    showToast(lang === 'en' ? '⚠ No English PDF attached' : '⚠ No Arabic PDF attached');
-    return;
-  }
-
-  chapterLang[activeChapterId] = lang;
-  _updateLangToggleUI(ch, lang);
-
-  // Keep the reader on the same page in the other language (both Single and All Pages modes)
-  _pendingLangPage = pdfDoc ? currentPage : null;
-
-  showLoading('Switching language…');
-  await window._firebaseReadyPromise;
-  const record = await window.loadDriveFileRecord?.('pdf_' + key).catch(() => null);
-  if (record?.fileId) {
-    loadPdfFromDriveId(record.fileId);
-  } else {
-    idbGet('files', 'pdf_' + key).then(dataUrl => {
-      if (dataUrl) loadPdfFromDataUrl(dataUrl);
-      else { hideLoading(); showToast('⚠ PDF not found — please re-upload'); }
-    });
-  }
-}
+let _pendingLangPage = null;   // (kept for compatibility — language switching no longer reloads)
 
 // ══ ADD / EDIT CHAPTER MODAL ══
 function openAddChapterModal() {
@@ -3690,16 +3689,8 @@ async function pdfManagerItemClick(key) {
       const activeLang = chapterLang[pdfManagerTargetChId] || 'ar';
       _updateLangToggleUI(ch, activeLang);
       // Only reload if attached lang matches the currently active lang
-      if (activeChapterId === pdfManagerTargetChId && activeLang === pdfManagerTargetLang) {
-        showLoading('Loading PDF…');
-        const record = await window.loadDriveFileRecord?.('pdf_' + key).catch(()=>null);
-        if (record?.fileId) loadPdfFromDriveId(record.fileId);
-        else {
-          idbGet('files', 'pdf_' + key).then(dataUrl => {
-            if (dataUrl) loadPdfFromDataUrl(dataUrl);
-            else { hideLoading(); showToast('⚠ PDF not found'); }
-          });
-        }
+      if (activeChapterId === pdfManagerTargetChId) {
+        openChapterPdfs(activeChapterId, { page: pdfDoc ? currentPage : 1 });
       }
       return;
     }
@@ -3812,7 +3803,7 @@ async function confirmDeletePdf(key) {
 // Load PDF from Drive without requiring user sign-in.
 // Uses API key for public files (viewers), falls back to OAuth token for admin.
 // Download with a live progress readout and a stall detector (no bytes for 20s → abort so we can retry instead of hanging forever)
-async function _fetchWithProgress(url, opts) {
+async function _fetchWithProgress(url, opts, report = true) {
   const ctrl = new AbortController();
   let stall;
   const arm = () => { clearTimeout(stall); stall = setTimeout(() => ctrl.abort(), 20000); };
@@ -3828,9 +3819,11 @@ async function _fetchWithProgress(url, opts) {
       const { done, value } = await reader.read();
       if (done) break;
       chunks.push(value); got += value.length; arm();
-      const mb = (got / 1048576).toFixed(1);
-      if (total) setLoadingProgress(Math.min(99, got / total * 100), `Loading PDF… ${mb} / ${(total / 1048576).toFixed(1)} MB`);
-      else setLoadingProgress(50, `Loading PDF… ${mb} MB`);
+      if (report) {
+        const mb = (got / 1048576).toFixed(1);
+        if (total) setLoadingProgress(Math.min(99, got / total * 100), `Loading PDF… ${mb} / ${(total / 1048576).toFixed(1)} MB`);
+        else setLoadingProgress(50, `Loading PDF… ${mb} MB`);
+      }
     }
     const out = new Uint8Array(got); let o = 0;
     for (const c of chunks) { out.set(c, o); o += c.length; }
@@ -3838,142 +3831,80 @@ async function _fetchWithProgress(url, opts) {
   } finally { clearTimeout(stall); }
 }
 
-async function loadPdfFromDriveId(fileId) {
-  showLoading('Loading PDF…');
-  const myReq = (window._pdfReq = (window._pdfReq || 0) + 1);   // if another chapter is opened meanwhile, drop this result
-  const stillWanted = () => window._pdfReq === myReq;
+// Raw PDF bytes of a Drive file (device cache first, then download with one automatic retry)
+async function _getDriveBuffer(fileId, report = true) {
   try {
-    // 1) Saved copy on this device from an earlier visit: opens instantly
-    try {
-      const cachedBuf = await idbGet('files', 'pdfcache_' + fileId);
-      if (cachedBuf && cachedBuf.byteLength > 1000) {
-        if (stillWanted()) _loadPdfFromBuffer(cachedBuf);
-        return;
-      }
-    } catch (e) { /* no cache, carry on */ }
+    const cachedBuf = await idbGet('files', 'pdfcache_' + fileId);
+    if (cachedBuf && cachedBuf.byteLength > 1000) return cachedBuf;
+  } catch (e) { /* no cache, carry on */ }
 
-    // 2) Download (API key first, then admin token), one automatic retry if the connection stalls or drops
-    const attempt = async () => {
-      let r;
-      if (DRIVE_API_KEY) {
-        r = await _fetchWithProgress(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${DRIVE_API_KEY}`);
-      }
-      if ((!r || !r.res.ok) && _driveAccessToken) {
-        r = await _fetchWithProgress(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { headers: { Authorization: 'Bearer ' + _driveAccessToken } });
-      }
-      if ((!r || !r.res.ok) && window.IS_ADMIN) {
-        const token = await loadDriveAuth();
-        r = await _fetchWithProgress(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { headers: { Authorization: 'Bearer ' + token } });
-      }
-      return r;
-    };
+  const attempt = async () => {
     let r;
-    try { r = await attempt(); }
-    catch (e) {
-      setLoadingProgress(0, 'Connection slow — retrying…');
-      r = await attempt();
+    if (DRIVE_API_KEY) {
+      r = await _fetchWithProgress(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${DRIVE_API_KEY}`, null, report);
     }
-    if (!r || !r.res.ok) throw new Error('Drive fetch failed: ' + (r ? r.res.status : 'no response'));
-
-    // 3) Save a copy for next time (skip very large files; ignore any storage errors), then show it
-    if (r.buf.byteLength < 80 * 1048576) idbPut('files', 'pdfcache_' + fileId, r.buf).catch(() => {});
-    if (stillWanted()) _loadPdfFromBuffer(r.buf);
-    else hideLoading();
-  } catch(err) {
-    hideLoading();
-    const slow = err && err.name === 'AbortError';
-    showToast(slow ? '⚠ Connection too slow — tap the chapter again to retry' : '⚠ Could not load PDF: ' + err.message);
-    console.error(err);
+    if ((!r || !r.res.ok) && _driveAccessToken) {
+      r = await _fetchWithProgress(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { headers: { Authorization: 'Bearer ' + _driveAccessToken } }, report);
+    }
+    if ((!r || !r.res.ok) && window.IS_ADMIN) {
+      const token = await loadDriveAuth();
+      r = await _fetchWithProgress(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { headers: { Authorization: 'Bearer ' + token } }, report);
+    }
+    return r;
+  };
+  let r;
+  try { r = await attempt(); }
+  catch (e) {
+    if (report) setLoadingProgress(0, 'Connection slow — retrying…');
+    r = await attempt();
   }
+  if (!r || !r.res.ok) throw new Error('Drive fetch failed: ' + (r ? r.res.status : 'no response'));
+  if (r.buf.byteLength < 80 * 1048576) idbPut('files', 'pdfcache_' + fileId, r.buf).catch(() => {});
+  return r.buf;
 }
 
-// Load PDF from a direct URL (fallback for non-Drive sources)
-function loadPdfFromUrl(url) {
-  showLoading('Loading PDF…');
-  pdfjsLib.getDocument({ url, withCredentials: false }).promise.then(pdf => {
-    _onPdfLoaded(pdf);
-  }).catch(err => {
-    hideLoading();
-    showToast('Error rendering PDF');
-    console.error(err);
-  });
+// One attached PDF (by its library key) → a pdf.js document
+async function _loadDocForKey(key, report) {
+  await window._firebaseReadyPromise;
+  const record = await window.loadDriveFileRecord?.('pdf_' + key).catch(() => null);
+  let buf;
+  if (record?.fileId) {
+    buf = await _getDriveBuffer(record.fileId, report);
+  } else {
+    const dataUrl = await idbGet('files', 'pdf_' + key);
+    if (!dataUrl) throw new Error('PDF not found — please re-upload');
+    buf = await (await fetch(dataUrl)).arrayBuffer();
+  }
+  return pdfjsLib.getDocument({ data: buf }).promise;
 }
 
-function _loadPdfFromBuffer(buf) {
-  pdfjsLib.getDocument({ data: buf }).promise.then(pdf => {
-    _onPdfLoaded(pdf);
-  }).catch(err => {
-    hideLoading();
-    showToast('Error rendering PDF');
-    console.error(err);
-  });
+function _toastLoadError(err) {
+  const slow = err && err.name === 'AbortError';
+  showToast(slow ? '⚠ Connection too slow — tap the chapter again to retry'
+                 : '⚠ Could not load PDF: ' + ((err && err.message) || err));
+  console.error(err);
 }
 
-
-// After a language switch, return to the page the reader was on (clamped to the new PDF's length)
-function _applyPendingLangPage() {
-  if (_pendingLangPage == null) return false;
-  currentPage = Math.max(1, Math.min(_pendingLangPage, totalPages));
-  _pendingLangPage = null;
-  return true;
-}
-async function _renderAfterLoad(restored) {
-  // restored (language switch / section jump): go to that page; otherwise a fresh PDF starts at the top
-  await renderCurrentView(restored ? { goToCurrent: true, resetScroll: viewMode === 'single' } : { resetScroll: true });
-}
-
-function _onPdfLoaded(pdf) {
-  pdfDoc      = pdf;
-  totalPages  = pdf.numPages;
-  currentPage = 1;
-  const restored = _applyPendingLangPage();
-  document.getElementById('viewerControls').style.display = 'flex';
-  document.getElementById('scrollNav').style.display = 'flex';
-  document.getElementById('dropZone').style.display = 'none';
-  document.getElementById('pageJumpInput').max = totalPages;
-  hideLoading();
-  _renderAfterLoad(restored);
-  showToast('PDF loaded — ' + totalPages + ' pages');
-}
-
-function loadPdfFromDataUrl(dataUrl) {
-  showLoading('Loading PDF…');
-  // Convert dataUrl to ArrayBuffer
-  fetch(dataUrl)
-    .then(r => r.arrayBuffer())
-    .then(buf => {
-      pdfjsLib.getDocument({ data: buf }).promise.then(pdf => {
-        pdfDoc      = pdf;
-        totalPages  = pdf.numPages;
-        currentPage = 1;
-        const restored = _applyPendingLangPage();
-        if (!restored) { zoomLevel = 1; document.getElementById('zoomVal').textContent = '100%'; }   // a new PDF starts at 100%; a language switch keeps your zoom
-        document.getElementById('viewerControls').style.display = 'flex';
-        document.getElementById('scrollNav').style.display = 'flex';
-        document.getElementById('dropZone').style.display = 'none';
-        document.getElementById('pageJumpInput').max = totalPages;
-        hideLoading();
-        _renderAfterLoad(restored);
-        showToast('PDF loaded — ' + totalPages + ' pages');
-      }).catch(err => {
-        hideLoading();
-        showToast('Error rendering PDF');
-        console.error(err);
-      });
-    })
-    .catch(err => {
-      hideLoading();
-      showToast('Error loading PDF data');
-      console.error(err);
-    });
-}
-
-// ══ RENDER ══
-let _renderGen = 0;          // bumps on every render request so stale renders stop themselves
-let _overlayGen = 0;
+// ══════════════════════════════════════════════════════════════════
+//  TWO-LANGUAGE PAGE ENGINE
+//  • Both the Arabic and the English PDF of a chapter are loaded together.
+//  • Each language has its own "layer" of page shells (real size, instant layout).
+//    Only the visible layer is shown; the other waits hidden but is kept in sync.
+//  • Zoom, Single / All Pages, current page and scroll position apply to BOTH,
+//    so switching language is instant and lands on the same spot.
+//  • Pages are painted lazily (nearest first, one per frame) so buttons never freeze.
+// ══════════════════════════════════════════════════════════════════
 let _suppressPageTrack = false;
 let _trackTimer = null;
-let _renderTasks = [];       // in-flight pdf.js render tasks (cancelled when a newer render starts)
+
+function _wrapEl()   { return document.getElementById('canvasWrap'); }
+function _otherLang(l) { return l === 'ar' ? 'en' : 'ar'; }
+function _nextFrame() { return new Promise(r => requestAnimationFrame(() => r())); }
+function pageEl(n, lang) {
+  const L = layers[lang || shownLang];
+  return (L && L.children[n - 1]) || null;
+}
+
 // Jump the canvas wrapper instantly (its CSS has smooth scrolling on, which would animate and fight the tracker)
 function instantScroll(wrap, top, left) {
   const prev = wrap.style.scrollBehavior;
@@ -3982,162 +3913,452 @@ function instantScroll(wrap, top, left) {
   if (left != null) wrap.scrollLeft = left;
   wrap.style.scrollBehavior = prev;
 }
-// Pause page tracking while a programmatic smooth scroll runs
+// Pause page tracking while a programmatic scroll runs
 function pauseTracking(ms) {
   _suppressPageTrack = true;
   clearTimeout(_trackTimer);
   _trackTimer = setTimeout(() => { _suppressPageTrack = false; }, ms);
 }
-async function renderCurrentView(opts) {
-  if (!pdfDoc) return;
-  const silent = !!(opts && opts.silent);          // zoom/resize: no full-screen overlay
-  const gen = ++_renderGen;
-  _suppressPageTrack = true;
-  _renderTasks.forEach(t => { try { t.cancel(); } catch (e) {} });
-  _renderTasks = [];
+function _centerX() {
+  const w = _wrapEl();
+  return Math.max(0, (w.scrollWidth - w.clientWidth) / 2);
+}
+function _centerTop() { instantScroll(_wrapEl(), 0, _centerX()); }
 
-  const wrap = document.getElementById('canvasWrap');
-  document.getElementById('dropZone').style.display = 'none';
-
-  // Remember where the reader is (as a fraction of the content) so a silent re-render can put them back
-  const keep = (opts && opts.keepScroll) ? {
-    fx: wrap.scrollWidth  > 0 ? (wrap.scrollLeft + wrap.clientWidth  / 2) / wrap.scrollWidth  : 0.5,
-    fy: wrap.scrollHeight > 0 ? (wrap.scrollTop  + wrap.clientHeight / 2) / wrap.scrollHeight : 0.5
-  } : null;
-
-  // Build the new pages off-screen; the old ones stay visible until the new ones are ready
-  const buffer = document.createElement('div');
-  const showOverlay = viewMode !== 'single' && !silent;
-  if (showOverlay) { showLoading('Rendering all pages…'); _overlayGen = gen; }
-  else if (_overlayGen) { _overlayGen = 0; hideLoading(); }   // a superseded overlay render must not leave the overlay stuck
-
-  if (viewMode === 'single') {
-    await renderPage(currentPage, buffer, gen);
-  } else {
-    for (let p = 1; p <= totalPages; p++) {
-      if (gen !== _renderGen) return;              // a newer render took over
-      if (showOverlay) setLoadingProgress(p / totalPages * 100, `Page ${p} of ${totalPages}`);
-      await renderPage(p, buffer, gen);
-    }
+function layerEl(lang) {
+  if (!layers[lang]) {
+    const d = document.createElement('div');
+    d.className = 'lang-layer' + (viewMode === 'single' ? ' single' : '');
+    d.dataset.lang = lang;
+    d.style.display = 'none';
+    _wrapEl().appendChild(d);
+    layers[lang] = d;
   }
-  if (gen !== _renderGen) return;                  // stale: don't touch the DOM or the overlay
-
-  wrap.querySelectorAll('.page-canvas-container').forEach(el => el.remove());
-  while (buffer.firstChild) wrap.appendChild(buffer.firstChild);
-  // Position the view right after the swap (and once more after layout settles)
-  const place = () => {
-    const centerX = Math.max(0, (wrap.scrollWidth - wrap.clientWidth) / 2);
-    if (opts && opts.goToCurrent && viewMode === 'all') {
-      const el = document.getElementById(`pageContainer_${currentPage}`);
-      const top = el ? el.getBoundingClientRect().top - wrap.getBoundingClientRect().top + wrap.scrollTop - 12 : 0;
-      instantScroll(wrap, Math.max(0, top), centerX);
-    } else if (opts && opts.resetScroll) {
-      instantScroll(wrap, 0, centerX);                      // top of the slide, centred horizontally when zoomed in
-    } else if (keep) {
-      instantScroll(wrap, Math.max(0, keep.fy * wrap.scrollHeight - wrap.clientHeight / 2),
-                          Math.max(0, keep.fx * wrap.scrollWidth  - wrap.clientWidth  / 2));
-    }
-  };
-  place();
-  requestAnimationFrame(() => { if (gen === _renderGen) place(); });
-  if (showOverlay) { _overlayGen = 0; hideLoading(); }
-  updateUI();
-  clearTimeout(_trackTimer);
-  _trackTimer = setTimeout(() => { if (gen === _renderGen) _suppressPageTrack = false; }, 200);
+  return layers[lang];
 }
 
-async function renderPage(pageNum, container, gen) {
-  const page = await pdfDoc.getPage(pageNum);
-  if (gen !== undefined && gen !== _renderGen) return;
+// Close everything that belongs to the open chapter (docs, layers, timers)
+function resetEngine() {
+  _openToken++; _fillToken++;
+  clearTimeout(_fillTimer);
+  for (const l of ['ar', 'en']) {
+    const L = layers[l];
+    if (L) {
+      for (const w of L.children) { if (w._task) { try { w._task.cancel(); } catch (e) {} } }
+      L.remove(); delete layers[l];
+    }
+    const d = docs[l]; docs[l] = null; docReady[l] = null;
+    if (d && d.destroy) { try { d.destroy(); } catch (e) {} }
+  }
+  _setPending('ar', false); _setPending('en', false);
+  pdfDoc = null; totalPages = 0; shownLang = null; _refBw = null;
+}
 
-  // Auto-fit: scale so the PDF fills the available canvas width
-  const baseViewport = page.getViewport({ scale: 1 });
-  const canvasWrap = document.getElementById('canvasWrap');
-  const containerWidth = (canvasWrap && canvasWrap.clientWidth > 0)
-    ? canvasWrap.clientWidth
-    : (container.clientWidth > 0 ? container.clientWidth : window.innerWidth);
-  // Subtract small padding so it never overflows
-  const availableWidth = Math.max(containerWidth - 32, 100);
-  const autoScale = availableWidth / baseViewport.width;
-  // On mobile/fullscreen always auto-fit; on desktop respect manual zoom
-  const isMobile = window.innerWidth <= 768 || !!document.fullscreenElement;
-  const scale = isMobile ? autoScale * zoomLevel : zoomLevel;
-  const viewport = page.getViewport({ scale });
+function _setPending(lang, on) {
+  const b = document.getElementById(lang === 'en' ? 'langTabEn' : 'langTabAr');
+  if (b) b.classList.toggle('pending', !!on);
+}
 
-  const wrapper = document.createElement('div');
-  wrapper.className = 'page-canvas-container';
-  wrapper.id = `pageContainer_${pageNum}`;
-  // Constrain wrapper to available width
-  wrapper.style.width = Math.round(viewport.width) + 'px';
-
-  const canvas = document.createElement('canvas');
-  canvas.width  = viewport.width;
-  canvas.height = viewport.height;
-  // Make canvas responsive
-  canvas.style.width  = '100%';
-  canvas.style.height = 'auto';
-
+// ── page shells ──
+function _makePageShell(lang, n, vw, vh) {
+  const w = document.createElement('div');
+  w.className = 'page-canvas-container';
+  w.dataset.page = String(n);
+  w.dataset.bw = String(vw);
+  w.style.aspectRatio = vw + ' / ' + vh;
   const label = document.createElement('div');
   label.className = 'page-overlay-label';
-  label.textContent = `Page ${pageNum}`;
-
-  wrapper.appendChild(canvas);
-  wrapper.appendChild(label);
-  container.appendChild(wrapper);
-
-  const ctx = canvas.getContext('2d');
-  const task = page.render({ canvasContext: ctx, viewport });
-  _renderTasks.push(task);
-  try { await task.promise; }
-  catch (e) { if (e && e.name === 'RenderingCancelledException') return; throw e; }
-  finally { _renderTasks = _renderTasks.filter(t => t !== task); }
-
-  wrapper.addEventListener('click', (e) => {
+  label.textContent = `Page ${n}`;
+  w.appendChild(label);
+  w.addEventListener('click', (e) => {
     if (e.target.closest('.vid-btn')) return;
-    // Don't fire a click if the user was dragging to pan
-    if (window._wasPanning) return;
-    handleCanvasClick(e, wrapper, pageNum);
+    if (window._wasPanning) return;          // don't fire a click if the user was dragging to pan
+    handleCanvasClick(e, w, n);
   });
+  renderVideoButtonsOnPage(w, n, lang);
+  return w;
+}
 
-  canvas.style.opacity = '0';
-  canvas.style.transition = 'opacity .4s';
-  requestAnimationFrame(() => { canvas.style.opacity = '1'; });
+function _isMobileView() { return window.innerWidth <= 768 || !!document.fullscreenElement; }
+
+// One place decides how wide every page is (both languages, current zoom, current screen).
+// Both languages share ONE reference width, so a slide is the same size in AR and EN at the same zoom.
+function _applyWidths() {
+  const wrap = _wrapEl();
+  const avail = Math.max(wrap.clientWidth - 32, 100);
+  const mobile = _isMobileView();
+  for (const l in layers) {
+    const kids = layers[l].children;
+    if (!kids.length) continue;
+    const k = _refBw ? _refBw / (parseFloat(kids[0].dataset.bw) || _refBw) : 1;
+    for (const w of kids) {
+      const bw = parseFloat(w.dataset.bw);
+      w.style.width = Math.round((mobile ? avail : bw * k) * zoomLevel) + 'px';
+    }
+  }
+}
+
+async function buildLayer(lang, token, report) {
+  const doc = docs[lang];
+  if (!doc) return false;
+  const n = doc.numPages;
+  const sizes = new Array(n);
+  const CH = 40;
+  for (let s = 0; s < n; s += CH) {
+    const jobs = [];
+    for (let i = s; i < Math.min(n, s + CH); i++) {
+      jobs.push(doc.getPage(i + 1).then(p => { const v = p.getViewport({ scale: 1 }); sizes[i] = [v.width, v.height]; }));
+    }
+    await Promise.all(jobs);
+    if (token !== _openToken) return false;
+    if (report && n > CH) setLoadingProgress(Math.min(99, (s + CH) / n * 100), `Preparing pages… ${Math.min(n, s + CH)} / ${n}`);
+  }
+  if (!_refBw) _refBw = sizes[0][0];             // first language opened = reference slide width
+  const L = layerEl(lang);
+  L.textContent = '';
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < n; i++) frag.appendChild(_makePageShell(lang, i + 1, sizes[i][0], sizes[i][1]));
+  L.appendChild(frag);
+  _applyWidths();
+  _syncModeClass();
+  markCurrentAll();
+  return true;
+}
+
+function _syncModeClass() {
+  for (const l in layers) layers[l].classList.toggle('single', viewMode === 'single');
+}
+// In Single mode only the page marked .cur is displayed — in BOTH languages
+function markCurrentAll() {
+  for (const l in layers) {
+    const L = layers[l];
+    const prev = L.querySelector(':scope > .cur');
+    const el = L.children[currentPage - 1];
+    if (prev && prev !== el) prev.classList.remove('cur');
+    if (el) el.classList.add('cur');
+  }
+}
+
+function _showLayer(lang) {
+  for (const l in layers) layers[l].style.display = (l === lang) ? 'flex' : 'none';
+  shownLang = lang;
+  pdfDoc = docs[lang];
+  totalPages = pdfDoc ? pdfDoc.numPages : 0;
+}
+
+// ── painting pages (lazy, nearest first, one per frame) ──
+function _pageNeedsRender(lang, n) {
+  const L = layers[lang];
+  const w = L && L.children[n - 1];
+  if (!w) return false;
+  const cssW = Math.round(parseFloat(w.style.width));
+  if (w._failW === cssW) return false;
+  return !w._canvas || w._rw !== cssW;
+}
+
+async function _renderPageCanvas(lang, n) {
+  const L = layers[lang], doc = docs[lang];
+  const w = L && L.children[n - 1];
+  if (!w || !doc) return;
+  const cssW = Math.round(parseFloat(w.style.width));
+  if (!cssW || (w._canvas && w._rw === cssW)) return;
+  const rid = w._rid = (w._rid || 0) + 1;
+  if (w._task) { try { w._task.cancel(); } catch (e) {} w._task = null; }
+  try {
+    const page = await doc.getPage(n);
+    if (w._rid !== rid || docs[lang] !== doc || !w.isConnected) return;
+    const base = page.getViewport({ scale: 1 });
+    let scale = cssW / base.width;
+    const px = base.width * base.height * scale * scale;
+    if (px > 16e6) scale *= Math.sqrt(16e6 / px);            // stay under the browser's canvas size limit
+    const vp = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width  = Math.max(1, Math.round(vp.width));
+    canvas.height = Math.max(1, Math.round(vp.height));
+    canvas.style.cssText = 'display:block;width:100%;height:100%;';
+    const task = page.render({ canvasContext: canvas.getContext('2d'), viewport: vp });
+    w._task = task;
+    await task.promise;
+    if (w._rid !== rid) return;
+    w._task = null;
+    if (w._canvas) w._canvas.remove();
+    w.insertBefore(canvas, w.firstChild);
+    w._canvas = canvas; w._rw = cssW; w._failW = null;
+    w.classList.add('has-canvas');
+  } catch (e) {
+    if (e && e.name === 'RenderingCancelledException') return;
+    w._failW = cssW;
+    console.warn('Page render failed', lang, n, e);
+  }
+}
+
+// Pages around the viewport of the visible layer, nearest to the current page first
+function _nearViewportPages(lang) {
+  const L = layers[lang];
+  if (!L || !L.children.length) return [];
+  const wr = _wrapEl().getBoundingClientRect();
+  const top = wr.top - wr.height * 1.2, bottom = wr.bottom + wr.height * 1.2;
+  const count = L.children.length, res = [];
+  const start = Math.min(Math.max(currentPage, 1), count) - 1;
+  let up = start, down = start + 1;
+  while (up >= 0 && res.length < 16)    { const r = L.children[up].getBoundingClientRect();   if (r.bottom < top) break; res.push(up + 1);   up--; }
+  while (down < count && res.length < 16) { const r = L.children[down].getBoundingClientRect(); if (r.top > bottom) break; res.push(down + 1); down++; }
+  return res;
+}
+
+function _fillPlan() {
+  const out = [];
+  const s = shownLang;
+  if (!s) return out;
+  const o = _otherLang(s), cur = currentPage;
+  const add = (l, n) => {
+    if (!docs[l] || n < 1 || n > docs[l].numPages) return;
+    if (!_pageNeedsRender(l, n)) return;
+    if (out.some(x => x[0] === l && x[1] === n)) return;
+    out.push([l, n]);
+  };
+  if (viewMode === 'single') {
+    add(s, cur); add(o, cur); add(s, cur + 1); add(o, cur + 1); add(s, cur - 1); add(o, cur - 1); add(s, cur + 2);
+  } else {
+    _nearViewportPages(s).sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur)).forEach(n => add(s, n));
+    [cur, cur + 1, cur - 1, cur + 2].forEach(n => add(o, n));
+  }
+  return out;
+}
+
+function scheduleFill(delay) {
+  clearTimeout(_fillTimer);
+  _fillTimer = setTimeout(_runFill, delay == null ? 0 : delay);
+}
+async function _runFill() {
+  const token = ++_fillToken;
+  for (let guard = 0; guard < 600; guard++) {
+    if (token !== _fillToken) return;
+    const plan = _fillPlan();
+    if (!plan.length) break;
+    await _renderPageCanvas(plan[0][0], plan[0][1]);
+    if (token !== _fillToken) return;
+    await _nextFrame();                       // let the browser paint and answer touches between pages
+  }
+  _trimLive();
+}
+// Keep memory in check: free pages far away from where the reader is
+function _trimLive() {
+  for (const l in layers) {
+    const live = [];
+    for (const w of layers[l].children) if (w._canvas) live.push(w);
+    if (live.length <= MAX_LIVE_PAGES) continue;
+    live.sort((a, b) => Math.abs(+b.dataset.page - currentPage) - Math.abs(+a.dataset.page - currentPage));
+    for (const w of live.slice(0, live.length - MAX_LIVE_PAGES)) {
+      w._canvas.remove(); w._canvas = null; w._rw = null; w.classList.remove('has-canvas');
+    }
+  }
+}
+
+// ── remember / restore "where the reader is" so both languages stay on the same spot ──
+// ref 'top'    = the line at the top edge of the screen (language / mode switches)
+// ref 'center' = the line in the middle of the screen (zoom)
+function _captureAnchor(ref) {
+  const L = shownLang && layers[shownLang];
+  if (!L || !L.children.length) return null;
+  const wrap = _wrapEl(), wr = wrap.getBoundingClientRect();
+  const line = ref === 'top' ? wr.top : wr.top + wr.height / 2;
+  const start = Math.min(Math.max(currentPage, 1), L.children.length) - 1;
+  let best = null, bestD = Infinity;
+  for (let d = 0; d < 12; d++) {
+    for (const i of (d ? [start - d, start + d] : [start])) {
+      const el = L.children[i];
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.height) continue;
+      const dist = line < r.top ? r.top - line : line > r.bottom ? line - r.bottom : 0;
+      if (dist < bestD) { bestD = dist; best = { page: i + 1, r }; }
+    }
+    if (best && bestD === 0) break;
+  }
+  if (!best) return null;
+  return {
+    ref: ref === 'top' ? 'top' : 'center',
+    page: best.page,
+    dy: line - best.r.top,           // px from the top of that page to the reference line
+    w: best.r.width,                 // page width then (to rescale the offset if the width differs)
+    fx: wrap.scrollWidth > wrap.clientWidth + 1 ? (wrap.scrollLeft + wrap.clientWidth / 2) / wrap.scrollWidth : null
+  };
+}
+function _applyAnchor(a, lang) {
+  if (!a) return false;
+  const L = layers[lang];
+  if (!L || !L.children.length) return false;
+  const el = L.children[Math.min(a.page, L.children.length) - 1];
+  if (!el) return false;
+  const wrap = _wrapEl(), wr = wrap.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (!r.height || !a.w) return false;
+  const line = a.ref === 'top' ? wr.top : wr.top + wr.height / 2;
+  const top = wrap.scrollTop + (r.top + a.dy * (r.width / a.w) - line);
+  const left = a.fx == null ? _centerX() : Math.max(0, a.fx * wrap.scrollWidth - wrap.clientWidth / 2);
+  instantScroll(wrap, Math.max(0, top), left);
+  return true;
+}
+
+// ── showing the first language of a chapter ──
+async function _presentFirst(lang, token, page, report) {
+  const doc = docs[lang];
+  currentPage = Math.max(1, Math.min(page || 1, doc.numPages));
+  const ok = await buildLayer(lang, token, report);
+  if (!ok || token !== _openToken) return false;
+  _showLayer(lang);
+  document.getElementById('viewerControls').style.display = 'flex';
+  document.getElementById('scrollNav').style.display = 'flex';
+  document.getElementById('dropZone').style.display = 'none';
+  document.getElementById('pageJumpInput').max = totalPages;
+  updateUI();
+  // open centred, at the top of the slide (or at the requested page in All Pages mode)
+  const place = () => {
+    const wrap = _wrapEl();
+    if (viewMode === 'all' && currentPage > 1) { scrollPageIntoWrap(pageEl(currentPage), false); instantScroll(wrap, null, _centerX()); }
+    else _centerTop();
+  };
+  pauseTracking(350);
+  place();
+  await _renderPageCanvas(lang, currentPage);      // first page is on screen before the loading veil lifts
+  if (token !== _openToken) return false;
+  place();
+  hideLoading();
+  showToast('PDF loaded — ' + totalPages + ' pages');
+  scheduleFill(0);
+  return true;
+}
+
+// Open a chapter: the active language first, then the other one quietly in the background
+async function openChapterPdfs(id, opts) {
+  opts = opts || {};
+  const ch = state.chapters.find(c => c.id === id);
+  if (!ch) return;
+  const keys = {
+    ar: (ch.pdfKey   && state.pdfs[ch.pdfKey])   ? ch.pdfKey   : null,
+    en: (ch.pdfEnKey && state.pdfs[ch.pdfEnKey]) ? ch.pdfEnKey : null
+  };
+  let first = chapterLang[id] || 'ar';
+  if (!keys[first]) first = keys.ar ? 'ar' : 'en';
+  chapterLang[id] = first;
+  _updateLangToggleUI(ch, first);
+  const second = _otherLang(first);
+
+  resetEngine();
+  const token = _openToken;
+  showLoading('Loading PDF…');
+  let doc;
+  try { doc = await _loadDocForKey(keys[first], true); }
+  catch (err) { if (token !== _openToken) return; hideLoading(); _toastLoadError(err); return; }
+  if (token !== _openToken) { try { doc.destroy(); } catch (e) {} return; }
+  docs[first] = doc;
+  const ok = await _presentFirst(first, token, opts.page, true);
+  if (!ok) return;
+
+  if (keys[second]) {
+    docReady[second] = (async () => {
+      _setPending(second, true);
+      try {
+        const d2 = await _loadDocForKey(keys[second], false);
+        if (token !== _openToken) { try { d2.destroy(); } catch (e) {} return; }
+        docs[second] = d2;
+        await buildLayer(second, token, false);
+        if (token !== _openToken) return;
+        scheduleFill(0);
+      } catch (err) {
+        console.warn('Preloading the other language failed', err);
+        if (token === _openToken) showToast('⚠ Could not preload the ' + (second === 'en' ? 'English' : 'Arabic') + ' PDF');
+      } finally { if (token === _openToken) _setPending(second, false); }
+    })();
+  }
+}
+
+// Library preview / legacy single-PDF loads
+async function _openSingle(getDoc) {
+  resetEngine();
+  const token = _openToken;
+  showLoading('Loading PDF…');
+  try {
+    const doc = await getDoc();
+    if (token !== _openToken) { try { doc.destroy(); } catch (e) {} return; }
+    const lang = currentPdfLang();
+    docs[lang] = doc;
+    await _presentFirst(lang, token, 1, true);
+  } catch (err) {
+    if (token !== _openToken) return;
+    hideLoading(); _toastLoadError(err);
+  }
+}
+function loadPdfFromDriveId(fileId) {
+  return _openSingle(async () => pdfjsLib.getDocument({ data: await _getDriveBuffer(fileId, true) }).promise);
+}
+function loadPdfFromUrl(url) {
+  return _openSingle(() => pdfjsLib.getDocument({ url, withCredentials: false }).promise);
+}
+function loadPdfFromDataUrl(dataUrl) {
+  return _openSingle(async () => pdfjsLib.getDocument({ data: await (await fetch(dataUrl)).arrayBuffer() }).promise);
+}
+
+// Called by the AR / EN toggle: the other language is already loaded and in sync, so this is instant
+async function switchLang(lang) {
+  if (!activeChapterId) return;
+  const ch = state.chapters.find(c => c.id === activeChapterId);
+  if (!ch) return;
+  const key = lang === 'en' ? ch.pdfEnKey : ch.pdfKey;
+  if (!key || !state.pdfs[key]) {
+    showToast(lang === 'en' ? '⚠ No English PDF attached' : '⚠ No Arabic PDF attached');
+    return;
+  }
+  if (lang === shownLang && chapterLang[activeChapterId] === lang) return;
+  haptic(10);
+  chapterLang[activeChapterId] = lang;
+  _updateLangToggleUI(ch, lang);
+
+  const token = _openToken;
+  if (!docs[lang]) {
+    // still downloading in the background (or it failed)
+    if (docReady[lang]) {
+      showLoading('Loading ' + (lang === 'en' ? 'English' : 'Arabic') + '…');
+      try { await docReady[lang]; } catch (e) {}
+      hideLoading();
+    }
+    if (token !== _openToken || chapterLang[activeChapterId] !== lang) return;
+    if (!docs[lang]) { openChapterPdfs(activeChapterId, { page: currentPage }); return; }
+  }
+  await _swapTo(lang);
+}
+
+async function _swapTo(lang) {
+  if (!docs[lang] || !layers[lang]) return;
+  const anchor = _captureAnchor('top');
+  const max = docs[lang].numPages;
+  currentPage = Math.min(currentPage, max);          // the other PDF may be shorter
+  if (anchor) anchor.page = Math.min(anchor.page, max);
+  markCurrentAll();
+  // make sure what you are looking at is already painted in the new language, so nothing flashes empty
+  await _renderPageCanvas(lang, currentPage);
+  if (anchor && anchor.page !== currentPage) await _renderPageCanvas(lang, anchor.page);
+  if (chapterLang[activeChapterId] !== lang) return;  // the reader flipped again meanwhile
+  pauseTracking(350);
+  _showLayer(lang);
+  if (!_applyAnchor(anchor, lang)) _centerTop();
+  updateUI();
+  scheduleFill(0);
 }
 
 // ══ NAVIGATION ══
-function prevPage() {
-  if (!pdfDoc || currentPage <= 1) return;
-  currentPage--;
-  if (viewMode === 'all') {
-    updateUI();
-    const el = document.getElementById(`pageContainer_${currentPage}`);
-    scrollPageIntoWrap(el, true);
-  } else {
-    renderCurrentView({ resetScroll: true });
-  }
-}
-function nextPage() {
-  if (!pdfDoc || currentPage >= totalPages) return;
-  currentPage++;
-  if (viewMode === 'all') {
-    updateUI();
-    const el = document.getElementById(`pageContainer_${currentPage}`);
-    scrollPageIntoWrap(el, true);
-  } else {
-    renderCurrentView({ resetScroll: true });
-  }
-}
-function jumpToPdfPage(page, animate) {
+function goToPage(n, animate) {
   if (!pdfDoc) return;
-  currentPage = Math.max(1, Math.min(page, totalPages));
-  if (viewMode === 'all') {
-    const el = document.getElementById(`pageContainer_${currentPage}`);
-    scrollPageIntoWrap(el, !!animate);
-  } else {
-    renderCurrentView({ resetScroll: true });
-  }
+  currentPage = Math.max(1, Math.min(n, totalPages));
+  markCurrentAll();
+  if (viewMode === 'single') { pauseTracking(250); _centerTop(); }
+  else scrollPageIntoWrap(pageEl(currentPage), !!animate);
   updateUI();
+  scheduleFill(0);
 }
+function prevPage() { if (pdfDoc && currentPage > 1)          goToPage(currentPage - 1, true); }
+function nextPage() { if (pdfDoc && currentPage < totalPages) goToPage(currentPage + 1, true); }
+function jumpToPdfPage(page, animate) { goToPage(page, !!animate); }
 function jumpToPage() {
   const val = parseInt(document.getElementById('pageJumpInput').value);
   if (val >= 1 && val <= totalPages) jumpToPdfPage(val, true);
@@ -4149,116 +4370,162 @@ function scrollPageIntoWrap(el, smooth) {
   if (!wrap || !el) return;
   const top = el.getBoundingClientRect().top - wrap.getBoundingClientRect().top + wrap.scrollTop - 12;
   if (smooth) { pauseTracking(900); wrap.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); }
-  else instantScroll(wrap, Math.max(0, top), null);
+  else { pauseTracking(250); instantScroll(wrap, Math.max(0, top), null); }
 }
 function scrollToTop() {
   document.getElementById('canvasWrap').scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// ══ ZOOM ══
-let _zoomTimer = null;
-let _zoomAnchor = null;
+// Video buttons changed (added / moved / removed): refresh them on every page of both languages
+function refreshVideoButtons(onlyLang) {
+  for (const l in layers) {
+    if (onlyLang && l !== onlyLang) continue;
+    for (const w of layers[l].children) {
+      w.querySelectorAll('.vid-btn').forEach(b => b.remove());
+      renderVideoButtonsOnPage(w, +w.dataset.page, l);
+    }
+  }
+}
+function renderCurrentView() {
+  if (!pdfDoc) return;
+  refreshVideoButtons();
+  scheduleFill(0);
+}
+
+// ══ ZOOM ══  (applies to both languages at once; the sharp re-paint follows when the clicks stop)
 function zoom(delta) {
   const prev = zoomLevel;
-  zoomLevel = Math.max(1, Math.min(3, zoomLevel + delta));
+  zoomLevel = Math.max(1, Math.min(3, Math.round((zoomLevel + delta) * 100) / 100));
   document.getElementById('zoomVal').textContent = Math.round(zoomLevel * 100) + '%';
-  if (!pdfDoc || zoomLevel === prev) return;
+  if (zoomLevel === prev) { haptic([18, 40, 18]); return; }     // reached the min / max
+  haptic(12);
+  if (!pdfDoc) return;
+  const a = _captureAnchor('center');
+  _applyWidths();
+  pauseTracking(250);
+  _applyAnchor(a, shownLang);
+  scheduleFill(220);
+}
 
-  // Remember which point of the page is in the middle of the screen (only on the first click of a burst)
-  const wrap = document.getElementById('canvasWrap');
-  if (!_zoomAnchor) {
-    _zoomAnchor = {
-      fx: wrap.scrollWidth  > 0 ? (wrap.scrollLeft + wrap.clientWidth  / 2) / wrap.scrollWidth  : 0.5,
-      fy: wrap.scrollHeight > 0 ? (wrap.scrollTop  + wrap.clientHeight / 2) / wrap.scrollHeight : 0.5
-    };
-  }
-  // Debounce: rapid +/- clicks produce ONE re-render at the final zoom level
-  clearTimeout(_zoomTimer);
-  _zoomTimer = setTimeout(async () => {
-    const a = _zoomAnchor; _zoomAnchor = null;
-    await renderCurrentView({ silent: true });
-    wrap.scrollTo({
-      left: Math.max(0, a.fx * wrap.scrollWidth  - wrap.clientWidth  / 2),
-      top:  Math.max(0, a.fy * wrap.scrollHeight - wrap.clientHeight / 2),
-      behavior: 'instant'
-    });
-  }, 250);
+// ══ HAPTICS ══  (Android/Chrome: Vibration API · iPhone Safari 17.4+: native switch-tick trick)
+let _iosTickEl = null;
+function haptic(pattern) {
+  let ok = false;
+  try { if (navigator.vibrate) ok = navigator.vibrate(pattern); } catch (e) {}
+  if (ok) return;
+  try {
+    if (!_iosTickEl) {
+      const lab = document.createElement('label');
+      lab.setAttribute('aria-hidden', 'true');
+      lab.style.cssText = 'position:fixed;left:-100px;top:-100px;width:1px;height:1px;opacity:0;pointer-events:none;';
+      const inp = document.createElement('input');
+      inp.type = 'checkbox'; inp.setAttribute('switch', '');
+      lab.appendChild(inp);
+      document.body.appendChild(lab);
+      _iosTickEl = lab;
+    }
+    _iosTickEl.click();
+  } catch (e) {}
 }
 
 // ══ PINCH-TO-ZOOM blocked — show hint pointing to the + / - buttons ══
 (function blockPinchZoom() {
-  let lastShown = 0;
-  function hint() {
-    const now = Date.now();
-    if (now - lastShown < 4000) return;          // don't spam while fingers stay down
-    lastShown = now;
-    const el = document.getElementById('pinchAlert');
-    el.classList.remove('dismissing','dragging');
-    el.style.transform = ''; el.style.opacity = '';
-    el.classList.add('show');
-    clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.remove('show'), 3500);
-    // haptic buzz (Android/Chrome; iOS Safari doesn't support the Vibration API)
-    try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) {}
-    // pulse the zoom buttons so the user can find them
-    const plus = document.getElementById('zoomInBtn');
-    const minus = document.getElementById('zoomVal').previousElementSibling;
-    [plus, minus].forEach(b => {
-      if (!b) return;
-      b.classList.remove('zoom-hint'); void b.offsetWidth; b.classList.add('zoom-hint');
-      setTimeout(() => b.classList.remove('zoom-hint'), 2200);
+  const el = document.getElementById('pinchAlert');
+  if (!el) return;
+  let hideT = 0, dismissT = 0, glowT = 0, lastBuzz = 0;
+
+  function glowButtons(on) {
+    ['zoomOutBtn', 'zoomInBtn'].forEach(id => {
+      const b = document.getElementById(id);
+      if (b) b.classList.toggle('zoom-hint', on);
     });
   }
+  function showAlert() {
+    clearTimeout(hideT); clearTimeout(dismissT);
+    if (!el.classList.contains('show') || el.classList.contains('dismissing')) {
+      el.classList.remove('dismissing', 'dragging');
+      el.style.transform = ''; el.style.opacity = '';
+      el.classList.add('show');
+    }
+    hideT = setTimeout(() => el.classList.remove('show'), 3400);
+  }
+  // Every pinch shows the notice immediately (no cool-down), lights the + / − buttons and buzzes
+  function hint() {
+    showAlert();
+    glowButtons(true);
+    clearTimeout(glowT);
+    glowT = setTimeout(() => glowButtons(false), 3200);
+    const now = Date.now();
+    if (now - lastBuzz > 900) { lastBuzz = now; haptic([45, 35, 45]); }
+  }
+
   // Swipe the notice up to dismiss it (with a fly-away animation)
   (function swipeToDismiss() {
-    const el = document.getElementById('pinchAlert');
-    if (!el) return;
-    let startY = 0, dy = 0, active = false;
+    let startY = 0, dy = 0, active = false, raf = 0;
     el.addEventListener('touchstart', e => {
       if (e.touches.length !== 1) return;
       active = true; startY = e.touches[0].clientY; dy = 0;
-      clearTimeout(el._t);                         // don't auto-hide while the finger is on it
+      clearTimeout(hideT);                         // don't auto-hide while the finger is on it
       el.classList.add('dragging');
     }, { passive: true });
     el.addEventListener('touchmove', e => {
       if (!active) return;
       dy = Math.min(0, e.touches[0].clientY - startY);   // only upward
-      el.style.transform = `translate(-50%, ${dy}px)`;
-      el.style.opacity = String(Math.max(0.25, 1 + dy / 140));
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        el.style.transform = `translate(-50%, ${dy}px)`;
+        el.style.opacity = String(Math.max(0.25, 1 + dy / 140));
+      });
     }, { passive: true });
     const end = () => {
       if (!active) return;
       active = false;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
       el.classList.remove('dragging');
       if (dy < -40) {
         el.classList.add('dismissing');
-        try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
-        setTimeout(() => { el.classList.remove('show','dismissing'); el.style.transform = ''; el.style.opacity = ''; }, 300);
+        haptic(15);
+        clearTimeout(dismissT);
+        dismissT = setTimeout(() => { el.classList.remove('show', 'dismissing'); el.style.transform = ''; el.style.opacity = ''; }, 300);
       } else {
         el.style.transform = ''; el.style.opacity = '';          // snap back
-        el._t = setTimeout(() => el.classList.remove('show'), 2500);
+        hideT = setTimeout(() => el.classList.remove('show'), 2500);
       }
     };
     el.addEventListener('touchend', end);
     el.addEventListener('touchcancel', end);
   })();
 
-  const opt = { passive: false };
   // iOS Safari ignores user-scalable=no — gesture events are how it pinches
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev =>
-    document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'gesturestart') hint(); }, opt));
-  // Android / everything else: two or more fingers
-  document.addEventListener('touchstart', e => { if (e.touches.length > 1) hint(); }, opt);
-  document.addEventListener('touchmove', e => {
-    if (e.touches.length > 1) { if (e.cancelable) e.preventDefault(); hint(); }
-  }, opt);
+    document.addEventListener(ev, e => { e.preventDefault(); if (ev !== 'gestureend') hint(); }, { passive: false }));
+
+  // Everything else: two or more fingers. The detectors are passive (they never slow scrolling down);
+  // pinch itself is blocked by touch-action in the CSS, and a blocking listener is only attached
+  // for the moment two fingers are actually down.
+  let guard = false;
+  const block = e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); };
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length > 1) {
+      hint();
+      if (!guard) { guard = true; document.addEventListener('touchmove', block, { passive: false }); }
+    }
+  }, { passive: true });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) hint(); }, { passive: true });
+  const release = e => {
+    if (guard && e.touches.length < 2) { guard = false; document.removeEventListener('touchmove', block); }
+  };
+  document.addEventListener('touchend', release, { passive: true });
+  document.addEventListener('touchcancel', release, { passive: true });
+
   // double-tap zoom
   let lastTap = 0;
   document.addEventListener('touchend', e => {
     const now = Date.now();
     if (now - lastTap < 300 && e.cancelable && !e.target.closest('button,input,select,a,.vid-btn')) e.preventDefault();
     lastTap = now;
-  }, opt);
+  }, { passive: false });
 })();
 
 // ══ MOUSE DRAG-TO-PAN (desktop) ══
@@ -4337,33 +4604,46 @@ function zoom(delta) {
 (function trackCurrentPage() {
   const wrap = document.getElementById('canvasWrap');
   if (!wrap) return;
-  let raf = 0;
+  let raf = 0, fillT = 0;
   wrap.addEventListener('scroll', () => {
-    if (viewMode !== 'all' || !pdfDoc || _suppressPageTrack) return;
+    if (viewMode !== 'all' || !pdfDoc) return;
+    // paint the pages that scroll into view (throttled, so fast scrolling still fills in as you go)
+    if (!fillT) fillT = setTimeout(() => { fillT = 0; scheduleFill(0); }, 160);
+    if (_suppressPageTrack) return;
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
+      const L = layers[shownLang];
+      if (!L) return;
       const wTop = wrap.getBoundingClientRect().top;
       const probe = wTop + wrap.clientHeight * 0.35;      // the page crossing 35% down the viewport
       let found = 1;
-      const pages = wrap.querySelectorAll('.page-canvas-container');
-      for (const el of pages) {
+      for (const el of L.children) {
         const r = el.getBoundingClientRect();
-        if (r.top <= probe) found = parseInt(el.id.replace('pageContainer_', ''), 10) || found;
+        if (r.top <= probe) found = parseInt(el.dataset.page, 10) || found;
         else break;
       }
       if (wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 4) found = totalPages;   // bottom of the document = last page
-      if (found !== currentPage) { currentPage = found; updateUI(); }
+      if (found !== currentPage) { currentPage = found; markCurrentAll(); updateUI(); }
     });
   }, { passive: true });
 })();
 
-// ══ VIEW MODE ══
+// ══ VIEW MODE ══  (Single / All Pages — applies to both languages at once, no reloading)
 function setViewMode(mode) {
+  if (mode === viewMode) return;
   viewMode = mode;
   document.getElementById('btnSingle').classList.toggle('active', mode === 'single');
   document.getElementById('btnAll').classList.toggle('active', mode === 'all');
-  if (pdfDoc) renderCurrentView({ resetScroll: mode === 'single', goToCurrent: mode === 'all' });
+  haptic(10);
+  if (!pdfDoc) return;
+  _syncModeClass();
+  markCurrentAll();
+  pauseTracking(350);
+  if (mode === 'single') _centerTop();
+  else { scrollPageIntoWrap(pageEl(currentPage), false); instantScroll(_wrapEl(), null, _centerX()); }
+  updateUI();
+  scheduleFill(0);
 }
 
 // ══ UI UPDATE ══
@@ -4376,25 +4656,31 @@ function updateUI() {
   document.getElementById('pageJumpInput').value = pg;
 }
 
-// Re-render PDF on resize (handles mobile orientation changes)
+// Re-fit pages on resize (handles mobile orientation changes) — same position, both languages
+function _refit() {
+  if (!pdfDoc) return;
+  const a = _captureAnchor('center');
+  _applyWidths();
+  pauseTracking(250);
+  _applyAnchor(a, shownLang);
+  scheduleFill(150);
+}
 let _resizeTimer = null;
 let _lastResizeW = window.innerWidth;
 window.addEventListener('resize', () => {
   clearTimeout(_resizeTimer);
   _resizeTimer = setTimeout(() => {
-    // Ignore height-only changes (mobile address bar show/hide) — they don't need a re-render
+    // Ignore height-only changes (mobile address bar show/hide) — they don't need a re-layout
     if (window.innerWidth === _lastResizeW) return;
     _lastResizeW = window.innerWidth;
-    if (pdfDoc) renderCurrentView({ silent: true, keepScroll: true });
-  }, 250);
+    _refit();
+  }, 200);
 });
 
-// Re-render when entering/exiting fullscreen
+// Re-fit when entering/exiting fullscreen
 document.addEventListener('fullscreenchange', () => {
-  if (pdfDoc) {
-    // Small delay so the browser has time to update layout dimensions
-    setTimeout(() => renderCurrentView({ silent: true, keepScroll: true }), 120);
-  }
+  // Small delay so the browser has time to update layout dimensions
+  setTimeout(_refit, 120);
 });
 
 // ══ CONFIRM MODAL ══
@@ -4468,10 +4754,12 @@ function setLoadingProgress(pct, txt) {
 // ══ TOAST ══
 function showToast(msg) {
   const t = document.getElementById('toast');
+  if (!t) return;
   t.textContent = msg;
-  t.classList.add('show');
   clearTimeout(t._timer);
-  t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+  t.classList.add('show');
+  // longer messages stay a little longer
+  t._timer = setTimeout(() => t.classList.remove('show'), Math.max(2600, Math.min(5200, 1400 + String(msg).length * 45)));
 }
 
 // ══ KEYBOARD ══
@@ -4784,9 +5072,9 @@ function setVbPos(vb, lang, posObj) {
   vb.pos[lang] = posObj;                                 // only this language; the other follows (mirrored)
 }
 
-function renderVideoButtonsOnPage(container, pageNum) {
+function renderVideoButtonsOnPage(container, pageNum, langOverride) {
   if (!activeChapterId) return;
-  const lang = currentPdfLang();
+  const lang = langOverride || currentPdfLang();
   const buttons = (state.videoButtons[activeChapterId] || []).filter(b => getVbPos(b, lang).page === pageNum);
   buttons.forEach(vb => {
     createVidBtnEl(container, vb);
@@ -4828,6 +5116,7 @@ function createVidBtnEl(container, vb) {
       }
       saveState();
       el.remove();
+      refreshVideoButtons();
       showToast('Video button removed');
     });
     el.appendChild(delEl);
@@ -4893,6 +5182,7 @@ function makeDraggable(el, container, vb) {
         el.addEventListener('click', swallow, true);
         setTimeout(() => el.removeEventListener('click', swallow, true), 0);
         saveState();                          // persist new position
+        refreshVideoButtons(_otherLang(lang)); // the other language shows the mirrored position
       }
     }
 
@@ -5127,15 +5417,6 @@ function toEmbedUrl(url) {
   // Direct MP4/video url
   return { embed: false, url };
 }
-
-// ── PATCH renderPage to attach video buttons ─────
-// We override the original renderPage to also call renderVideoButtonsOnPage
-const _origRenderPage = renderPage;
-window.renderPage = async function(pageNum, container) {
-  await _origRenderPage(pageNum, container);
-  const wrapper = document.getElementById(`pageContainer_${pageNum}`);
-  if (wrapper) renderVideoButtonsOnPage(wrapper, pageNum);
-};
 
 // Close video player on overlay click
 document.getElementById('vidPlayerModal').addEventListener('click', function(e) {
