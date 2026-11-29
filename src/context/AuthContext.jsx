@@ -13,22 +13,20 @@ export function AuthProvider({ children }) {
   const busyRef = useRef(false);
 
   useEffect(() => {
-    return onAuthStateChanged(auth, async (u) => {
-      if (u && !busyRef.current) {
-        try {
-          const snap = await getDoc(doc(db, 'users', u.uid));
-          if (!snap.exists()) {
-            sessionStorage.setItem('accountRemoved', '1');
-            await fbSignOut(auth);
-            localStorage.removeItem('brandA_user');
-            setUser(null);
-            setReady(true);
-            return;
-          }
-        } catch (e) { /* network error: let them through */ }
-      }
+    return onAuthStateChanged(auth, (u) => {
+      // Let the page know who is signed in straight away (no waiting on the network)...
       setUser(u);
       setReady(true);
+      // ...and run the "removed account" check in the background. If the account was deleted, sign out then.
+      if (u && !busyRef.current) {
+        getDoc(doc(db, 'users', u.uid)).then(async (snap) => {
+          if (snap.exists() || busyRef.current) return;
+          sessionStorage.setItem('accountRemoved', '1');
+          await fbSignOut(auth);
+          localStorage.removeItem('brandA_user');
+          setUser(null);
+        }).catch(() => { /* network error: let them through */ });
+      }
     });
   }, []);
 

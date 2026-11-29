@@ -31,13 +31,35 @@ function useRating() {
   return r;
 }
 
+// Last known access is remembered so coming back to this page shows the right buttons instantly.
+// It is only a display hint: the live check below corrects it within a moment, and the course viewer has its own gate.
+const ACCESS_KEY = 'courseAccessHint';
+const readHint = () => { try { return JSON.parse(localStorage.getItem(ACCESS_KEY) || 'null'); } catch (e) { return null; } };
+const writeHint = (v) => { try { v ? localStorage.setItem(ACCESS_KEY, JSON.stringify(v)) : localStorage.removeItem(ACCESS_KEY); } catch (e) {} };
+
 export default function Courses() {
   const { t, lang } = useLang();
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
   const { add } = useCart();
   const rating = useRating();
-  const { status } = useOrderStatus(user);
-  const { blocked, reason } = useBlocked(user);
+  const order = useOrderStatus(user);
+  const block = useBlocked(user);
+  const [hint] = useState(readHint);
+
+  // Live answer is in once auth is ready and (signed out, or both Firestore checks have replied)
+  const live = ready && (!user || (order.loaded && block.loaded));
+  useEffect(() => {
+    if (!ready) return;
+    if (!user) { writeHint(null); return; }
+    if (live) writeHint({ uid: user.uid, status: order.status, blocked: block.blocked, reason: block.reason });
+  }, [ready, user, live, order.status, block.blocked, block.reason]);
+
+  // While the live answer is on its way, use the remembered one (if it belongs to this user) instead of flashing wrong buttons
+  const usable = !live && hint && (!user || hint.uid === user.uid) ? hint : null;
+  const checking = !live && !usable;
+  const status  = live ? order.status  : usable ? usable.status  : 'none';
+  const blocked = live ? block.blocked : usable ? usable.blocked : false;
+  const reason  = live ? block.reason  : usable ? usable.reason  : '';
 
   const confirmed = status === 'confirmed' && !blocked;
   const pending = status === 'pending';
@@ -46,6 +68,7 @@ export default function Courses() {
     add({ name: 'How To Rebirth', price: PRICE_EGP, type: 'Digital Book', cover: '/BookCover.jpg' });
 
   const action = (extra = '') => {
+    if (checking) return <button className={`btn btn-muted wide ${extra}`} disabled aria-busy="true">…</button>;
     if (blocked) return <button className={`btn btn-blocked wide ${extra}`} disabled>{t('courses.blocked')}</button>;
     if (confirmed) return <a className={`btn btn-success wide ${extra}`} href="/course-viewer.html">{t('courses.open')}</a>;
     if (pending) return <button className={`btn btn-muted wide ${extra}`} disabled>{t('courses.pending')}</button>;
