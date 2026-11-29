@@ -19,7 +19,7 @@
 (function () {
   var D = {
     en: {
-      'site.lang.title': 'Website language',
+      'site.lang.title': 'Language',
       'site.lang.btn': 'العربية',
       'pdf.lang.title': 'PDF language',
       'pdf.lang.ar': 'Arabic PDF',
@@ -250,7 +250,7 @@
     },
 
     ar: {
-      'site.lang.title': 'لغة الموقع',
+      'site.lang.title': 'اللغة',
       'site.lang.btn': 'English',
       'pdf.lang.title': 'لغة ملف PDF',
       'pdf.lang.ar': 'ملف PDF عربي',
@@ -3078,6 +3078,46 @@ html[data-vlang="ar"] .chapter-info,html[data-vlang="ar"] .chapter-name,html[dat
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
 })();
 </script>
+<style id="sidebar-v2">
+/* ══ Sidebar v2: compact switcher, card-per-chapter, consistent spacing ══ */
+.sb-lang{display:flex;align-items:center;gap:10px;padding:10px 14px;min-height:52px;border-bottom:1px solid var(--border);background:none;}
+.sb-lang-globe{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;
+  background:rgba(139,0,0,.15);border:1px solid rgba(139,0,0,.4);color:var(--crimson);}
+.sb-lang-globe svg{width:15px;height:15px;}
+.sb-lang-text{flex:1;min-width:0;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--ash);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+html[data-vlang="ar"] .sb-lang-text{font-size:12px;letter-spacing:0 !important;}
+.sb-lang-seg{flex:none;width:118px;padding:3px;border-radius:9px;}
+.sb-lang-thumb{top:3px;bottom:3px;left:3px;width:calc(50% - 4px);border-radius:7px;box-shadow:0 2px 10px rgba(220,20,60,.35),inset 0 1px 0 rgba(255,255,255,.2);}
+.sb-lang-opt{min-height:28px;padding:0 6px;font-size:12px;font-weight:700;letter-spacing:.5px !important;border-radius:7px;}
+.sb-lang-opt[data-l="ar"]{font-family:'Cairo','Inter',sans-serif;font-size:13px;}
+
+.sidebar-back-btn{min-height:52px;padding:10px 14px;}
+.sidebar-head{min-height:48px;padding:0 14px;}
+.sidebar-inner{padding:0 0 18px;}
+.home-btn{width:calc(100% - 24px);margin:12px 12px 0;padding:10px 12px;min-height:48px;border:1px solid rgba(184,150,12,.25);border-radius:12px;background:rgba(184,150,12,.04);}
+.home-btn::before{display:none;}
+.home-btn.active{background:rgba(184,150,12,.12);border-color:rgba(212,175,55,.55);}
+.home-icon{width:30px;height:30px;border-radius:8px;}
+#chapterList{display:flex;flex-direction:column;gap:8px;padding:12px 12px 0;}
+.chapter-item{border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.02);overflow:hidden;transition:border-color .25s,background .25s,box-shadow .25s;}
+.chapter-item:hover{border-color:#2c2c2c;}
+.chapter-item:has(.chapter-btn.active){border-color:rgba(217,45,67,.6);background:rgba(217,45,67,.05);box-shadow:0 0 0 1px rgba(217,45,67,.12),0 6px 20px rgba(0,0,0,.35);}
+.chapter-btn{padding:12px;gap:12px;align-items:center;}
+.chapter-btn::before{display:none;}
+.chapter-btn:hover,.chapter-btn.active{background:none;}
+.chapter-num{width:30px;height:30px;border-radius:8px;}
+.chapter-name{font-size:13px;line-height:1.4;}
+.chapter-sub{font-size:11px;color:var(--ash);margin-top:2px;}
+.ch-chips{display:flex;gap:5px;margin-top:7px;}
+.ch-chip{font-size:9px;font-weight:700;letter-spacing:1px !important;padding:2px 7px;border-radius:999px;border:1px solid;line-height:1.4;}
+.ch-chip.on-ar{color:var(--gold-light);border-color:rgba(212,175,55,.45);background:rgba(212,175,55,.08);}
+.ch-chip.on-en{color:#5b9bd5;border-color:rgba(91,155,213,.45);background:rgba(91,155,213,.08);}
+.ch-chip.off{color:var(--ash);border-color:var(--border);opacity:.8;}
+.chapter-actions{padding:0 12px 12px;border-top:1px solid var(--border);padding-top:10px;margin-top:0;}
+.sub-sections{margin:0 12px 12px;}
+html[data-vlang="ar"] .sub-sections{border-left:none;border-right:2px solid rgba(217,45,67,.35);border-radius:0 0 0 6px;}
+.chapter-item.ch-hidden{opacity:.9;border-style:dashed;}
+</style>
 <style id="rtl-mirror">
 /* ══ Sidebar side follows the language, like the homepage drawer:
    Arabic → sidebar on the LEFT, English → sidebar on the RIGHT.
@@ -3086,13 +3126,12 @@ html[data-vlang="ar"] .chapter-info,html[data-vlang="ar"] .chapter-name,html[dat
 /* English: sidebar on the right (top bar reversed to match; text stays left-to-right) */
 html[data-vlang="en"] .app{direction:rtl;}
 html[data-vlang="en"] .viewer-area{direction:ltr;}
+html[data-vlang="en"] .topbar{flex-direction:row-reverse;}
 html[data-vlang="en"] .sidebar{border-right:none;border-left:1px solid var(--border);}
 html[data-vlang="en"] .scroll-nav{transform:translateX(calc(-50% - var(--sidebar-w)/2));}
 html[data-vlang="en"] .toast{transform:translateX(calc(-50% - var(--sidebar-w)/2)) translateY(20px);}
 html[data-vlang="en"] .toast.show{transform:translateX(calc(-50% - var(--sidebar-w)/2)) translateY(0);}
 @media(max-width:768px){
-  /* phone: keep the menu button on the same side the menu opens from */
-  html[data-vlang="en"] .topbar{flex-direction:row-reverse;}
   html[data-vlang="en"] .sidebar{left:auto;right:0;border-left:none;transform:translate3d(100%,0,0);}
   html[data-vlang="en"] .sidebar.mobile-open{transform:translate3d(0,0,0);box-shadow:-12px 0 40px rgba(0,0,0,.6);}
   html[data-vlang="en"] .scroll-nav{transform:translateX(-50%);}
@@ -3100,19 +3139,8 @@ html[data-vlang="en"] .toast.show{transform:translateX(calc(-50% - var(--sidebar
   html[data-vlang="en"] .toast.show{transform:translateX(-50%) translateY(0);}
 }
 
-/* Desktop top bar follows the reading direction: Arabic = title on the right, tools on the left; English = the opposite */
-@media(min-width:769px){
-  html[data-vlang="ar"] .topbar{direction:rtl;}
-  html[data-vlang="ar"] .topbar-right{direction:rtl;}
-}
-
 /* Arabic: sidebar stays on the left; its contents read right-to-left */
 html[data-vlang="ar"] .chapter-btn,html[data-vlang="ar"] .home-btn{text-align:right;}
-html[data-vlang="ar"] .chapter-btn::before,html[data-vlang="ar"] .home-btn::before{left:auto;right:0;}
-html[data-vlang="ar"] .sub-sections{border-left:none;border-right:2px solid rgba(217,45,67,.35);border-radius:0 0 0 6px;margin:0 60px 10px 18px;}
-html[data-vlang="ar"] .chapter-actions{padding:2px 60px 12px 18px;}
-html[data-vlang="ar"] .add-section-row{padding:8px 10px 8px 0;}
-html[data-vlang="ar"] .chapter-btn.active{background:linear-gradient(270deg,rgba(217,45,67,.16),rgba(217,45,67,.03));}
 </style>
 </head>
 <body>
@@ -3192,14 +3220,12 @@ html[data-vlang="ar"] .chapter-btn.active{background:linear-gradient(270deg,rgba
   <div class="sidebar">
     <button class="sidebar-back-btn" onclick="window.location.href='/courses'" title="Back to Course Page" data-i18n-title="sb.back" aria-label="Back to Course Page" data-i18n-aria="sb.back"><span aria-hidden="true" class="back-arrow">←</span> <span data-i18n="sb.back">Back to Course Page</span></button>
     <div class="sb-lang" id="sbLang" role="group" aria-label="Website language" data-i18n-aria="site.lang.title">
-      <div class="sb-lang-label">
-        <span class="sb-lang-globe" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
-        <span data-i18n="site.lang.title">Website language</span>
-      </div>
+      <span class="sb-lang-globe" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+      <span class="sb-lang-text" data-i18n="site.lang.title">Language</span>
       <div class="sb-lang-seg" id="sbLangSeg" dir="ltr">
         <span class="sb-lang-thumb" aria-hidden="true"></span>
-        <button type="button" class="sb-lang-opt" data-l="ar" onclick="VI.setLang('ar')" lang="ar"><span class="sb-lang-code">AR</span><span class="sb-lang-name">العربية</span></button>
-        <button type="button" class="sb-lang-opt" data-l="en" onclick="VI.setLang('en')" lang="en"><span class="sb-lang-code">EN</span><span class="sb-lang-name">English</span></button>
+        <button type="button" class="sb-lang-opt" data-l="ar" onclick="VI.setLang('ar')" lang="ar">عربي</button>
+        <button type="button" class="sb-lang-opt" data-l="en" onclick="VI.setLang('en')" lang="en">EN</button>
       </div>
     </div>
     <div class="sidebar-head">
@@ -3972,13 +3998,13 @@ function buildSidebar() {
     const pdfEn = ch.pdfEnKey ? state.pdfs[ch.pdfEnKey] : null;
     const romanNum = window.IS_ADMIN ? toRoman(state.chapters.indexOf(ch) + 1) : toRoman(ci + 1);
 
-    // Arabic badge always shown; English badge only shown when attached
-    const arBadge = pdf
-      ? `<div class="chapter-pdf-badge">🇪🇬 ${escHtml(pdf.name)}</div>`
-      : `<div class="chapter-pdf-badge" style="color:var(--smoke)">${vt('sb.nopdf.ar')}</div>`;
-    const enBadge = pdfEn
-      ? `<div class="chapter-pdf-badge" style="color:#5b9bd5;">🇬🇧 ${escHtml(pdfEn.name)}</div>`
-      : (window.IS_ADMIN ? `<div class="chapter-pdf-badge" style="color:var(--smoke)">${vt('sb.nopdf.en')}</div>` : '');
+    // small AR / EN chips: users only see the languages that exist; admins also see what is missing
+    const chips = [
+      pdf   ? `<span class="ch-chip on-ar" title="${escHtml(pdf.name)}">AR</span>`   : (window.IS_ADMIN ? `<span class="ch-chip off" title="${escHtml(vt('sb.nopdf.ar'))}">AR</span>` : ''),
+      pdfEn ? `<span class="ch-chip on-en" title="${escHtml(pdfEn.name)}">EN</span>` : (window.IS_ADMIN ? `<span class="ch-chip off" title="${escHtml(vt('sb.nopdf.en'))}">EN</span>` : '')
+    ].join('');
+    const arBadge = chips ? `<div class="ch-chips">${chips}</div>` : '';
+    const enBadge = '';
 
     return `
     <div class="chapter-item${ch.hidden ? ' ch-hidden' : ''}" id="chItem_${ch.id}">
