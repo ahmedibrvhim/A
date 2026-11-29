@@ -594,3 +594,7 @@ input:focus, .select:focus { border-color: #8b0000; box-shadow: 0 0 0 3px rgba(1
 @keyframes skullBreathe { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @media (max-width: 860px) { .skull { align-items: center; } .skull-frame { width: 210px; height: 210px; } }
 @media (prefers-reduced-motion: reduce) { .skull:not(.is-speaking) .skull-frame { animation: none; } }
+
+/* Unlocked chapter cards on the Courses page link straight to that chapter */
+a.chapter-link { color: inherit; text-decoration: none; cursor: pointer; }
+a.chapter-link:focus-visible { outline: 2px solid #dc143c; outline-offset: 3px; }

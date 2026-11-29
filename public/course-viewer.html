@@ -462,6 +462,8 @@ async function checkAccess(user) {
     showAccessGranted(() => {
       gate.style.display = 'none';
       document.getElementById('appShell').style.display = '';
+      window._gateOpen = true;
+      window.openRequestedChapter && window.openRequestedChapter();
     });
     return;
   }
@@ -485,6 +487,8 @@ async function checkAccess(user) {
       showAccessGranted(() => {
         gate.style.display = 'none';
         document.getElementById('appShell').style.display = '';
+        window._gateOpen = true;
+        window.openRequestedChapter && window.openRequestedChapter();
       });
     } else {
       // No confirmed order — check if pending
@@ -2615,7 +2619,29 @@ async function loadMeta() {
 
   // Load cover image (shared for all users) — never deletes the record on a load failure
   loadCoverImage();
+
+  window._chaptersLoaded = true;
+  window.openRequestedChapter();
 })();
+
+// ── Deep link: /course-viewer.html?chapter=N opens chapter N (as numbered in the sidebar) ──
+// Runs once, and only after BOTH the access gate has been passed and the chapters have loaded.
+window.openRequestedChapter = function () {
+  if (!window._gateOpen || !window._chaptersLoaded || window._deepLinkDone) return;
+  window._deepLinkDone = true;
+  try {
+    const params = new URLSearchParams(location.search);
+    const n = parseInt(params.get('chapter'), 10);
+    if (!n || n < 1) return;
+    const list = window.IS_ADMIN ? state.chapters : state.chapters.filter(ch => !ch.hidden);
+    const ch = list[n - 1];
+    if (ch) chapterClick(ch.id);
+    // clean the address bar so a refresh doesn't re-trigger it
+    params.delete('chapter');
+    const qs = params.toString();
+    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+  } catch (e) { console.warn('Deep link failed:', e); }
+};
 
 
 // ── COVER IMAGE ─────────────────────────────────

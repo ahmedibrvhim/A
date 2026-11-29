@@ -103,23 +103,29 @@ export default function Courses() {
           </div>
 
           <div className="grid-3 chapters">
-            {ROMAN.map((r, i) => (
-              <div className={`card chapter ${confirmed ? 'open' : 'locked'}`} key={r}>
-                <div className="chapter-top">
-                  <span className="chapter-num">{r}</span>
-                  <span className={`pill ${confirmed ? 'pill-ok' : ''}`}>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      {confirmed
-                        ? <path d="M5 12.5l4.5 4.5L19 7.5" />
-                        : <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>}
-                    </svg>
-                    {confirmed ? t('courses.unlocked') : t('courses.locked')}
-                  </span>
-                </div>
-                <h3>{t(`ch.${i + 1}.n`)}</h3>
-                <p className="muted small">{t(`ch.${i + 1}.d`)}</p>
-              </div>
-            ))}
+            {ROMAN.map((r, i) => {
+              const body = (
+                <>
+                  <div className="chapter-top">
+                    <span className="chapter-num">{r}</span>
+                    <span className={`pill ${confirmed ? 'pill-ok' : ''}`}>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        {confirmed
+                          ? <path d="M5 12.5l4.5 4.5L19 7.5" />
+                          : <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>}
+                      </svg>
+                      {confirmed ? t('courses.unlocked') : t('courses.locked')}
+                    </span>
+                  </div>
+                  <h3>{t(`ch.${i + 1}.n`)}</h3>
+                  <p className="muted small">{t(`ch.${i + 1}.d`)}</p>
+                </>
+              );
+              // Unlocked card = link straight to that chapter in the course viewer (the viewer still runs its own access gate first).
+              return confirmed
+                ? <a className="card chapter open chapter-link" key={r} href={`/course-viewer.html?chapter=${i + 1}`}>{body}</a>
+                : <div className="card chapter locked" key={r}>{body}</div>;
+            })}
           </div>
 
           <div className="cta-band">
