@@ -63,7 +63,6 @@ export default function Home() {
             <SkullSpeaker />
             <span className="eyebrow">{t('home.eyebrow')}</span>
             <h1 className="display">{t('home.title')}</h1>
-            <p className="lead">{t('home.subtitle')}</p>
             <div className="hero-actions">
               <Link to="/courses" className="btn btn-primary btn-lg">{t('home.cta')}</Link>
               <a href="#how" className="btn btn-ghost btn-lg">{t('home.cta2')}</a>

@@ -17,3 +17,11 @@ Framework preset: Vite · Build command: `npm run build` · Output directory: `d
 - `src/pages/` — Home, Courses, Login, Checkout, Admin, Privacy
 - `public/course-viewer.html` — the book reader (kept as a standalone page; restyled, not rewritten)
 - `public/course-viewer.html` also has its own English / Arabic interface text (the `viewer-i18n` script near the top). It reads the same saved language as the main site (`brandA_lang`) and has its own language button in the top bar. This is separate from the AR / EN switch that changes the PDF.
+
+## Mr. Skull assistant
+- `src/skull/brain.json` — everything he knows (page descriptions, questions/answers, keywords, option buttons). Edit it to make him smarter.
+- `src/skull/engine.js` — matching (runs in the browser, free, no API).
+- `src/components/SkullSpeaker.jsx` — the skull: intro, press-to-talk, options, navigation. Big on Home, floating on other pages.
+- `Mr_Skull_Clips.ipynb` (next to this folder) — Colab notebook that voices every answer in `brain.json` with his cloned voice → unzip into `public/voice/clips/`.
+- Unanswered questions are saved on the visitor's device; in the browser console type `skullMisses()` to see them.
+- Speech recognition uses the browser's built-in engine (Chrome/Edge/Safari). Other browsers get a text box instead.
