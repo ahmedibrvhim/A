@@ -5,6 +5,9 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark only">
 <meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>How To Rebirth</title>
@@ -2391,6 +2394,7 @@ html,body{overflow:hidden;overflow-x:clip;overscroll-behavior:none;width:100%;ma
 })();
 </script>
 <style id="back-fullscreen-fix">
+@media(max-width:768px){.topbar .topbar-back{display:none !important;}}
 /* Back button */
 .topbar-back{text-decoration:none;flex-shrink:0;gap:6px;position:relative;z-index:2;cursor:pointer;
   -webkit-tap-highlight-color:transparent;touch-action:manipulation;border-radius:10px;min-height:36px;font-size:11px;letter-spacing:.8px;font-weight:600;}
@@ -4281,30 +4285,38 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAdminMe
 function isRealFullscreen() {
   return !!(document.fullscreenElement || document.webkitFullscreenElement);
 }
-function setImmersive(on) {
+function syncFsUI() {
+  const real = isRealFullscreen();
+  const imm  = document.body.classList.contains('immersive');
+  document.querySelectorAll('.fullscreen-btn').forEach(b => b.classList.toggle('is-on', real || imm));
+  setTimeout(() => { if (typeof pdfDoc !== 'undefined' && pdfDoc) renderCurrentView(); }, 200);
+}
+function setImmersive(on) {           // fallback only: hides OUR bars when the browser can't go fullscreen
   document.body.classList.toggle('immersive', on);
-  document.querySelectorAll('.fullscreen-btn').forEach(b => b.classList.toggle('is-on', on || isRealFullscreen()));
-  setTimeout(() => { if (typeof pdfDoc !== 'undefined' && pdfDoc) renderCurrentView(); }, 150);
+  syncFsUI();
 }
 async function toggleFullscreen() {
-  // Already in immersive (phone) mode -> leave it
-  if (document.body.classList.contains('immersive') && !isRealFullscreen()) { setImmersive(false); return; }
+  if (document.body.classList.contains('immersive')) { setImmersive(false); return; }
   if (isRealFullscreen()) {
     try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {}
-    setImmersive(false);
-    return;
+    return;                              // fullscreenchange updates the UI
   }
   const el = document.documentElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
   if (req) {
-    try { await req.call(el); setImmersive(true); return; } catch (e) { /* fall through to immersive mode */ }
+    try {
+      // Real fullscreen: hides the browser's address bar / bottom bar and maximizes the page
+      await req.call(el, { navigationUI: 'hide' });
+      return;                            // fullscreenchange updates the UI
+    } catch (e) { /* not allowed -> fall back */ }
   }
-  // iPhone Safari (and some in-app browsers) have no Fullscreen API: hide the bars instead
+  // iPhone Safari can't do real fullscreen from a web page: maximise inside the browser and show a tip
   setImmersive(true);
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    showToast('For true full screen: Share ▸ Add to Home Screen, then open from there');
+  }
 }
-['fullscreenchange','webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
-  if (!isRealFullscreen()) setImmersive(false);
-}));
+['fullscreenchange','webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, syncFsUI));
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('immersive')) setImmersive(false); });
 
 // ══ LOADING ══
