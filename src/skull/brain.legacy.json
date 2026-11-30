@@ -1,0 +1,683 @@
+{
+  "_readme": "Mr. Skull's brain. EDIT THIS FILE to teach him: add an intent, give it keywords (what people say) and an answer (what he says). Run the Colab notebook 'Mr_Skull_Clips.ipynb' on this file to turn every answer into his cloned voice (public/voice/clips/<id>.<lang>.mp3). Without a clip he still answers, using the browser voice.",
+  "options_prompt": {
+    "en": "What would you like, mortal?",
+    "ar": "ماذا تريد أيها الفاني؟"
+  },
+  "listening": {
+    "en": "I am listening...",
+    "ar": "أنا أصغي إليك..."
+  },
+  "pages": {
+    "/": {
+      "id": "page_home",
+      "en": "This is the home page. Here you will find How To Rebirth, a structured book with PDF chapters and video lessons, in Arabic and English. Scroll down to see how ordering works in three steps. When you are ready, open the courses page.",
+      "ar": "هذه هي الصفحة الرئيسية. هنا تجد كتاب How To Rebirth، بفصول PDF ودروس فيديو، بالعربية والإنجليزية. انزل لترى خطوات الطلب الثلاث. وعندما تكون جاهزًا، افتح صفحة الدورات."
+    },
+    "/courses": {
+      "id": "page_courses",
+      "en": "This is the courses page. Here is How To Rebirth, with its full chapter breakdown, its ratings, and the button to add it to your cart. You can see which chapters are locked, and unlock them all at once.",
+      "ar": "هذه صفحة الدورات. هنا كتاب How To Rebirth، مع تفصيل كامل للفصول والتقييمات وزر الإضافة إلى السلة. تستطيع رؤية الفصول المقفلة، وفتحها جميعًا دفعة واحدة."
+    },
+    "/checkout": {
+      "id": "page_checkout",
+      "en": "This is checkout. Choose Vodafone Cash or Binance USDT, send the exact total, take a screenshot of the transfer, and confirm your order. Access opens once your payment is confirmed.",
+      "ar": "هذه صفحة إتمام الشراء. اختر فودافون كاش أو باينانس، أرسل المبلغ المطلوب بالضبط، والتقط صورة لتأكيد التحويل، ثم أكّد طلبك. يُفتح الوصول بعد تأكيد الدفع."
+    },
+    "/login": {
+      "id": "page_login",
+      "en": "This is the sign-in page. Continue with Google, or use your email and password. New here? Choose Register to create an account.",
+      "ar": "هذه صفحة تسجيل الدخول. تابع بحساب جوجل، أو استخدم بريدك وكلمة المرور. جديد هنا؟ اختر إنشاء حساب."
+    },
+    "/privacy": {
+      "id": "page_privacy",
+      "en": "This is the privacy page. It explains how your data is handled.",
+      "ar": "هذه صفحة الخصوصية. تشرح كيف يتم التعامل مع بياناتك."
+    },
+    "*": {
+      "id": "page_other",
+      "en": "You are in a page I do not know well yet. I can still take you to the courses, the checkout, or back home.",
+      "ar": "أنت في صفحة لا أعرفها جيدًا بعد. لكنني أستطيع أخذك إلى الدورات أو إتمام الشراء أو الرئيسية."
+    }
+  },
+  "chips_order": [
+    "describe_page",
+    "go_courses",
+    "how_it_works",
+    "payment",
+    "go_checkout",
+    "go_login",
+    "go_home",
+    "help_me"
+  ],
+  "fallback": {
+    "id": "fallback",
+    "en": "I did not understand that yet. Try asking about the book, the payment, or tell me where to go.",
+    "ar": "لم أفهم ذلك بعد. جرّب أن تسأل عن الكتاب أو الدفع، أو قل لي إلى أين تريد الذهاب."
+  },
+  "intents": [
+    {
+      "id": "describe_page",
+      "chip": {
+        "en": "Describe this page",
+        "ar": "اشرح هذه الصفحة"
+      },
+      "keywords": {
+        "en": [
+          "describe",
+          "explain this page",
+          "this page",
+          "where am i",
+          "what is here",
+          "what am i looking at"
+        ],
+        "ar": [
+          "اشرح",
+          "وصف",
+          "هذه الصفحه",
+          "هذي الصفحه",
+          "اين انا",
+          "ايش هنا",
+          "ماذا يوجد هنا",
+          "في ايه هنا"
+        ]
+      },
+      "action": {
+        "type": "describe"
+      }
+    },
+    {
+      "id": "go_home",
+      "chip": {
+        "en": "Home",
+        "ar": "الرئيسية"
+      },
+      "keywords": {
+        "en": [
+          "home",
+          "main page",
+          "go back",
+          "start page"
+        ],
+        "ar": [
+          "الرئيسيه",
+          "الصفحه الرئيسيه",
+          "البدايه",
+          "ارجع"
+        ]
+      },
+      "action": {
+        "type": "go",
+        "to": "/"
+      }
+    },
+    {
+      "id": "go_courses",
+      "chip": {
+        "en": "View the course",
+        "ar": "عرض الدورة"
+      },
+      "keywords": {
+        "en": [
+          "courses",
+          "course",
+          "show me the book",
+          "open the book",
+          "the book",
+          "library"
+        ],
+        "ar": [
+          "الدورات",
+          "الدوره",
+          "دورات",
+          "الكتاب",
+          "افتح الكتاب",
+          "اعرض الكتاب"
+        ]
+      },
+      "action": {
+        "type": "go",
+        "to": "/courses"
+      }
+    },
+    {
+      "id": "go_checkout",
+      "chip": {
+        "en": "Checkout",
+        "ar": "إتمام الشراء"
+      },
+      "keywords": {
+        "en": [
+          "checkout",
+          "check out",
+          "buy",
+          "purchase",
+          "my cart",
+          "cart",
+          "order now"
+        ],
+        "ar": [
+          "اتمام الشراء",
+          "شراء",
+          "اشتري",
+          "السله",
+          "اطلب",
+          "ادفع الان"
+        ]
+      },
+      "action": {
+        "type": "go",
+        "to": "/checkout"
+      }
+    },
+    {
+      "id": "go_login",
+      "chip": {
+        "en": "Sign in",
+        "ar": "تسجيل الدخول"
+      },
+      "keywords": {
+        "en": [
+          "sign in",
+          "log in",
+          "login",
+          "register",
+          "sign up",
+          "create account",
+          "create an account",
+          "account"
+        ],
+        "ar": [
+          "تسجيل الدخول",
+          "سجل دخول",
+          "تسجيل",
+          "انشاء حساب",
+          "انشئ حساب",
+          "حساب",
+          "دخول"
+        ]
+      },
+      "action": {
+        "type": "go",
+        "to": "/login"
+      }
+    },
+    {
+      "id": "go_privacy",
+      "chip": {
+        "en": "Privacy",
+        "ar": "الخصوصية"
+      },
+      "keywords": {
+        "en": [
+          "privacy",
+          "my data",
+          "data policy"
+        ],
+        "ar": [
+          "الخصوصيه",
+          "بياناتي",
+          "سياسه"
+        ]
+      },
+      "action": {
+        "type": "go",
+        "to": "/privacy"
+      }
+    },
+    {
+      "id": "how_it_works",
+      "chip": {
+        "en": "How it works",
+        "ar": "كيف تعمل"
+      },
+      "keywords": {
+        "en": [
+          "how it works",
+          "how does it work",
+          "steps",
+          "how do i start",
+          "how to order",
+          "how do i buy",
+          "get started"
+        ],
+        "ar": [
+          "كيف تعمل",
+          "كيف يعمل",
+          "الخطوات",
+          "كيف ابدا",
+          "كيف اشتري",
+          "كيف اطلب",
+          "ازاي"
+        ]
+      },
+      "answer": {
+        "en": "It is simple. First, create an account. Second, place your order and send the payment. Third, we confirm it, and the book unlocks on your account.",
+        "ar": "الأمر بسيط. أولًا، أنشئ حسابًا. ثانيًا، قدّم طلبك وأرسل الدفع. ثالثًا، نؤكد الدفع، ويُفتح الكتاب على حسابك."
+      },
+      "action": {
+        "type": "scroll",
+        "to": "/",
+        "hash": "how"
+      }
+    },
+    {
+      "id": "payment",
+      "chip": {
+        "en": "How do I pay?",
+        "ar": "كيف أدفع؟"
+      },
+      "keywords": {
+        "en": [
+          "pay",
+          "payment",
+          "vodafone",
+          "binance",
+          "usdt",
+          "money",
+          "transfer",
+          "cash"
+        ],
+        "ar": [
+          "الدفع",
+          "ادفع",
+          "فودافون",
+          "باينانس",
+          "كاش",
+          "تحويل",
+          "فلوس",
+          "بكام الدفع"
+        ]
+      },
+      "answer": {
+        "en": "You can pay with Vodafone Cash or with Binance USDT. Send the exact total, then confirm your order. Access opens as soon as the payment is confirmed.",
+        "ar": "تستطيع الدفع عبر فودافون كاش أو باينانس. أرسل المبلغ بالضبط ثم أكّد طلبك. يُفتح الوصول بمجرد تأكيد الدفع."
+      },
+      "followup": {
+        "type": "go",
+        "to": "/checkout"
+      }
+    },
+    {
+      "id": "access_time",
+      "keywords": {
+        "en": [
+          "how long",
+          "when will it open",
+          "when do i get",
+          "unlock",
+          "24 hours",
+          "access"
+        ],
+        "ar": [
+          "كم يستغرق",
+          "متى يفتح",
+          "متى اوصل",
+          "متى يصلني",
+          "24 ساعه",
+          "الوصول"
+        ]
+      },
+      "answer": {
+        "en": "We confirm payments usually within twenty four hours. After that, the book unlocks on your account.",
+        "ar": "نؤكد الدفع غالبًا خلال أربع وعشرين ساعة. بعدها يُفتح الكتاب على حسابك."
+      }
+    },
+    {
+      "id": "price",
+      "keywords": {
+        "en": [
+          "price",
+          "cost",
+          "how much",
+          "expensive",
+          "cheap"
+        ],
+        "ar": [
+          "السعر",
+          "سعر",
+          "كم ثمن",
+          "بكام",
+          "كم يكلف",
+          "كم التكلفه"
+        ]
+      },
+      "answer": {
+        "en": "The price is shown on the courses page, in Egyptian pounds and in dollars. Shall I take you there?",
+        "ar": "السعر موضّح في صفحة الدورات، بالجنيه المصري وبالدولار. هل آخذك إلى هناك؟"
+      },
+      "followup": {
+        "type": "go",
+        "to": "/courses"
+      }
+    },
+    {
+      "id": "what_book",
+      "keywords": {
+        "en": [
+          "what is this",
+          "what is how to rebirth",
+          "about the book",
+          "what is the book",
+          "rebirth",
+          "tell me about"
+        ],
+        "ar": [
+          "ما هذا",
+          "ما هو الكتاب",
+          "عن ماذا",
+          "عن ايه",
+          "ما هي الدوره",
+          "ريبيرث",
+          "اخبرني عن"
+        ]
+      },
+      "answer": {
+        "en": "How To Rebirth is a guide through personal transformation. It helps you let go of old habits and build new ones, chapter by chapter, with video lessons beside the written pages.",
+        "ar": "How To Rebirth دليل للتحوّل الشخصي. يساعدك على ترك العادات القديمة وبناء عادات جديدة، فصلًا بعد فصل، مع دروس فيديو بجانب الصفحات المكتوبة."
+      },
+      "followup": {
+        "type": "go",
+        "to": "/courses"
+      }
+    },
+    {
+      "id": "pay_first",
+      "keywords": {
+        "en": [
+          "chapter",
+          "chapters",
+          "lesson",
+          "lessons",
+          "inside the book",
+          "what is inside",
+          "what s inside",
+          "summary",
+          "teach me",
+          "secret",
+          "secrets",
+          "free",
+          "sample",
+          "preview",
+          "tips",
+          "advice",
+          "content",
+          "the method"
+        ],
+        "ar": [
+          "فصل",
+          "فصول",
+          "درس",
+          "دروس",
+          "داخل الكتاب",
+          "بداخل",
+          "ماذا في الكتاب",
+          "ما محتوى",
+          "محتوى",
+          "ملخص",
+          "علمني",
+          "اسرار",
+          "سر ",
+          "مجانا",
+          "عينه",
+          "نصيحه",
+          "نصائح",
+          "الطريقه نفسها"
+        ]
+      },
+      "answer": {
+        "en": "That knowledge is kept for those who commit. Buy the course first, and every chapter will open for you. Shall I take you there?",
+        "ar": "هذه المعرفة محفوظة لمن يلتزم. اشترِ الدورة أولًا، وستُفتح لك كل الفصول. هل آخذك إلى هناك؟"
+      },
+      "followup": {
+        "type": "go",
+        "to": "/courses"
+      }
+    },
+    {
+      "id": "languages",
+      "keywords": {
+        "en": [
+          "which languages",
+          "what languages",
+          "language",
+          "available in"
+        ],
+        "ar": [
+          "اي لغه",
+          "ما اللغات",
+          "لغات",
+          "اللغه",
+          "متوفر ب"
+        ]
+      },
+      "answer": {
+        "en": "Every chapter is available in Arabic and in English. Read in the one you prefer.",
+        "ar": "كل فصل متوفر بالعربية وبالإنجليزية. اقرأ بما تفضّل."
+      }
+    },
+    {
+      "id": "switch_ar",
+      "keywords": {
+        "en": [
+          "switch to arabic",
+          "change to arabic",
+          "speak arabic",
+          "in arabic please"
+        ],
+        "ar": [
+          "تحدث بالعربيه",
+          "حول للعربيه",
+          "غير اللغه الي العربيه",
+          "غير اللغه للعربيه",
+          "بالعربي"
+        ]
+      },
+      "answer": {
+        "en": "As you wish.",
+        "ar": "كما تشاء."
+      },
+      "action": {
+        "type": "lang",
+        "to": "ar"
+      }
+    },
+    {
+      "id": "switch_en",
+      "keywords": {
+        "en": [
+          "switch to english",
+          "change to english",
+          "speak english",
+          "in english please"
+        ],
+        "ar": [
+          "تحدث بالانجليزيه",
+          "حول للانجليزيه",
+          "غير اللغه الي الانجليزيه",
+          "غير اللغه للانجليزيه",
+          "بالانجليزي"
+        ]
+      },
+      "answer": {
+        "en": "As you wish.",
+        "ar": "كما تشاء."
+      },
+      "action": {
+        "type": "lang",
+        "to": "en"
+      }
+    },
+    {
+      "id": "who",
+      "keywords": {
+        "en": [
+          "who are you",
+          "your name",
+          "what are you",
+          "mister skull",
+          "mr skull"
+        ],
+        "ar": [
+          "من انت",
+          "ما اسمك",
+          "اسمك",
+          "جمجمه",
+          "مستر"
+        ]
+      },
+      "answer": {
+        "en": "I am Mister Skull. I guard this place, and I will guide you through it.",
+        "ar": "أنا مستر جمجمة. أحرس هذا المكان، وأنا دليلك فيه."
+      }
+    },
+    {
+      "id": "greet",
+      "keywords": {
+        "en": [
+          "hello",
+          "hi",
+          "hey",
+          "good morning",
+          "good evening"
+        ],
+        "ar": [
+          "مرحبا",
+          "اهلا",
+          "السلام",
+          "هلا",
+          "صباح الخير",
+          "مساء الخير"
+        ]
+      },
+      "answer": {
+        "en": "Welcome, mortal. Ask me anything about this place, or tell me where you want to go.",
+        "ar": "أهلًا بك أيها الفاني. اسألني عن هذا المكان، أو قل لي إلى أين تريد الذهاب."
+      }
+    },
+    {
+      "id": "thanks",
+      "keywords": {
+        "en": [
+          "thanks",
+          "thank you"
+        ],
+        "ar": [
+          "شكرا",
+          "شكرًا",
+          "جزاك",
+          "تسلم"
+        ]
+      },
+      "answer": {
+        "en": "Step forward, and begin again.",
+        "ar": "تقدّم، وابدأ من جديد."
+      }
+    },
+    {
+      "id": "help_me",
+      "chip": {
+        "en": "What can you do?",
+        "ar": "ماذا تستطيع؟"
+      },
+      "keywords": {
+        "en": [
+          "help",
+          "what can you do",
+          "options",
+          "menu",
+          "what can i ask"
+        ],
+        "ar": [
+          "مساعده",
+          "ساعدني",
+          "ماذا تستطيع",
+          "ماذا تفعل",
+          "خيارات",
+          "قائمه"
+        ]
+      },
+      "answer": {
+        "en": "I can describe any page, answer questions about the book and the payment, and take you anywhere on the site. Type your question below.",
+        "ar": "أستطيع شرح أي صفحة، والإجابة عن أسئلتك حول الكتاب والدفع، وأخذك إلى أي مكان في الموقع. اكتب سؤالك بالأسفل."
+      },
+      "action": {
+        "type": "options"
+      }
+    },
+    {
+      "id": "intro",
+      "chip": {
+        "en": "Hear the intro again",
+        "ar": "أعد المقدمة"
+      },
+      "keywords": {
+        "en": [
+          "intro",
+          "introduction",
+          "again",
+          "repeat",
+          "welcome message"
+        ],
+        "ar": [
+          "المقدمه",
+          "اعد",
+          "كرر",
+          "مره اخرى",
+          "من جديد"
+        ]
+      },
+      "action": {
+        "type": "intro"
+      }
+    },
+    {
+      "id": "stop",
+      "keywords": {
+        "en": [
+          "stop",
+          "silence",
+          "quiet",
+          "shut up",
+          "enough"
+        ],
+        "ar": [
+          "توقف",
+          "اسكت",
+          "صمت",
+          "كفى",
+          "يكفي"
+        ]
+      },
+      "action": {
+        "type": "stop"
+      }
+    },
+    {
+      "id": "yes",
+      "keywords": {
+        "en": [
+          "yes",
+          "yeah",
+          "sure",
+          "ok",
+          "okay",
+          "please do",
+          "go ahead"
+        ],
+        "ar": [
+          "نعم",
+          "ايوه",
+          "اجل",
+          "تمام",
+          "حسنا",
+          "طيب",
+          "موافق"
+        ]
+      },
+      "action": {
+        "type": "confirm"
+      }
+    }
+  ]
+}

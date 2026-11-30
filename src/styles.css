@@ -199,7 +199,7 @@ h1, h2, h3, h4 { line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
 .hero-visual { display: flex; justify-content: center; }
 .cover-frame { position: relative; width: min(100%, 320px); border-radius: 12px; padding: 10px; background: linear-gradient(160deg, var(--surface-3), var(--surface)); border: 1px solid var(--line-strong); box-shadow: var(--shadow), 0 0 80px rgba(217,45,67,.15); transform: rotate(-2deg); }
 .cover-frame img { border-radius: 6px; width: 100%; aspect-ratio: 459/636; object-fit: cover; }
-@media (max-width: 860px) { .hero { padding-top: 48px; } .hero-grid { grid-template-columns: 1fr; gap: 40px; } .hero-visual { order: -1; } .cover-frame { width: 220px; } }
+@media (max-width: 860px) { .hero { padding-top: 48px; } .hero-grid { grid-template-columns: 1fr; gap: 40px; } .hero-visual { order: 1; } .cover-frame { width: 220px; } }
 .feature-icon { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-hover); margin-bottom: 18px; }
 .feature h3 { margin-bottom: 8px; font-size: 1.1rem; }
 .step { padding: 8px 4px; }
@@ -657,3 +657,45 @@ html, body { overflow-anchor: none; }
 .skull-hint { margin: 0; font-size: .9rem; letter-spacing: .04em; color: var(--muted); }
 .skull-fab .skull-frame, .skull-float .skull-frame { width: 64px; height: 64px; animation: none; }
 @media (prefers-reduced-motion: reduce) { .skull-tap.is-waiting .skull-frame { animation: none; } }
+
+/* ── 3D skull (three.js) ── */
+.skull-hero { align-items: stretch; margin: 0; gap: 16px; }
+.skull-stage { position: relative; width: 100%; max-width: 560px; aspect-ratio: 1 / 1; border-radius: 22px; overflow: hidden; border: 1px solid rgba(220,20,60,.35);
+  box-shadow: 0 0 0 1px #000, 0 0 60px rgba(139,0,0,.45), inset 0 0 80px rgba(0,0,0,.8); transition: box-shadow .4s; background: #050205; }
+.skull-hero.is-speaking .skull-stage { box-shadow: 0 0 0 1px #000, 0 0 90px rgba(255,20,50,.6), inset 0 0 80px rgba(0,0,0,.8); }
+.skull3d { position: absolute; inset: 0; cursor: pointer; outline: none; }
+.skull3d canvas { display: block; width: 100%; height: 100%; }
+.skull-stage .skull-hint { position: absolute; bottom: 14px; inset-inline: 0; margin: 0; text-align: center; font-size: .72rem; letter-spacing: 3px; text-transform: uppercase; color: #ff7080; pointer-events: none; animation: hintPulse 2.2s ease-in-out infinite; }
+[dir='rtl'] .skull-stage .skull-hint { letter-spacing: 0; font-size: .9rem; }
+@keyframes hintPulse { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
+.skull-hero .skull-panel { max-width: 560px; background: rgba(18,6,10,.75); backdrop-filter: blur(6px); border-color: rgba(220,20,60,.3); }
+.skull-chip { border-color: rgba(220,20,60,.45); background: rgba(139,0,0,.2); }
+.skull-fab { width: 92px; height: 92px; position: relative; border-radius: 50%; overflow: hidden; border: 1px solid rgba(220,20,60,.5); box-shadow: 0 0 28px rgba(220,20,60,.45); background: #050205; }
+.skull-float.is-speaking .skull-fab { box-shadow: 0 0 44px rgba(255,20,50,.8); }
+@media (max-width: 860px) { .skull-stage { max-width: 420px; margin-inline: auto; } .skull-hero .skull-panel { margin-inline: auto; } }
+
+/* ── Skull Lab dashboard ── */
+.lab-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.lab-head h1 { margin: 0 0 4px; }
+.lab-actions { display: flex; gap: 10px; }
+.lab-bar { height: 4px; background: var(--surface-3); border-radius: 4px; margin: 14px 0 22px; overflow: hidden; }
+.lab-bar span { display: block; height: 100%; background: linear-gradient(90deg, #8b0000, #ff2a3d); box-shadow: 0 0 12px #ff2a3d; transition: width .4s; }
+.lab-toast { position: fixed; bottom: 20px; inset-inline-start: 50%; transform: translateX(-50%); background: #8b0000; padding: 10px 18px; border-radius: 999px; z-index: 90; }
+.lab-grid { display: grid; grid-template-columns: 250px 1fr; gap: 22px; align-items: start; }
+.lab-list { display: flex; flex-direction: column; gap: 6px; position: sticky; top: calc(var(--nav-h) + 16px); }
+.lab-list h4 { margin: 14px 0 6px; font-size: .72rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.lab-item { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 10px 12px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; text-align: start; }
+.lab-item.on { border-color: #dc143c; background: rgba(139,0,0,.25); }
+.lab-dots { display: inline-flex; gap: 4px; } .lab-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-3); } .lab-dots i.ok { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.lab-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.lab-card { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.lab-card h3 { margin: 0; }
+.lab-card label { display: flex; flex-direction: column; gap: 6px; font-size: .82rem; color: var(--muted); }
+.lab-card input, .lab-card textarea, .lab-card select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; padding: 9px 12px; }
+.lab-row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; } .lab-grow { flex: 1; min-width: 220px; } .lab-pair { display: flex; gap: 8px; } .lab-pair input { flex: 1; min-width: 0; }
+.lab-lang { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.lab-rec { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .lab-rec audio { height: 34px; max-width: 100%; }
+.is-rec { animation: skullPulse 1.2s ease-in-out infinite; }
+.lab-meter { width: 120px; height: 8px; background: var(--surface-3); border-radius: 4px; overflow: hidden; } .lab-meter i { display: block; height: 100%; background: #ff2a3d; }
+.lab-rank { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; background: var(--surface-2); border-radius: 8px; font-size: .9rem; } .lab-rank.win { outline: 1px solid var(--ok); } .lab-rank span { color: var(--muted); }
+@media (max-width: 860px) { .lab-grid { grid-template-columns: 1fr; } .lab-list { position: static; } }
