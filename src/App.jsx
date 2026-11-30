@@ -5,7 +5,6 @@ import Courses from './pages/Courses.jsx';
 import Login from './pages/Login.jsx';
 import Checkout from './pages/Checkout.jsx';
 import Admin from './pages/Admin.jsx';
-import SkullLab from './pages/SkullLab.jsx';
 import Privacy from './pages/Privacy.jsx';
 import NotFound from './pages/NotFound.jsx';
 
@@ -18,7 +17,6 @@ export default function App() {
         <Route path="login" element={<Login />} />
         <Route path="checkout" element={<Checkout />} />
         <Route path="admin" element={<Admin />} />
-        <Route path="skull-lab" element={<SkullLab />} />
         <Route path="privacy" element={<Privacy />} />
         {/* old URLs */}
         <Route path="shop" element={<Navigate to="/courses" replace />} />
