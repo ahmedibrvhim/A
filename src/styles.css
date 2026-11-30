@@ -634,7 +634,7 @@ html, body { overflow-anchor: none; }
 /* The skull used a big blurred glow, its own paint-contained layer and a 1.4s glow transition. On phones that is a heavy
    layer to repaint while a fast swipe-up is still gliding, so the scroll stalls. Make it light and static on small screens. */
 @media (max-width: 860px) {
-  html { scroll-behavior: auto; overscroll-behavior-y: none; }
+  html { scroll-behavior: auto; }
   .skull-frame { contain: none; transform: none; transition: none; box-shadow: 0 0 22px rgba(139,0,0,.5); }
   .skull.is-speaking .skull-frame { box-shadow: 0 0 26px rgba(220,20,60,.6); }
   .hero { background: radial-gradient(500px 320px at 70% 10%, rgba(139,0,0,.24), transparent 62%), #000; }
