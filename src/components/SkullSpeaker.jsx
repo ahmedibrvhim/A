@@ -4,18 +4,30 @@ import { loadManifest, availableIntents, welcomeFor, prompts } from '../skull/en
 
 /*
   Talking skull.
-  Click the skull itself -> the welcome clip plays (click again while he speaks to silence him) -> then the available replies appear as buttons.
-  Each button plays its clip from /voice/clips (listed by the skull engine from brain.json + manifest.json).
+  Click the skull itself -> the welcome clip plays (click again while he speaks to silence him) -> then the replies appear,
+  grouped by category buttons (Greetings / Identity / ...). While he speaks there is no text: an animated ring around the skull
+  pulses with the real voice volume.
+  Each reply plays its clip from /voice/clips (listed by the skull engine from brain.json + manifest.json).
   No clips in the folder -> "No voice available". The jaw follows the real audio volume; it closes when speech ends.
 */
+const GROUP_LABELS = {
+  Greetings: { en: 'Greetings', ar: 'التحية' },
+  Identity:  { en: 'Identity',  ar: 'الهوية' },
+  Manners:   { en: 'Manners',   ar: 'المجاملات' },
+};
+const Play = () => (
+  <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>
+);
+
 export default function SkullSpeaker() {
   const { t, lang } = useLang();
   const [speaking, setSpeaking] = useState(false);
   const [manifest, setManifest] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [caption, setCaption] = useState('');
+  const [cat, setCat] = useState(null);       // open category (null = only the category buttons are shown)
   const [noVoice, setNoVoice] = useState(false);
   const rootRef = useRef(null);
+  const stageRef = useRef(null);         // carries --lvl (voice volume 0..1) for the animated ring
   const rafRef = useRef(0);
   const audioRef = useRef(null);
   const ctxRef = useRef(null);
@@ -171,6 +183,7 @@ export default function SkullSpeaker() {
     cancelAnimationFrame(rafRef.current);
     if (audioRef.current) { audioRef.current.onended = null; audioRef.current.onerror = null; audioRef.current.pause(); audioRef.current = null; }
     rawRef.current = 0;
+    if (stageRef.current) stageRef.current.style.setProperty('--lvl', '0');
     setJaw(0, true);
     setSpeaking(false);
   }, []);
@@ -182,13 +195,23 @@ export default function SkullSpeaker() {
     return () => { on = false; };
   }, []);
   const items = useMemo(() => (manifest ? availableIntents(manifest, lang) : []), [manifest, lang]);
+  // replies grouped by category, in order of first appearance
+  const groups = useMemo(() => {
+    const map = new Map();
+    for (const it of items) {
+      const g = it.group || 'Other';
+      if (!map.has(g)) map.set(g, []);
+      map.get(g).push(it);
+    }
+    return [...map].map(([id, list]) => ({ id, label: (GROUP_LABELS[id] && GROUP_LABELS[id][lang]) || id, list }));
+  }, [items, lang]);
 
   // language switch: silence and start over
-  useEffect(() => { stop(); setMenuOpen(false); setCaption(''); setNoVoice(false); }, [lang, stop]);
+  useEffect(() => { stop(); setMenuOpen(false); setCat(null); setNoVoice(false); }, [lang, stop]);
   useEffect(() => () => { stop(); if (ctxRef.current) ctxRef.current.close().catch(() => {}); }, [stop]);
 
   // ---- play one clip, lip-sync from volume ----
-  function play(url, { text = '', onDone, onFail } = {}) {
+  function play(url, { onDone, onFail } = {}) {
     stop();
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!ctxRef.current) ctxRef.current = new AC();
@@ -216,6 +239,7 @@ export default function SkullSpeaker() {
       const target = rms < 0.015 ? 0 : Math.min(1, (rms - 0.015) * 7);   // gate small noise
       jaw += (target - jaw) * (target > jaw ? 0.5 : 0.2);                // quick open, slower close
       setJaw(jaw);
+      if (stageRef.current) stageRef.current.style.setProperty('--lvl', jaw.toFixed(2));
       rafRef.current = requestAnimationFrame(tick);
     };
 
@@ -223,55 +247,82 @@ export default function SkullSpeaker() {
     audio.onended = () => { stop(); onDone && onDone(); };
     audio.onerror = fail;
     const p = audio.play();             // called directly inside the tap (needed on iPhone)
-    setCaption(text);
     setSpeaking(true);
     tick();
     if (p && p.catch) p.catch(fail);
   }
 
-  const openMenu = () => { setCaption(''); setMenuOpen(true); };
+  const openMenu = () => setMenuOpen(true);
 
   function toggle() {
     if (speaking) { stop(); openMenu(); return; }      // "Silence": stop and show the options again
     setNoVoice(false);
-    if (!items.length) { setMenuOpen(false); setCaption(''); setNoVoice(true); return; }
+    if (!items.length) { setMenuOpen(false); setNoVoice(true); return; }
     setMenuOpen(false);
     const w = welcomeFor(manifest, lang);
     if (!w) { openMenu(); return; }
-    play(w.url, { text: w.text, onDone: openMenu, onFail: openMenu });
+    play(w.url, { onDone: openMenu, onFail: openMenu });
   }
 
   function ask(it) {
     setNoVoice(false);
-    play(it.url, { text: it.answer, onDone: openMenu, onFail: () => { openMenu(); setNoVoice(true); } });
+    play(it.url, { onDone: openMenu, onFail: () => { openMenu(); setNoVoice(true); } });
   }
+
+  const openGroup = groups.find(g => g.id === cat);
 
   return (
     <div className={'skull' + (speaking ? ' is-speaking' : '')} ref={rootRef}>
-      <button
-        type="button"
-        className="skull-frame skull-hit"
-        onClick={toggle}
-        disabled={!manifest}
-        aria-label={speaking ? t('home.skull.stop') : t('home.skull.talk')}
-      >
-        <img src="/skull-base.png" alt="" className="skull-layer" draggable="false" />
-        <canvas ref={eyesRef} width="512" height="512" className="skull-layer" />
-        <canvas ref={canvasRef} width="512" height="512" className="skull-layer" />
-      </button>
+      <div className="skull-stage" ref={stageRef}>
+        <span className="skull-ring" aria-hidden="true" />
+        <span className="skull-wave" aria-hidden="true" />
+        <span className="skull-wave w2" aria-hidden="true" />
+        <button
+          type="button"
+          className="skull-frame skull-hit"
+          onClick={toggle}
+          disabled={!manifest}
+          aria-label={speaking ? t('home.skull.stop') : t('home.skull.talk')}
+        >
+          <img src="/skull-base.png" alt="" className="skull-layer" draggable="false" />
+          <canvas ref={eyesRef} width="512" height="512" className="skull-layer" />
+          <canvas ref={canvasRef} width="512" height="512" className="skull-layer" />
+        </button>
+      </div>
       <div className="skull-panel" aria-live="polite">
-        {speaking && caption && <p className="skull-caption">{caption}</p>}
-        {!speaking && menuOpen && items.length > 0 && (
+        {speaking && (
+          <p className="skull-status"><span className="skull-eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>{t('home.skull.tapstop')}</p>
+        )}
+        {!speaking && menuOpen && groups.length > 0 && (
           <>
             <p className="skull-prompt">{prompts(lang).prompt}</p>
-            <div className="skull-chips">
-              {items.map(it => (
-                <button key={it.id} type="button" className="skull-chip" onClick={() => ask(it)}>{it.chip}</button>
+            <div className="skull-cats" role="tablist">
+              {groups.map(g => (
+                <button
+                  key={g.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={cat === g.id}
+                  className={'skull-cat' + (cat === g.id ? ' on' : '')}
+                  onClick={() => setCat(cat === g.id ? null : g.id)}
+                >
+                  {g.label}<span className="skull-cat-n">{g.list.length}</span>
+                </button>
               ))}
             </div>
+            {openGroup && (
+              <div className="skull-list" key={openGroup.id}>
+                {openGroup.list.map(it => (
+                  <button key={it.id} type="button" className="skull-q" onClick={() => ask(it)}>
+                    <Play /><span>{it.chip}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </>
         )}
         {!speaking && noVoice && <p className="skull-none">{t('home.skull.none')}</p>}
+        {!speaking && !menuOpen && !noVoice && <p className="skull-hint">{t('home.skull.hint')}</p>}
       </div>
     </div>
   );

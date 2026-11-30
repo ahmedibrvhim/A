@@ -66,7 +66,7 @@ h1, h2, h3, h4 { line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
 .stack { display: flex; flex-direction: column; gap: 20px; }
 .stack-lg { display: flex; flex-direction: column; gap: 28px; }
 .center-col { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding-block: 60px; }
-.page { padding-top: var(--nav-h); min-height: calc(100vh - 200px); }
+.page { min-height: calc(100vh - 200px); }
 .page-loading { display: grid; place-items: center; min-height: 60vh; }
 
 /* ── Buttons ── */
@@ -109,7 +109,7 @@ h1, h2, h3, h4 { line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ── Navbar ── */
-.nav { position: fixed; inset-inline: 0; top: 0; z-index: 100; height: var(--nav-h); background: rgba(11,12,15,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.nav { position: sticky; inset-inline: 0; top: 0; z-index: 100; height: var(--nav-h); background: rgba(11,12,15,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
 .nav-inner { height: var(--nav-h); display: flex; align-items: center; gap: 28px; }
 .logo { display: inline-flex; align-items: center; gap: 12px; }
 .logo-img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line-strong); }
@@ -421,9 +421,9 @@ body::before {
 ::selection { background: #8b0000; color: #fff; }
 
 /* nav */
-.nav { top: 3px; height: var(--nav-h); background: rgba(0,0,0,.96); border-bottom: 1px solid #8b0000; }
+.nav { top: 0; height: var(--nav-h); background: rgba(0,0,0,.96); border-bottom: 1px solid #8b0000; }
 .mobile-menu { top: calc(var(--nav-h) + 3px); }
-.page { padding-top: calc(var(--nav-h) + 3px); }
+.page { padding-top: 0; }
 .logo-img { border: 2px solid #8b0000; box-shadow: 0 0 14px rgba(139,0,0,.55); }
 .logo-mark { font-family: 'Cinzel Decorative', serif; font-size: 26px; font-weight: 900; letter-spacing: 6px; color: #fff; text-shadow: 0 0 20px #8b0000; }
 .logo-tag { color: #8b0000; font-size: 8px; letter-spacing: 3px; }
@@ -623,7 +623,7 @@ a.chapter-link:focus-visible { outline: 2px solid #dc143c; outline-offset: 3px; 
 /* Stop the browser from nudging the scroll position when something above the viewport changes size (this can cancel a swipe) */
 html, body { overflow-anchor: none; }
 /* Keep the fixed bar on its own layer so it never lags behind or sticks while the address bar collapses/expands */
-.nav { transform: translateZ(0); will-change: transform; }
+/* (the bar is now part of the page flow — sticky — so nothing can sit hidden under it and it needs no special layer) */
 
 /* ── Skull is the button now ── */
 .skull-hit { display: block; padding: 0; cursor: pointer; appearance: none; -webkit-appearance: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -639,3 +639,58 @@ html, body { overflow-anchor: none; }
   .skull.is-speaking .skull-frame { box-shadow: 0 0 26px rgba(220,20,60,.6); }
   .hero { background: radial-gradient(500px 320px at 70% 10%, rgba(139,0,0,.24), transparent 62%), #000; }
 }
+
+/* ── Hint under the skull ── */
+.skull-hint { margin: 0; color: #dc143c; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; opacity: .85; animation: skullHint 2.4s ease-in-out infinite; }
+[dir='rtl'] .skull-hint { letter-spacing: 0; text-transform: none; font-size: 14px; }
+@keyframes skullHint { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .skull-hint { animation: none; opacity: .9; } }
+
+/* ══ Skull v3: animated voice ring + category buttons ══ */
+/* Ring and waves use only transform/opacity (cheap on phones). --lvl = live voice volume 0..1, set from the audio analyser. */
+.skull-stage { --lvl: 0; position: relative; width: fit-content; margin: 14px 0 10px; }
+.skull-ring, .skull-wave { position: absolute; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
+.skull-ring {
+  inset: -9px;
+  background: conic-gradient(from 0deg, rgba(220,20,60,0) 0deg, #dc143c 70deg, rgba(220,20,60,0) 150deg, rgba(139,0,0,0) 180deg, #8b0000 250deg, rgba(220,20,60,0) 340deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  transform: scale(calc(1 + var(--lvl) * .07));
+}
+.skull-wave { inset: -2px; border: 2px solid rgba(220,20,60,.75); }
+.skull.is-speaking .skull-ring { opacity: 1; animation: skullSpin 3.2s linear infinite; }
+.skull.is-speaking .skull-wave { animation: skullWave 1.9s ease-out infinite; }
+.skull.is-speaking .skull-wave.w2 { animation-delay: .95s; }
+@keyframes skullSpin { to { rotate: 360deg; } }
+@keyframes skullWave { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(calc(1.16 + var(--lvl) * .1)); } }
+@media (prefers-reduced-motion: reduce) { .skull.is-speaking .skull-ring, .skull.is-speaking .skull-wave { animation: none; } .skull.is-speaking .skull-ring { opacity: 1; } }
+
+/* speaking status (no transcript) */
+.skull-status { margin: 0; display: inline-flex; align-items: center; gap: 12px; color: var(--muted); font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase; }
+[dir='rtl'] .skull-status { letter-spacing: 0; text-transform: none; font-size: 13px; }
+.skull-eq { display: inline-flex; align-items: center; gap: 3px; height: 16px; }
+.skull-eq i { display: block; width: 3px; height: 100%; background: #dc143c; border-radius: 2px; transform-origin: center; animation: skullEq 1s ease-in-out infinite; }
+.skull-eq i:nth-child(2) { animation-delay: .15s; } .skull-eq i:nth-child(3) { animation-delay: .3s; }
+.skull-eq i:nth-child(4) { animation-delay: .45s; } .skull-eq i:nth-child(5) { animation-delay: .6s; }
+@keyframes skullEq { 0%,100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .skull-eq i { animation: none; transform: scaleY(.6); } }
+
+/* category buttons + question list */
+.skull-panel { max-width: 380px; gap: 12px; }
+.skull-prompt { font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase; }
+[dir='rtl'] .skull-prompt { letter-spacing: 0; text-transform: none; font-size: 14px; }
+.skull-cats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: inherit; }
+.skull-cat { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; padding: 9px 14px; background: transparent; color: var(--text); border: 1px solid #5c0c0c; cursor: pointer; transition: background .2s, border-color .2s, color .2s; -webkit-tap-highlight-color: transparent; }
+[dir='rtl'] .skull-cat { letter-spacing: 0; text-transform: none; font-size: 14px; }
+.skull-cat:hover { border-color: #dc143c; background: rgba(139,0,0,.16); }
+.skull-cat.on { background: #8b0000; border-color: #dc143c; color: #fff; }
+.skull-cat-n { font-size: 10px; min-width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 9px; background: rgba(255,255,255,.1); letter-spacing: 0; }
+.skull-cat:focus-visible, .skull-q:focus-visible { outline: 2px solid #dc143c; outline-offset: 2px; }
+.skull-list { width: 100%; display: flex; flex-direction: column; border: 1px solid #3b0a0a; background: rgba(139,0,0,.07); animation: skullIn .22s ease-out; }
+.skull-q { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; font: inherit; font-size: 14px; padding: 12px 14px; background: transparent; color: var(--text); border: 0; border-bottom: 1px solid #2a0808; cursor: pointer; transition: background .2s, color .2s; -webkit-tap-highlight-color: transparent; }
+.skull-q:last-child { border-bottom: 0; }
+.skull-q svg { flex: none; color: #dc143c; }
+.skull-q:hover { background: rgba(139,0,0,.22); }
+@keyframes skullIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (max-width: 860px) { .skull-panel { align-items: center; } .skull-list { text-align: start; } }
+@media (max-width: 860px) { .skull-cats { justify-content: center; } }
