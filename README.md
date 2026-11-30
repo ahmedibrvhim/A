@@ -22,6 +22,7 @@ Framework preset: Vite · Build command: `npm run build` · Output directory: `d
 - `src/skull/brain.json` — everything he knows (page descriptions, questions/answers, keywords, option buttons). Edit it to make him smarter.
 - `src/skull/engine.js` — matching (runs in the browser, free, no API).
 - `src/components/SkullSpeaker.jsx` — the skull: intro, press-to-talk, options, navigation. Big on Home, floating on other pages.
-- `Mr_Skull_Clips.ipynb` (next to this folder) — Colab notebook that voices every answer in `brain.json` with his cloned voice → unzip into `public/voice/clips/`.
+- `Mr_Skull_Clips.ipynb` (next to this folder) — Colab notebook that voices every answer in `brain.json` (and the welcome) with his cloned voice → unzip `skull-voice-pack.zip` over the project; everything lands in `public/voice/clips/`.
+- **Clips only:** the skull never uses a browser voice and shows no text of its own. Welcome = clip `welcome.<lang>.mp3`, played once per session on the first tap, then the comm buttons appear. A button shows only if its clip is in `manifest.json`. While a clip plays its transcript (`answer` / `welcome.text` in `brain.json`) is shown, and it clears when the voice ends.
 - Unanswered questions are saved on the visitor's device; in the browser console type `skullMisses()` to see them.
 - Speech recognition uses the browser's built-in engine (Chrome/Edge/Safari). Other browsers get a text box instead.

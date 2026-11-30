@@ -95,12 +95,11 @@ export default function SkullLab() {
     z.file('brain.json', JSON.stringify({ ...brain, chips_order: brain.intents.filter((i) => i.chip).map((i) => i.id) }, null, 1));
     for (const [k, v] of Object.entries(clips)) {
       const [id, l] = k.split('.');
-      if (id === 'welcome') { z.file(`voice/${WELCOME.file[l]}.${v.ext}`, v.blob); m.ext[k] = v.ext; continue; }   // welcome clip -> public/voice/welcEn.* / welcAr.*
-      if (!brain.intents.some((i) => i.id === id)) continue;
+      if (id !== 'welcome' && !brain.intents.some((i) => i.id === id)) continue;   // welcome is a normal clip too
       z.file(`voice/clips/${k}.${v.ext}`, v.blob); m[l].push(id); m.ext[k] = v.ext;
     }
     z.file('voice/clips/manifest.json', JSON.stringify(m));
-    z.file('README.txt', 'brain.json -> src/skull/brain.json\nvoice/clips/* -> public/voice/clips/ (replace the folder)\nvoice/welcEn.* and voice/welcAr.* -> public/voice/ (the welcome clips)\n');
+    z.file('README.txt', 'brain.json -> src/skull/brain.json\nvoice/clips/* -> public/voice/clips/ (replace the folder)\n(welcome.en / welcome.ar are inside the clips folder too)\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(await z.generateAsync({ type: 'blob' })); a.download = 'skull-brain.zip'; a.click();
   };
   const reset = () => { if (window.confirm('Reset the draft to the project brain.json? Recordings are kept.')) { setBrain(baseBrain); setSel(baseBrain.intents[0]?.id || null); } };
@@ -132,7 +131,7 @@ export default function SkullLab() {
 
         <div className="card lab-card">
           <h3>Welcome clip</h3>
-          <p className="muted">Plays once per visit, the first time someone taps the skull. He is the servant of Mr. Skull, called {WELCOME.name.en}. Record it here or upload the mp3 from the Colab notebook, then press Export ZIP.</p>
+          <p className="muted">Plays once per visit, the first time someone taps the skull. Record it here or upload the mp3 from the Colab notebook, then press Export ZIP.</p>
           {LANGS.map(([l, name]) => {
             const key = `welcome.${l}`, c = clips[key];
             return (

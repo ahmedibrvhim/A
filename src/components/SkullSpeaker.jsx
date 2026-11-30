@@ -8,8 +8,9 @@ import { WELCOME } from '../skull/welcome.js';
 
 /*
   Talking 3D skull.
-  - Welcome voice (/voice/en.mp3 or ar.mp3) plays ONCE per browser session. After that, Home shows the options at once.
-  - Answers play the clip recorded in the dashboard (/voice/clips/<id>.<lang>.<ext>), or the browser voice if none exists.
+  - EVERYTHING comes from recorded clips in /voice/clips/<id>.<lang>.mp3 (listed in manifest.json). No browser voice, no fallback text.
+  - Welcome = the clip "welcome". Plays ONCE per browser session on the first tap, then the comm buttons appear.
+  - A button exists only if its clip exists. While a clip plays its transcript is shown; when it ends the text is cleared.
   - The jaw and eyes follow the real audio loudness.
 */
 const SKULL_INPUT = false;   // typed question box. Closed on purpose; set true to bring it back.
@@ -88,7 +89,7 @@ export default function SkullSpeaker({ floating = false }) {
   function say(id, text, onDone) {
     stop();
     const m = clipsRef.current;
-    const none = () => { setBubble(t('home.skull.norecords')); onDone && onDone(); };
+    const none = () => { setBubble(''); onDone && onDone(); };   // no clip -> stay silent, show nothing
     if (id && m[lang] && m[lang].includes(id)) {
       setBubble(text);
       try { playAudio(clipSrc(m, id, lang), () => { setBubble(''); onDone && onDone(); }, none); return; } catch (e) { stop(); }   // text disappears when the voice ends
@@ -98,15 +99,19 @@ export default function SkullSpeaker({ floating = false }) {
 
   const showOptions = () => {
     setOpen(true);
-    loadClips().then((m) => { clipsRef.current = m; setClips(m); setBubble(m[lang].length ? '' : WELCOME.text[lang]); });   // clips exist -> just the buttons, no leftover text
+    loadClips().then((m) => { clipsRef.current = m; setClips(m); setBubble(''); });   // only the buttons, no leftover text
   };
 
-  // The welcome: your recorded voice, once per session. Then the options appear.
+  // The welcome is the clip "welcome" (clips folder), once per session. Then the buttons appear. No clip -> buttons at once.
   function playIntro() {
     try { sessionStorage.setItem(WELCOMED, '1'); } catch (e) {}
-    setArmed(false); stop(); setOpen(true); setBubble(WELCOME.text[lang]);
-    const wext = (clipsRef.current.ext && clipsRef.current.ext[`welcome.${lang}`]) || 'mp3';
-    try { playAudio(`/voice/${WELCOME.file[lang]}.${wext}`, showOptions, showOptions); } catch (e) { stop(); showOptions(); }
+    setArmed(false); stop(); setOpen(true);
+    loadClips().then((m) => {
+      clipsRef.current = m; setClips(m);
+      if (!(m[lang] && m[lang].includes(WELCOME.id))) { showOptions(); return; }
+      setBubble(WELCOME.text[lang]);
+      try { playAudio(clipSrc(m, WELCOME.id, lang), showOptions, showOptions); } catch (e) { stop(); showOptions(); }
+    });
   }
 
   const describePage = () => { const p = pageInfo(pathname); say(p.id, p[lang] || p.en); };

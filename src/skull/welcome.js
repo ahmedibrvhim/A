@@ -1,8 +1,5 @@
 import brain from './brain.json';
 
-// Welcome clip: played once per session on the first tap. Text lives in brain.json -> "welcome".
-// Voice files: public/voice/welcEn.mp3 and public/voice/welcAr.mp3 (made by Mr_Skull_Clips.ipynb).
-export const WELCOME = {
-  file: { en: 'welcEn', ar: 'welcAr' },
-  text: brain.welcome.text,
-};
+// The welcome is a normal clip: public/voice/clips/welcome.en.mp3 / welcome.ar.mp3 (listed in manifest.json).
+// Its text is the transcript shown while the clip plays. Nothing is spoken or shown unless the clip exists.
+export const WELCOME = { id: 'welcome', text: brain.welcome.text };
