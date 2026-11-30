@@ -624,3 +624,18 @@ a.chapter-link:focus-visible { outline: 2px solid #dc143c; outline-offset: 3px; 
 html, body { overflow-anchor: none; }
 /* Keep the fixed bar on its own layer so it never lags behind or sticks while the address bar collapses/expands */
 .nav { transform: translateZ(0); will-change: transform; }
+
+/* ── Skull is the button now ── */
+.skull-hit { display: block; padding: 0; cursor: pointer; appearance: none; -webkit-appearance: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.skull-hit:disabled { cursor: default; }
+.skull-hit:focus-visible { outline: 2px solid #dc143c; outline-offset: 4px; }
+
+/* ── Phone: scrolling back up to the top got stuck on the skull hero ── */
+/* The skull used a big blurred glow, its own paint-contained layer and a 1.4s glow transition. On phones that is a heavy
+   layer to repaint while a fast swipe-up is still gliding, so the scroll stalls. Make it light and static on small screens. */
+@media (max-width: 860px) {
+  html { scroll-behavior: auto; overscroll-behavior-y: none; }
+  .skull-frame { contain: none; transform: none; transition: none; box-shadow: 0 0 22px rgba(139,0,0,.5); }
+  .skull.is-speaking .skull-frame { box-shadow: 0 0 26px rgba(220,20,60,.6); }
+  .hero { background: radial-gradient(500px 320px at 70% 10%, rgba(139,0,0,.24), transparent 62%), #000; }
+}

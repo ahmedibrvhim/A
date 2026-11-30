@@ -4,7 +4,7 @@ import { loadManifest, availableIntents, welcomeFor, prompts } from '../skull/en
 
 /*
   Talking skull.
-  Click the skull button -> the welcome clip plays -> then the available replies appear as buttons.
+  Click the skull itself -> the welcome clip plays (click again while he speaks to silence him) -> then the available replies appear as buttons.
   Each button plays its clip from /voice/clips (listed by the skull engine from brain.json + manifest.json).
   No clips in the folder -> "No voice available". The jaw follows the real audio volume; it closes when speech ends.
 */
@@ -248,13 +248,16 @@ export default function SkullSpeaker() {
 
   return (
     <div className={'skull' + (speaking ? ' is-speaking' : '')} ref={rootRef}>
-      <div className="skull-frame">
-        <img src="/skull-base.png" alt="" className="skull-layer" />
+      <button
+        type="button"
+        className="skull-frame skull-hit"
+        onClick={toggle}
+        disabled={!manifest}
+        aria-label={speaking ? t('home.skull.stop') : t('home.skull.talk')}
+      >
+        <img src="/skull-base.png" alt="" className="skull-layer" draggable="false" />
         <canvas ref={eyesRef} width="512" height="512" className="skull-layer" />
         <canvas ref={canvasRef} width="512" height="512" className="skull-layer" />
-      </div>
-      <button type="button" className="btn btn-ghost skull-btn" onClick={toggle} disabled={!manifest}>
-        {speaking ? t('home.skull.stop') : t('home.skull.talk')}
       </button>
       <div className="skull-panel" aria-live="polite">
         {speaking && caption && <p className="skull-caption">{caption}</p>}
