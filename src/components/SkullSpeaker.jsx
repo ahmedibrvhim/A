@@ -1,20 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLang } from '../i18n/LangContext.jsx';
+import { loadManifest, availableIntents, welcomeFor, prompts } from '../skull/engine.js';
 
 /*
   Talking skull.
-  Main mode: plays /voice/en.mp3 or /voice/ar.mp3; the jaw follows the real audio volume.
-  Backup mode (if the mp3 can't play): browser voice with a simulated jaw.
-  Everything resets (jaw closed) when speech ends.
+  Click the skull button -> the welcome clip plays -> then the available replies appear as buttons.
+  Each button plays its clip from /voice/clips (listed by the skull engine from brain.json + manifest.json).
+  No clips in the folder -> "No voice available". The jaw follows the real audio volume; it closes when speech ends.
 */
 export default function SkullSpeaker() {
   const { t, lang } = useLang();
   const [speaking, setSpeaking] = useState(false);
+  const [manifest, setManifest] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [caption, setCaption] = useState('');
+  const [noVoice, setNoVoice] = useState(false);
   const rootRef = useRef(null);
   const rafRef = useRef(0);
   const audioRef = useRef(null);
   const ctxRef = useRef(null);
-  const pollRef = useRef(0);
 
   const canvasRef = useRef(null);
   const eyesRef = useRef(null);          // eye-socket expression layer
@@ -165,25 +169,33 @@ export default function SkullSpeaker() {
 
   const stop = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
-    clearInterval(pollRef.current);
-    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
     if (audioRef.current) { audioRef.current.onended = null; audioRef.current.onerror = null; audioRef.current.pause(); audioRef.current = null; }
     rawRef.current = 0;
     setJaw(0, true);
     setSpeaking(false);
   }, []);
 
-  useEffect(() => { stop(); }, [lang, stop]);
+  // clips list (read once; the engine only offers replies whose file exists)
+  useEffect(() => {
+    let on = true;
+    loadManifest().then(m => { if (on) setManifest(m); });
+    return () => { on = false; };
+  }, []);
+  const items = useMemo(() => (manifest ? availableIntents(manifest, lang) : []), [manifest, lang]);
+
+  // language switch: silence and start over
+  useEffect(() => { stop(); setMenuOpen(false); setCaption(''); setNoVoice(false); }, [lang, stop]);
   useEffect(() => () => { stop(); if (ctxRef.current) ctxRef.current.close().catch(() => {}); }, [stop]);
 
-  // ---- main mode: real audio file, lip-sync from volume ----
-  function playFile() {
+  // ---- play one clip, lip-sync from volume ----
+  function play(url, { text = '', onDone, onFail } = {}) {
+    stop();
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!ctxRef.current) ctxRef.current = new AC();
     const ctx = ctxRef.current;
     ctx.resume && ctx.resume();
 
-    const audio = new Audio(`/voice/${lang}.mp3`);
+    const audio = new Audio(url);
     audio.preload = 'auto';
     audioRef.current = audio;
 
@@ -207,48 +219,31 @@ export default function SkullSpeaker() {
       rafRef.current = requestAnimationFrame(tick);
     };
 
-    audio.onended = stop;
-    audio.onerror = () => { stop(); playBrowserVoice(); };
+    const fail = () => { if (audioRef.current !== audio) return; stop(); onFail && onFail(); };
+    audio.onended = () => { stop(); onDone && onDone(); };
+    audio.onerror = fail;
     const p = audio.play();             // called directly inside the tap (needed on iPhone)
+    setCaption(text);
     setSpeaking(true);
     tick();
-    if (p && p.catch) p.catch(() => { stop(); playBrowserVoice(); });
+    if (p && p.catch) p.catch(fail);
   }
 
-  // ---- backup mode: built-in browser voice ----
-  function playBrowserVoice() {
-    const synth = window.speechSynthesis;
-    if (!synth) return;
-    const text = t('home.skull.script');
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === 'ar' ? 'ar-SA' : 'en-US';
-    u.pitch = 0.3; u.rate = 0.85;
-    const voices = synth.getVoices().filter(v => v.lang.toLowerCase().startsWith(lang));
-    u.voice = voices.find(v => /male|david|daniel|george|alex/i.test(v.name)) || voices[0] || null;
-    u.onend = stop; u.onerror = stop;
-    synth.cancel();
-    synth.speak(u);
-    setSpeaking(true);
-
-    const start = performance.now();
-    const tick = () => {
-      const s = (performance.now() - start) / 1000;
-      setJaw(Math.min(1, Math.abs(Math.sin(s * 8)) * 0.55 + Math.abs(Math.sin(s * 13.3)) * 0.3));
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    tick();
-    // iPhone Safari sometimes never fires "end", so also watch the speaking flag and a time limit
-    const maxMs = Math.max(8000, text.length * 120 / u.rate);
-    clearInterval(pollRef.current);
-    pollRef.current = setInterval(() => {
-      const elapsed = performance.now() - start;
-      if ((elapsed > 1500 && !synth.speaking) || elapsed > maxMs) stop();
-    }, 400);
-  }
+  const openMenu = () => { setCaption(''); setMenuOpen(true); };
 
   function toggle() {
-    if (speaking) { stop(); return; }
-    try { playFile(); } catch (e) { console.error(e); stop(); playBrowserVoice(); }
+    if (speaking) { stop(); openMenu(); return; }      // "Silence": stop and show the options again
+    setNoVoice(false);
+    if (!items.length) { setMenuOpen(false); setCaption(''); setNoVoice(true); return; }
+    setMenuOpen(false);
+    const w = welcomeFor(manifest, lang);
+    if (!w) { openMenu(); return; }
+    play(w.url, { text: w.text, onDone: openMenu, onFail: openMenu });
+  }
+
+  function ask(it) {
+    setNoVoice(false);
+    play(it.url, { text: it.answer, onDone: openMenu, onFail: () => { openMenu(); setNoVoice(true); } });
   }
 
   return (
@@ -258,9 +253,23 @@ export default function SkullSpeaker() {
         <canvas ref={eyesRef} width="512" height="512" className="skull-layer" />
         <canvas ref={canvasRef} width="512" height="512" className="skull-layer" />
       </div>
-      <button type="button" className="btn btn-ghost skull-btn" onClick={toggle}>
+      <button type="button" className="btn btn-ghost skull-btn" onClick={toggle} disabled={!manifest}>
         {speaking ? t('home.skull.stop') : t('home.skull.talk')}
       </button>
+      <div className="skull-panel" aria-live="polite">
+        {speaking && caption && <p className="skull-caption">{caption}</p>}
+        {!speaking && menuOpen && items.length > 0 && (
+          <>
+            <p className="skull-prompt">{prompts(lang).prompt}</p>
+            <div className="skull-chips">
+              {items.map(it => (
+                <button key={it.id} type="button" className="skull-chip" onClick={() => ask(it)}>{it.chip}</button>
+              ))}
+            </div>
+          </>
+        )}
+        {!speaking && noVoice && <p className="skull-none">{t('home.skull.none')}</p>}
+      </div>
     </div>
   );
 }

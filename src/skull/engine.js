@@ -1,0 +1,64 @@
+import brain from './brain.json';
+
+/*
+  Skull engine: connects brain.json (what he says) with public/voice/clips (the recordings).
+  A reply is offered only when its clip exists, so the options always match what can really be played.
+*/
+const MANIFEST_URL = '/voice/clips/manifest.json';
+const CLIPS = '/voice/clips/';
+
+let manifestPromise = null;
+export function loadManifest(force = false) {
+  if (!manifestPromise || force) {
+    manifestPromise = fetch(MANIFEST_URL, { cache: 'no-cache' })
+      .then(r => (r.ok ? r.json() : {}))
+      .catch(() => ({}));            // missing / unreadable manifest = no clips
+  }
+  return manifestPromise;
+}
+
+export const prompts = (lang) => ({
+  prompt: brain.options_prompt[lang],
+  listening: brain.listening[lang],
+});
+
+// Welcome intro: { url, text } or null when the file is not there.
+export function welcomeFor(manifest, lang) {
+  const url = manifest && manifest.welcome && manifest.welcome[lang];
+  return url ? { url, text: brain.welcome.text[lang] } : null;
+}
+
+// Intents that have a clip in this language, in the order of brain.chips_order.
+export function availableIntents(manifest, lang) {
+  const have = new Set((manifest && manifest[lang]) || []);
+  const byId = new Map(brain.intents.map(i => [i.id, i]));
+  const order = [...(brain.chips_order || []), ...brain.intents.map(i => i.id)];
+  const seen = new Set();
+  const out = [];
+  for (const id of order) {
+    const it = byId.get(id);
+    if (!it || seen.has(id) || !have.has(id)) continue;
+    seen.add(id);
+    const ext = (manifest.ext && manifest.ext[`${id}.${lang}`]) || 'mp3';
+    out.push({ id, group: it.group, chip: it.chip[lang], answer: it.answer[lang], url: `${CLIPS}${id}.${lang}.${ext}` });
+  }
+  return out;
+}
+
+// Typed / spoken text -> intent id (uses the keywords in brain.json). Ready for a search box or mic input.
+const norm = (s) => String(s).toLowerCase()
+  .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+  .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي')
+  .replace(/[^\w\s\u0600-\u06FF]/g, ' ').split(/\s+/).filter(Boolean).join(' ');
+
+export function matchIntent(text, lang) {
+  const q = ` ${norm(text)} `;
+  let best = null, bestLen = 0;
+  for (const it of brain.intents) {
+    for (const k of (it.keywords[lang] || [])) {
+      const nk = norm(k);
+      if (nk && q.includes(` ${nk} `) && nk.length > bestLen) { best = it.id; bestLen = nk.length; }
+    }
+  }
+  return best;
+}
