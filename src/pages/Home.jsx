@@ -61,7 +61,6 @@ export default function Home() {
         <div className="container hero-grid">
           <div className="hero-copy">
             <SkullSpeaker />
-            <span className="eyebrow">{t('home.eyebrow')}</span>
             <h1 className="display">{t('home.title')}</h1>
             <div className="hero-actions">
               <Link to="/courses" className="btn btn-primary btn-lg">{t('home.cta')}</Link>

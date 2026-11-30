@@ -648,3 +648,12 @@ html, body { overflow-anchor: none; }
 .skull-float-card .skull-panel { padding: 0; border: 0; background: none; animation: none; max-width: none; }
 .skull-close { position: absolute; top: 6px; inset-inline-end: 10px; font-size: 1.4rem; line-height: 1; background: none; border: 0; color: var(--muted); cursor: pointer; }
 .skull-float-card .skull-actions { padding-inline-end: 24px; }
+
+/* Skull is the button: tap to wake */
+.skull-tap { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+.skull-tap:focus-visible { outline: 2px solid #dc143c; outline-offset: 4px; }
+.skull-tap.is-waiting .skull-frame { animation: skullWait 2.2s ease-in-out infinite; }
+@keyframes skullWait { 0%,100% { box-shadow: 0 0 30px rgba(139,0,0,.55), 0 0 0 0 rgba(255,60,60,.45); } 50% { box-shadow: 0 0 50px rgba(255,20,20,.75), 0 0 0 14px rgba(255,60,60,0); } }
+.skull-hint { margin: 0; font-size: .9rem; letter-spacing: .04em; color: var(--muted); }
+.skull-fab .skull-frame, .skull-float .skull-frame { width: 64px; height: 64px; animation: none; }
+@media (prefers-reduced-motion: reduce) { .skull-tap.is-waiting .skull-frame { animation: none; } }
