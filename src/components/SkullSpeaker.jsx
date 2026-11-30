@@ -4,6 +4,7 @@ import { useLang } from '../i18n/LangContext.jsx';
 import brain from '../skull/brain.json';
 import { answerOf, byId, compile, logMiss, pageInfo, prompts } from '../skull/engine.js';
 import Skull3D from './Skull3D.jsx';
+import { WELCOME } from '../skull/welcome.js';
 
 /*
   Talking 3D skull.
@@ -97,14 +98,15 @@ export default function SkullSpeaker({ floating = false }) {
 
   const showOptions = () => {
     setOpen(true);
-    loadClips().then((m) => { clipsRef.current = m; setClips(m); setBubble(m[lang].length ? answerOf({ answer: prompts.options }, lang) : t('home.skull.norecords')); });
+    loadClips().then((m) => { clipsRef.current = m; setClips(m); setBubble(m[lang].length ? answerOf({ answer: prompts.options }, lang) : WELCOME.text[lang]); });
   };
 
   // The welcome: your recorded voice, once per session. Then the options appear.
   function playIntro() {
     try { sessionStorage.setItem(WELCOMED, '1'); } catch (e) {}
-    setArmed(false); stop(); setOpen(true); setBubble('');
-    try { playAudio(`/voice/${lang}.mp3`, showOptions, showOptions); } catch (e) { stop(); showOptions(); }
+    setArmed(false); stop(); setOpen(true); setBubble(WELCOME.text[lang]);
+    const wext = (clipsRef.current.ext && clipsRef.current.ext[`welcome.${lang}`]) || 'mp3';
+    try { playAudio(`/voice/${lang}.${wext}`, showOptions, showOptions); } catch (e) { stop(); showOptions(); }
   }
 
   const describePage = () => { const p = pageInfo(pathname); say(p.id, p[lang] || p.en); };

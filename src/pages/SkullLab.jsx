@@ -6,6 +6,7 @@ import { ADMIN_EMAILS } from '../firebase.js';
 import baseBrain from '../skull/brain.json';
 import { compile } from '../skull/engine.js';
 import { STARTER } from '../skull/starter.js';
+import { WELCOME } from '../skull/welcome.js';
 
 /*
   Skull Lab (admin only, /skull-lab): train Mr. Skull's categories and record his voice for each one.
@@ -93,11 +94,13 @@ export default function SkullLab() {
     const z = new JSZip(), m = { en: [], ar: [], ext: {} };
     z.file('brain.json', JSON.stringify({ ...brain, chips_order: brain.intents.filter((i) => i.chip).map((i) => i.id) }, null, 1));
     for (const [k, v] of Object.entries(clips)) {
-      const [id, l] = k.split('.'); if (!brain.intents.some((i) => i.id === id)) continue;
+      const [id, l] = k.split('.');
+      if (id === 'welcome') { z.file(`voice/${l}.${v.ext}`, v.blob); m.ext[k] = v.ext; continue; }   // welcome clip -> public/voice/en.* / ar.*
+      if (!brain.intents.some((i) => i.id === id)) continue;
       z.file(`voice/clips/${k}.${v.ext}`, v.blob); m[l].push(id); m.ext[k] = v.ext;
     }
     z.file('voice/clips/manifest.json', JSON.stringify(m));
-    z.file('README.txt', 'brain.json -> src/skull/brain.json\nvoice/clips/* -> public/voice/clips/ (replace the folder)\n');
+    z.file('README.txt', 'brain.json -> src/skull/brain.json\nvoice/clips/* -> public/voice/clips/ (replace the folder)\nvoice/en.* and voice/ar.* -> public/voice/ (the welcome clips)\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(await z.generateAsync({ type: 'blob' })); a.download = 'skull-brain.zip'; a.click();
   };
   const reset = () => { if (window.confirm('Reset the draft to the project brain.json? Recordings are kept.')) { setBrain(baseBrain); setSel(baseBrain.intents[0]?.id || null); } };
@@ -126,6 +129,27 @@ export default function SkullLab() {
         </header>
         <div className="lab-bar"><span style={{ width: (total ? (have / total) * 100 : 0) + '%' }} /></div>
         {msg && <div className="lab-toast">{msg}</div>}
+
+        <div className="card lab-card">
+          <h3>Welcome clip</h3>
+          <p className="muted">Plays once per visit, the first time someone taps the skull. He is the servant of Mr. Skull, called {WELCOME.name.en}. Record it here or upload the mp3 from the Colab notebook, then press Export ZIP.</p>
+          {LANGS.map(([l, name]) => {
+            const key = `welcome.${l}`, c = clips[key];
+            return (
+              <div className="lab-lang" key={l} dir={l === 'ar' ? 'rtl' : 'ltr'}>
+                <h3>{name}</h3>
+                <p className="muted">{WELCOME.text[l]}</p>
+                <div className="lab-rec" dir="ltr">
+                  {rec === key ? <><button className="btn btn-primary btn-sm is-rec" onClick={stopRec}>■ Stop</button><span className="lab-meter"><i style={{ width: level * 100 + '%' }} /></span></>
+                    : <button className="btn btn-primary btn-sm" disabled={!!rec} onClick={() => startRec(key)}>● Record</button>}
+                  <label className="btn btn-ghost btn-sm">Upload<input type="file" accept="audio/*" hidden onChange={(e) => { const f = e.target.files[0]; if (f) saveClip(key, f, f.type).then(() => flash('Uploaded')); e.target.value = ''; }} /></label>
+                  {c && <><audio controls src={c.url} /><button className="btn btn-ghost btn-sm" onClick={() => delClip(key)}>Delete</button><span className="muted">.{c.ext}</span></>}
+                  {!c && <span className="muted">No recording yet</span>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
 
         <div className="lab-grid">
           <aside className="lab-list">
