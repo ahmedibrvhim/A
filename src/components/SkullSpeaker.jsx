@@ -106,7 +106,7 @@ export default function SkullSpeaker({ floating = false }) {
     try { sessionStorage.setItem(WELCOMED, '1'); } catch (e) {}
     setArmed(false); stop(); setOpen(true); setBubble(WELCOME.text[lang]);
     const wext = (clipsRef.current.ext && clipsRef.current.ext[`welcome.${lang}`]) || 'mp3';
-    try { playAudio(`/voice/${lang}.${wext}`, showOptions, showOptions); } catch (e) { stop(); showOptions(); }
+    try { playAudio(`/voice/${WELCOME.file[lang]}.${wext}`, showOptions, showOptions); } catch (e) { stop(); showOptions(); }
   }
 
   const describePage = () => { const p = pageInfo(pathname); say(p.id, p[lang] || p.en); };

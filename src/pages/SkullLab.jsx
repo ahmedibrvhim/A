@@ -95,12 +95,12 @@ export default function SkullLab() {
     z.file('brain.json', JSON.stringify({ ...brain, chips_order: brain.intents.filter((i) => i.chip).map((i) => i.id) }, null, 1));
     for (const [k, v] of Object.entries(clips)) {
       const [id, l] = k.split('.');
-      if (id === 'welcome') { z.file(`voice/${l}.${v.ext}`, v.blob); m.ext[k] = v.ext; continue; }   // welcome clip -> public/voice/en.* / ar.*
+      if (id === 'welcome') { z.file(`voice/${WELCOME.file[l]}.${v.ext}`, v.blob); m.ext[k] = v.ext; continue; }   // welcome clip -> public/voice/welcEn.* / welcAr.*
       if (!brain.intents.some((i) => i.id === id)) continue;
       z.file(`voice/clips/${k}.${v.ext}`, v.blob); m[l].push(id); m.ext[k] = v.ext;
     }
     z.file('voice/clips/manifest.json', JSON.stringify(m));
-    z.file('README.txt', 'brain.json -> src/skull/brain.json\nvoice/clips/* -> public/voice/clips/ (replace the folder)\nvoice/en.* and voice/ar.* -> public/voice/ (the welcome clips)\n');
+    z.file('README.txt', 'brain.json -> src/skull/brain.json\nvoice/clips/* -> public/voice/clips/ (replace the folder)\nvoice/welcEn.* and voice/welcAr.* -> public/voice/ (the welcome clips)\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(await z.generateAsync({ type: 'blob' })); a.download = 'skull-brain.zip'; a.click();
   };
   const reset = () => { if (window.confirm('Reset the draft to the project brain.json? Recordings are kept.')) { setBrain(baseBrain); setSel(baseBrain.intents[0]?.id || null); } };
