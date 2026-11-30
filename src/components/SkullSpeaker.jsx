@@ -284,7 +284,7 @@ export default function SkullSpeaker({ floating = false }) {
     stop();
     setOpen(true);
     setReady(false);
-    setBubble(t('home.skull.script'));
+    setBubble('');                 // no text while the intro plays
     const done = () => {
       setReady(true);
       setBubble(answerOf({ answer: prompts.options }, lang));
@@ -394,7 +394,7 @@ export default function SkullSpeaker({ floating = false }) {
     </button>
   );
 
-  const panel = open && (
+  const panel = open && (bubble || ready || floating) && (
     <div className="skull-panel" role="region" aria-live="polite">
       {bubble && <p className="skull-bubble">{bubble}</p>}
       {(ready || floating) && <form className="skull-type" onSubmit={(e) => { e.preventDefault(); ask(typed); setTyped(''); }}>
