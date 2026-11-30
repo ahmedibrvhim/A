@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useLang } from '../i18n/LangContext.jsx';
-import { answerOf, byId, chips, logMiss, match, pageInfo, prompts } from '../skull/engine.js';
+import brain from '../skull/brain.json';
+import { answerOf, byId, compile, logMiss, pageInfo, prompts } from '../skull/engine.js';
 import Skull3D from './Skull3D.jsx';
 
 /*
@@ -28,6 +29,7 @@ export default function SkullSpeaker({ floating = false }) {
   const [open, setOpen] = useState(false);
   const [bubble, setBubble] = useState('');
   const [typed, setTyped] = useState('');
+  const [clips, setClips] = useState(null);           // which recorded clips exist (manifest) - the skull only knows what was recorded
   const [armed, setArmed] = useState(false);          // home, first visit of the session: waiting for the first tap
   const pendingRef = useRef(null);
   const clipsRef = useRef({ en: [], ar: [], ext: {} });
@@ -39,7 +41,6 @@ export default function SkullSpeaker({ floating = false }) {
   const stop = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
     clearInterval(pollRef.current);
-    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
     if (audioRef.current) { audioRef.current.onended = null; audioRef.current.onerror = null; audioRef.current.pause(); audioRef.current = null; }
     rawRef.current = 0; levelRef.current = 0;
     setSpeaking(false);
@@ -47,7 +48,7 @@ export default function SkullSpeaker({ floating = false }) {
 
   useEffect(() => { stop(); }, [lang, stop]);
   useEffect(() => () => { stop(); if (ctxRef.current) ctxRef.current.close().catch(() => {}); }, [stop]);
-  useEffect(() => { loadClips().then((m) => { clipsRef.current = m; }); }, []);
+  useEffect(() => { loadClips().then((m) => { clipsRef.current = m; setClips(m); }); }, []);
 
   function playAudio(src, onDone, onFail) {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -82,53 +83,28 @@ export default function SkullSpeaker({ floating = false }) {
     if (p && p.catch) p.catch(() => { stop(); onFail && onFail(); });
   }
 
-  function playBrowserVoice(text, onDone) {
-    const synth = window.speechSynthesis;
-    if (!synth || !text) { onDone && onDone(); return; }
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === 'ar' ? 'ar-SA' : 'en-US';
-    u.pitch = 0.3; u.rate = 0.85;
-    const voices = synth.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
-    u.voice = voices.find((v) => /male|david|daniel|george|alex/i.test(v.name)) || voices[0] || null;
-    const finish = () => { stop(); onDone && onDone(); };
-    u.onend = finish; u.onerror = finish;
-    synth.cancel(); synth.speak(u);
-    setSpeaking(true);
-    const start = performance.now();
-    const tick = () => {
-      const s = (performance.now() - start) / 1000;
-      setJaw(Math.min(1, Math.abs(Math.sin(s * 8)) * 0.55 + Math.abs(Math.sin(s * 13.3)) * 0.3));
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    tick();
-    const maxMs = Math.max(8000, text.length * 120 / u.rate);
-    clearInterval(pollRef.current);
-    pollRef.current = setInterval(() => {
-      const el = performance.now() - start;
-      if ((el > 1500 && !synth.speaking) || el > maxMs) finish();
-    }, 400);
-  }
-
+  // Only recorded clips are ever spoken. No clip for this category/language -> "No records yet", silently.
   function say(id, text, onDone) {
     stop();
-    setBubble(text);
-    const done = () => onDone && onDone();
     const m = clipsRef.current;
+    const none = () => { setBubble(t('home.skull.norecords')); onDone && onDone(); };
     if (id && m[lang] && m[lang].includes(id)) {
-      try { playAudio(clipSrc(m, id, lang), done, () => playBrowserVoice(text, done)); return; } catch (e) { stop(); }
+      setBubble(text);
+      try { playAudio(clipSrc(m, id, lang), onDone, none); return; } catch (e) { stop(); }
     }
-    playBrowserVoice(text, done);
+    none();
   }
 
-  const showOptions = () => { setOpen(true); setBubble(answerOf({ answer: prompts.options }, lang)); };
+  const showOptions = () => {
+    setOpen(true);
+    loadClips().then((m) => { clipsRef.current = m; setClips(m); setBubble(m[lang].length ? answerOf({ answer: prompts.options }, lang) : t('home.skull.norecords')); });
+  };
 
   // The welcome: your recorded voice, once per session. Then the options appear.
   function playIntro() {
     try { sessionStorage.setItem(WELCOMED, '1'); } catch (e) {}
     setArmed(false); stop(); setOpen(true); setBubble('');
-    const done = () => showOptions();
-    try { playAudio(`/voice/${lang}.mp3`, done, () => playBrowserVoice(t('home.skull.script'), done)); }
-    catch (e) { stop(); playBrowserVoice(t('home.skull.script'), done); }
+    try { playAudio(`/voice/${lang}.mp3`, showOptions, showOptions); } catch (e) { stop(); showOptions(); }
   }
 
   const describePage = () => { const p = pageInfo(pathname); say(p.id, p[lang] || p.en); };
@@ -169,7 +145,7 @@ export default function SkullSpeaker({ floating = false }) {
     else run(it.action);
   }
 
-  const ask = (sentence) => { const s = sentence.trim(); if (s) handle(match(s), s); };
+  const ask = (sentence) => { const s = sentence.trim(); if (s) handle(eng.match(s), s); };
 
   // Home: first time this session -> wait for the first tap anywhere (browsers block sound before a tap);
   // already welcomed this session -> options are simply there.
@@ -177,7 +153,7 @@ export default function SkullSpeaker({ floating = false }) {
     if (floating) return undefined;
     let welcomed = false;
     try { welcomed = sessionStorage.getItem(WELCOMED) === '1'; } catch (e) {}
-    if (welcomed) { setOpen(true); setBubble(answerOf({ answer: prompts.options }, lang)); return undefined; }
+    if (welcomed) { showOptions(); return undefined; }
     setArmed(true);
     const first = (e) => { if (e.target.closest && e.target.closest('a,button,input,select,textarea,.skull3d')) return; playIntro(); };
     window.addEventListener('pointerdown', first, { once: true });
@@ -210,7 +186,8 @@ export default function SkullSpeaker({ floating = false }) {
 
   const face = <Skull3D levelRef={levelRef} rawRef={rawRef} speaking={speaking} lite={floating} onTap={tapSkull} label={t('home.skull.open')} />;
 
-  const options = chips();
+  const eng = useMemo(() => compile(brain, (it) => !!clips && (clips.en.includes(it.id) || clips.ar.includes(it.id))), [clips]);
+  const options = clips ? eng.chips().filter((it) => clips[lang].includes(it.id)) : [];
   const panel = open && (
     <div className="skull-panel" role="region" aria-live="polite">
       {bubble && <p className="skull-bubble">{bubble}</p>}

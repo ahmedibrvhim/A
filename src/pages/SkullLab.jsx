@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { ADMIN_EMAILS } from '../firebase.js';
 import baseBrain from '../skull/brain.json';
 import { compile } from '../skull/engine.js';
+import { STARTER } from '../skull/starter.js';
 
 /*
   Skull Lab (admin only, /skull-lab): train Mr. Skull's categories and record his voice for each one.
@@ -12,7 +13,7 @@ import { compile } from '../skull/engine.js';
 */
 const GROUPS = ['Greetings', 'Identity', 'Manners', 'Navigation', 'Other'];
 const LANGS = [['en', 'English'], ['ar', 'العربية']];
-const BKEY = 'skullLabBrain';
+const BKEY = 'skullLabBrain2';
 
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open('skullLab', 1); r.onupgradeneeded = () => r.result.createObjectStore('clips'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const tx = async (mode, fn) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('clips', mode); const out = fn(t.objectStore('clips')); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); };
@@ -169,7 +170,7 @@ export default function SkullLab() {
                   );
                 })}
               </div>
-            ) : <p className="muted">Add your first category.</p>}
+            ) : <div className="card lab-card"><p className="muted">The brain is empty. A category only goes live on the site once it has a recording.</p><div className="lab-rec"><button className="btn btn-primary btn-sm" onClick={addCat}>+ New category</button><button className="btn btn-ghost btn-sm" onClick={() => { setBrain((b) => ({ ...b, intents: STARTER, chips_order: STARTER.map((i) => i.id) })); setSel(STARTER[0].id); }}>Add starter set (hi, who, name, thanks, age)</button></div></div>}
 
             <div className="card lab-card">
               <h3>Test the brain</h3>

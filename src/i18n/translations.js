@@ -14,6 +14,7 @@ export const translations = {
 
     'home.title': 'How To Rebirth',
     'home.skull.hint': 'Press the skull to activate it',
+    'home.skull.norecords': 'No records yet',
     'home.skull.listening': 'Listening... tap to cancel',
     'home.skull.stop': 'Silence',
     'home.skull.intro': 'Play intro',
@@ -310,6 +311,7 @@ export const translations = {
 
     'home.title': 'How To Rebirth',
     'home.skull.hint': 'اضغط على الجمجمة لتفعيلها',
+    'home.skull.norecords': 'لا توجد تسجيلات بعد',
     'home.skull.listening': 'أصغي إليك... اضغط للإلغاء',
     'home.skull.stop': 'صمت',
     'home.skull.intro': 'شغّل المقدمة',

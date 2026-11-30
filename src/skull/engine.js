@@ -23,8 +23,9 @@ function hits(text, kw) {
 }
 const kwScore = (kw) => kw.split(' ').length * 2 + kw.length / 10;
 
-export function compile(brain) {
-  const prepared = (brain.intents || []).map((it) => ({
+export function compile(brain, keep) {
+  const active = (brain.intents || []).filter((i) => !keep || keep(i));
+  const prepared = active.map((it) => ({
     it, kws: [...((it.keywords || {}).en || []), ...((it.keywords || {}).ar || [])].map(normalize).filter(Boolean),
   }));
   // Every category with its score for a sentence, best first (used by the dashboard test box)
@@ -42,7 +43,7 @@ export function compile(brain) {
     const clean = pathname.replace(/\/+$/, '') || '/';
     return brain.pages[clean] || brain.pages['*'];
   };
-  const chips = () => (brain.chips_order || (brain.intents || []).map((i) => i.id)).map(byId).filter((i) => i && i.chip);
+  const chips = () => active.filter((i) => i.chip);
   return { match, rank, byId, pageInfo, chips, brain };
 }
 
