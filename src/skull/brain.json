@@ -1,5 +1,5 @@
 {
- "_readme": "Mr. Skull's brain. Each intent = one comm button. 'answer' is the text shown while he speaks; 'speak' (optional) is the text sent to the voice notebook (Arabic with light tashkeel for accurate pronunciation). A comm appears on the site only when its clip exists in public/voice/clips.",
+ "_readme": "Mr. Skull's brain. 'groups' = the category buttons (order = display order, bilingual labels). Each intent = one comm button and belongs to one group. 'answer' = text shown; 'speak' = text sent to the voice notebook (Arabic with light tashkeel). A button appears only when its clip exists in public/voice/clips. To add a reply: add an intent here, run the notebook (it records only what is missing), unzip into the project, run npm run voice:check.",
  "options_prompt": {
   "en": "What would you like, mortal?",
   "ar": "ماذا تريد أيها الفاني؟"
@@ -8,6 +8,43 @@
   "en": "I am listening...",
   "ar": "أنا أصغي إليك..."
  },
+ "groups": [
+  {
+   "id": "Greetings",
+   "en": "Greetings",
+   "ar": "التحية"
+  },
+  {
+   "id": "Identity",
+   "en": "Identity",
+   "ar": "الهوية"
+  },
+  {
+   "id": "Manners",
+   "en": "Manners",
+   "ar": "المجاملات"
+  },
+  {
+   "id": "Book",
+   "en": "The Book",
+   "ar": "الكتاب"
+  },
+  {
+   "id": "Buying",
+   "en": "How to buy",
+   "ar": "طريقة الشراء"
+  },
+  {
+   "id": "Payment",
+   "en": "Payment",
+   "ar": "الدفع"
+  },
+  {
+   "id": "Account",
+   "en": "Login",
+   "ar": "تسجيل الدخول"
+  }
+ ],
  "pages": {
   "/": {
    "id": "page_home",
@@ -228,6 +265,565 @@
     "ar": "أَنَا مُسْتَر جُمْجُمَة، حَارِسُ هَذَا الْمَكَان. أُرْشِدُ كُلَّ مَنْ هُوَ مُسْتَعِدٌّ لِيَبْدَأَ مِنْ جَدِيد."
    },
    "style": "confident"
+  },
+  {
+   "id": "what_is_book",
+   "group": "Book",
+   "chip": {
+    "en": "What is How To Rebirth?",
+    "ar": "ما هو How To Rebirth؟"
+   },
+   "keywords": {
+    "en": [
+     "what is how to rebirth",
+     "what is the book",
+     "about the book"
+    ],
+    "ar": [
+     "ما هو الكتاب",
+     "عن الكتاب",
+     "ما هو how to rebirth"
+    ]
+   },
+   "answer": {
+    "en": "How To Rebirth is a structured digital book. Every chapter comes as a PDF, with video lessons beside it. It is made for those who want to end an old life and begin a new one.",
+    "ar": "How To Rebirth كتاب رقمي منظّم. كل فصل يأتي بصيغة PDF مع دروس فيديو بجانبه. صُنع لمن يريد أن ينهي حياة قديمة ويبدأ حياة جديدة."
+   },
+   "speak": {
+    "en": "How To Rebirth is a structured digital book. Every chapter comes as a P D F, with video lessons beside it. It is made for those who want to end an old life, and begin a new one.",
+    "ar": "هَاوْ تُو رِيبِيرْث كِتَابٌ رَقْمِيٌّ مُنَظَّم. كُلُّ فَصْلٍ يَأْتِي بِصِيغَةِ بِي دِي إِف، مَعَ دُرُوسِ فِيدِيُو بِجَانِبِه. صُنِعَ لِمَنْ يُرِيدُ أَنْ يُنْهِيَ حَيَاةً قَدِيمَة، وَيَبْدَأَ حَيَاةً جَدِيدَة."
+   },
+   "style": "confident"
+  },
+  {
+   "id": "chapters",
+   "group": "Book",
+   "chip": {
+    "en": "How many chapters?",
+    "ar": "كم عدد الفصول؟"
+   },
+   "keywords": {
+    "en": [
+     "how many chapters",
+     "chapters",
+     "what is inside"
+    ],
+    "ar": [
+     "كم عدد الفصول",
+     "الفصول",
+     "ماذا بداخل الكتاب"
+    ]
+   },
+   "answer": {
+    "en": "There are six chapters: Bone Smashing, Debloating, Hollow Cheeks, CCW Rotation, Asymmetrical Jaw, and Neck.",
+    "ar": "الكتاب ستة فصول: تحطيم العظام، احتباس السوائل، الخدود المجوفة، دوران CCW، عدم تناسق الفك السفلي، والرقبة."
+   },
+   "speak": {
+    "en": "There are six chapters. Bone Smashing, Debloating, Hollow Cheeks, C C W Rotation, Asymmetrical Jaw, and Neck.",
+    "ar": "فِي الْكِتَابِ سِتَّةُ فُصُول. تَحْطِيمُ الْعِظَام، اِحْتِبَاسُ السَّوَائِل، الْخُدُودُ الْمُجَوَّفَة، دَوَرَانُ سِي سِي دَبْلْيُو، عَدَمُ تَنَاسُقِ الْفَكِّ السُّفْلِي، وَالرَّقَبَة."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "languages",
+   "group": "Book",
+   "chip": {
+    "en": "Arabic or English?",
+    "ar": "عربي أم إنجليزي؟"
+   },
+   "keywords": {
+    "en": [
+     "arabic or english",
+     "which language",
+     "languages",
+     "language"
+    ],
+    "ar": [
+     "عربي ولا انجليزي",
+     "اللغة",
+     "اللغات",
+     "بالعربي"
+    ]
+   },
+   "answer": {
+    "en": "Every chapter is available in both Arabic and English. Read in the language you prefer.",
+    "ar": "كل فصل متاح بالعربية والإنجليزية. اقرأ باللغة التي تفضّلها."
+   },
+   "speak": {
+    "en": "Every chapter is available in both Arabic and English. Read in the language you prefer.",
+    "ar": "كُلُّ فَصْلٍ مُتَاحٌ بِالْعَرَبِيَّةِ وَالْإِنْجِلِيزِيَّة. اِقْرَأْ بِاللُّغَةِ الَّتِي تُفَضِّلُهَا."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "how_to_buy",
+   "group": "Buying",
+   "chip": {
+    "en": "How do I buy the book?",
+    "ar": "كيف أشتري الكتاب؟"
+   },
+   "keywords": {
+    "en": [
+     "how to buy",
+     "how do i buy",
+     "how can i buy",
+     "how to order",
+     "how do i order"
+    ],
+    "ar": [
+     "كيف اشتري",
+     "كيف أشتري",
+     "طريقة الشراء",
+     "كيف اطلب",
+     "ازاي اشتري"
+    ]
+   },
+   "answer": {
+    "en": "It takes three steps. First, create an account. Second, place your order and send the payment. Third, wait for confirmation, and the book unlocks on your account.",
+    "ar": "الأمر في ثلاث خطوات. أولًا، أنشئ حسابًا. ثانيًا، قدّم طلبك وأرسل الدفع. ثالثًا، انتظر التأكيد، ثم يُفتح الكتاب على حسابك."
+   },
+   "speak": {
+    "en": "It takes three steps. First, create an account. Second, place your order, and send the payment. Third, wait for confirmation, and the book unlocks on your account.",
+    "ar": "الْأَمْرُ فِي ثَلَاثِ خُطُوَات. أَوَّلًا، أَنْشِئْ حِسَابًا. ثَانِيًا، قَدِّمْ طَلَبَكَ وَأَرْسِلِ الدَّفْع. ثَالِثًا، اِنْتَظِرِ التَّأْكِيد، ثُمَّ يُفْتَحُ الْكِتَابُ عَلَى حِسَابِك."
+   },
+   "style": "confident"
+  },
+  {
+   "id": "start_order",
+   "group": "Buying",
+   "chip": {
+    "en": "Where do I start?",
+    "ar": "من أين أبدأ؟"
+   },
+   "keywords": {
+    "en": [
+     "where do i start",
+     "how to start",
+     "add to cart"
+    ],
+    "ar": [
+     "من اين ابدا",
+     "كيف ابدا",
+     "اضافة الى السلة"
+    ]
+   },
+   "answer": {
+    "en": "Open the courses page and press Add to cart. Then choose Proceed to checkout.",
+    "ar": "افتح صفحة الدورات واضغط «أضف إلى السلة». ثم اختر «متابعة إلى الدفع»."
+   },
+   "speak": {
+    "en": "Open the courses page, and press Add to cart. Then choose Proceed to checkout.",
+    "ar": "اِفْتَحْ صَفْحَةَ الدَّوْرَات، وَاضْغَطْ أَضِفْ إِلَى السَّلَّة. ثُمَّ اِخْتَرْ مُتَابَعَةً إِلَى الدَّفْع."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "need_account",
+   "group": "Buying",
+   "chip": {
+    "en": "Do I need an account?",
+    "ar": "هل أحتاج حسابًا؟"
+   },
+   "keywords": {
+    "en": [
+     "do i need an account",
+     "need account",
+     "account required"
+    ],
+    "ar": [
+     "هل احتاج حساب",
+     "احتاج حساب",
+     "حساب ضروري"
+    ]
+   },
+   "answer": {
+    "en": "Yes. You must sign in before you can order, so the book is tied to your account. Use Google, or your email and password.",
+    "ar": "نعم. عليك تسجيل الدخول قبل الطلب، ليرتبط الكتاب بحسابك. استخدم جوجل، أو بريدك وكلمة المرور."
+   },
+   "speak": {
+    "en": "Yes. You must sign in before you can order, so the book is tied to your account. Use Google, or your email and password.",
+    "ar": "نَعَم. عَلَيْكَ تَسْجِيلُ الدُّخُولِ قَبْلَ الطَّلَب، لِيَرْتَبِطَ الْكِتَابُ بِحِسَابِك. اِسْتَخْدِمْ جُوجِل، أَوْ بَرِيدَكَ وَكَلِمَةَ الْمُرُور."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "price",
+   "group": "Buying",
+   "chip": {
+    "en": "How much does it cost?",
+    "ar": "كم السعر؟"
+   },
+   "keywords": {
+    "en": [
+     "how much",
+     "price",
+     "cost",
+     "how much does it cost"
+    ],
+    "ar": [
+     "كم السعر",
+     "السعر",
+     "بكام",
+     "كم ثمن الكتاب"
+    ]
+   },
+   "answer": {
+    "en": "The book costs 750 Egyptian pounds with Vodafone Cash, or 15 USDT with Binance.",
+    "ar": "سعر الكتاب 750 جنيهًا مصريًا عبر فودافون كاش، أو 15 USDT عبر باينانس."
+   },
+   "speak": {
+    "en": "The book costs seven hundred and fifty Egyptian pounds with Vodafone Cash, or fifteen U S D T with Binance.",
+    "ar": "سِعْرُ الْكِتَابِ سَبْعُمِائَةٍ وَخَمْسُونَ جُنَيْهًا مِصْرِيًّا عَبْرَ فُودَافُون كَاش، أَوْ خَمْسَةَ عَشَرَ يُو إِس دِي تِي عَبْرَ بَايْنَانْس."
+   },
+   "style": "confident"
+  },
+  {
+   "id": "after_order",
+   "group": "Buying",
+   "chip": {
+    "en": "What happens after I order?",
+    "ar": "ماذا يحدث بعد الطلب؟"
+   },
+   "keywords": {
+    "en": [
+     "after order",
+     "after i order",
+     "what happens next",
+     "when do i get the book"
+    ],
+    "ar": [
+     "بعد الطلب",
+     "ماذا يحدث بعد",
+     "متى يفتح الكتاب"
+    ]
+   },
+   "answer": {
+    "en": "After you confirm your order, we check your payment, usually within 24 hours. Once confirmed, the book unlocks on your account and you can start reading.",
+    "ar": "بعد تأكيد طلبك، نتحقق من الدفع غالبًا خلال 24 ساعة. بعد التأكيد يُفتح الكتاب على حسابك وتبدأ القراءة."
+   },
+   "speak": {
+    "en": "After you confirm your order, we check your payment, usually within twenty four hours. Once it is confirmed, the book unlocks on your account, and you can start reading.",
+    "ar": "بَعْدَ تَأْكِيدِ طَلَبِك، نَتَحَقَّقُ مِنَ الدَّفْعِ غَالِبًا خِلَالَ أَرْبَعٍ وَعِشْرِينَ سَاعَة. وَبَعْدَ التَّأْكِيد، يُفْتَحُ الْكِتَابُ عَلَى حِسَابِك وَتَبْدَأُ الْقِرَاءَة."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "one_order",
+   "group": "Buying",
+   "chip": {
+    "en": "Can I order twice?",
+    "ar": "هل أستطيع الطلب مرتين؟"
+   },
+   "keywords": {
+    "en": [
+     "order twice",
+     "second order",
+     "another order"
+    ],
+    "ar": [
+     "اطلب مرتين",
+     "طلب ثاني",
+     "طلب اخر"
+    ]
+   },
+   "answer": {
+    "en": "There is only one course. While your order is pending or confirmed, checkout stays closed. If it is cancelled, you may order again.",
+    "ar": "توجد دورة واحدة فقط. ما دام طلبك قيد المراجعة أو مؤكدًا، يبقى الدفع مغلقًا. وإن أُلغي، تستطيع الطلب من جديد."
+   },
+   "speak": {
+    "en": "There is only one course. While your order is pending or confirmed, checkout stays closed. If it is cancelled, you may order again.",
+    "ar": "تُوجَدُ دَوْرَةٌ وَاحِدَةٌ فَقَط. مَا دَامَ طَلَبُكَ قَيْدَ الْمُرَاجَعَةِ أَوْ مُؤَكَّدًا، يَبْقَى الدَّفْعُ مُغْلَقًا. وَإِنْ أُلْغِيَ، تَسْتَطِيعُ الطَّلَبَ مِنْ جَدِيد."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "pay_methods",
+   "group": "Payment",
+   "chip": {
+    "en": "Payment methods",
+    "ar": "طرق الدفع"
+   },
+   "keywords": {
+    "en": [
+     "payment methods",
+     "how to pay",
+     "payment",
+     "pay"
+    ],
+    "ar": [
+     "طرق الدفع",
+     "كيف ادفع",
+     "الدفع",
+     "ازاي ادفع"
+    ]
+   },
+   "answer": {
+    "en": "You can pay with Vodafone Cash or with Binance USDT. Choose one on the checkout page.",
+    "ar": "تستطيع الدفع عبر فودافون كاش أو باينانس USDT. اختر إحداهما في صفحة الدفع."
+   },
+   "speak": {
+    "en": "You can pay with Vodafone Cash, or with Binance U S D T. Choose one on the checkout page.",
+    "ar": "تَسْتَطِيعُ الدَّفْعَ عَبْرَ فُودَافُون كَاش، أَوْ بَايْنَانْس يُو إِس دِي تِي. اِخْتَرْ إِحْدَاهُمَا فِي صَفْحَةِ الدَّفْع."
+   },
+   "style": "confident"
+  },
+  {
+   "id": "pay_vodafone",
+   "group": "Payment",
+   "chip": {
+    "en": "Pay with Vodafone Cash",
+    "ar": "الدفع بفودافون كاش"
+   },
+   "keywords": {
+    "en": [
+     "vodafone",
+     "vodafone cash"
+    ],
+    "ar": [
+     "فودافون",
+     "فودافون كاش"
+    ]
+   },
+   "answer": {
+    "en": "Open your Vodafone Cash app. Transfer the exact total to the number shown on the page. Take a screenshot of the transfer, then press Confirm order.",
+    "ar": "افتح تطبيق فودافون كاش. حوّل المبلغ بالضبط إلى الرقم الظاهر في الصفحة. التقط لقطة شاشة للتحويل، ثم اضغط «تأكيد الطلب»."
+   },
+   "speak": {
+    "en": "Open your Vodafone Cash app. Transfer the exact total to the number shown on the page. Take a screenshot of the transfer, then press Confirm order.",
+    "ar": "اِفْتَحْ تَطْبِيقَ فُودَافُون كَاش. حَوِّلِ الْمَبْلَغَ بِالضَّبْطِ إِلَى الرَّقْمِ الظَّاهِرِ فِي الصَّفْحَة. اِلْتَقِطْ لَقْطَةَ شَاشَةٍ لِلتَّحْوِيل، ثُمَّ اِضْغَطْ تَأْكِيدَ الطَّلَب."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "pay_binance",
+   "group": "Payment",
+   "chip": {
+    "en": "Pay with Binance",
+    "ar": "الدفع بباينانس"
+   },
+   "keywords": {
+    "en": [
+     "binance",
+     "pay with binance",
+     "usdt"
+    ],
+    "ar": [
+     "باينانس",
+     "بينانس",
+     "يو اس دي تي"
+    ]
+   },
+   "answer": {
+    "en": "Open Binance, then Pay, then Send. Enter the Binance ID shown on the page and send exactly 15 USDT. Take a screenshot, then press Confirm order.",
+    "ar": "افتح باينانس، ثم Pay، ثم Send. أدخل معرّف باينانس الظاهر في الصفحة وأرسل 15 USDT بالضبط. التقط لقطة شاشة، ثم اضغط «تأكيد الطلب»."
+   },
+   "speak": {
+    "en": "Open Binance, then Pay, then Send. Enter the Binance I D shown on the page, and send exactly fifteen U S D T. Take a screenshot, then press Confirm order.",
+    "ar": "اِفْتَحْ بَايْنَانْس، ثُمَّ بَاي، ثُمَّ سِينْد. أَدْخِلْ مُعَرِّفَ بَايْنَانْس الظَّاهِرَ فِي الصَّفْحَة، وَأَرْسِلْ خَمْسَةَ عَشَرَ يُو إِس دِي تِي بِالضَّبْط. اِلْتَقِطْ لَقْطَةَ شَاشَة، ثُمَّ اِضْغَطْ تَأْكِيدَ الطَّلَب."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "pay_giftcard",
+   "group": "Payment",
+   "chip": {
+    "en": "Binance gift card?",
+    "ar": "بطاقة هدايا باينانس؟"
+   },
+   "keywords": {
+    "en": [
+     "gift card",
+     "binance gift card"
+    ],
+    "ar": [
+     "بطاقة هدايا",
+     "كارت هدايا"
+    ]
+   },
+   "answer": {
+    "en": "Yes. You can also pay with a Binance gift card of the same value, 15 dollars.",
+    "ar": "نعم. يمكنك أيضًا الدفع ببطاقة هدايا باينانس بنفس القيمة، 15 دولارًا."
+   },
+   "speak": {
+    "en": "Yes. You can also pay with a Binance gift card of the same value, fifteen dollars.",
+    "ar": "نَعَم. يُمْكِنُكَ أَيْضًا الدَّفْعُ بِبِطَاقَةِ هَدَايَا بَايْنَانْس بِنَفْسِ الْقِيمَة، خَمْسَةَ عَشَرَ دُولَارًا."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "payment_confirm",
+   "group": "Payment",
+   "chip": {
+    "en": "When is my payment confirmed?",
+    "ar": "متى يتم تأكيد الدفع؟"
+   },
+   "keywords": {
+    "en": [
+     "when is my payment confirmed",
+     "payment confirmed",
+     "how long to confirm"
+    ],
+    "ar": [
+     "متى يتم تأكيد الدفع",
+     "تأكيد الدفع",
+     "كم يستغرق التأكيد"
+    ]
+   },
+   "answer": {
+    "en": "We will contact you within 24 hours, using the phone number you entered at checkout.",
+    "ar": "سنتواصل معك خلال 24 ساعة على رقم الهاتف الذي أدخلته في صفحة الدفع."
+   },
+   "speak": {
+    "en": "We will contact you within twenty four hours, using the phone number you entered at checkout.",
+    "ar": "سَنَتَوَاصَلُ مَعَكَ خِلَالَ أَرْبَعٍ وَعِشْرِينَ سَاعَة، عَلَى رَقْمِ الْهَاتِفِ الَّذِي أَدْخَلْتَهُ فِي صَفْحَةِ الدَّفْع."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "login_how",
+   "group": "Account",
+   "chip": {
+    "en": "How do I sign in?",
+    "ar": "كيف أسجّل الدخول؟"
+   },
+   "keywords": {
+    "en": [
+     "how do i sign in",
+     "how to login",
+     "how to log in",
+     "sign in",
+     "login"
+    ],
+    "ar": [
+     "كيف اسجل الدخول",
+     "تسجيل الدخول",
+     "كيف ادخل"
+    ]
+   },
+   "answer": {
+    "en": "Open the sign in page. Continue with Google, or enter your email and password.",
+    "ar": "افتح صفحة تسجيل الدخول. تابع بحساب جوجل، أو أدخل بريدك وكلمة المرور."
+   },
+   "speak": {
+    "en": "Open the sign in page. Continue with Google, or enter your email and password.",
+    "ar": "اِفْتَحْ صَفْحَةَ تَسْجِيلِ الدُّخُول. تَابِعْ بِحِسَابِ جُوجِل، أَوْ أَدْخِلْ بَرِيدَكَ وَكَلِمَةَ الْمُرُور."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "register",
+   "group": "Account",
+   "chip": {
+    "en": "How do I create an account?",
+    "ar": "كيف أنشئ حسابًا؟"
+   },
+   "keywords": {
+    "en": [
+     "create account",
+     "how to register",
+     "register",
+     "sign up"
+    ],
+    "ar": [
+     "انشاء حساب",
+     "حساب جديد",
+     "كيف اسجل"
+    ]
+   },
+   "answer": {
+    "en": "On the sign in page, choose Register. Enter your name, your email, and a password, then confirm it.",
+    "ar": "في صفحة تسجيل الدخول، اختر «حساب جديد». أدخل اسمك وبريدك وكلمة مرور، ثم أكّدها."
+   },
+   "speak": {
+    "en": "On the sign in page, choose Register. Enter your name, your email, and a password, then confirm it.",
+    "ar": "فِي صَفْحَةِ تَسْجِيلِ الدُّخُول، اِخْتَرْ حِسَابًا جَدِيدًا. أَدْخِلِ اِسْمَكَ وَبَرِيدَكَ وَكَلِمَةَ مُرُور، ثُمَّ أَكِّدْهَا."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "password_rules",
+   "group": "Account",
+   "chip": {
+    "en": "Password rules",
+    "ar": "شروط كلمة المرور"
+   },
+   "keywords": {
+    "en": [
+     "password rules",
+     "password requirements",
+     "strong password"
+    ],
+    "ar": [
+     "شروط كلمة المرور",
+     "كلمة المرور"
+    ]
+   },
+   "answer": {
+    "en": "Your password needs at least six characters, with both uppercase and lowercase letters.",
+    "ar": "كلمة المرور تحتاج ستة أحرف على الأقل، مع أحرف كبيرة وصغيرة."
+   },
+   "speak": {
+    "en": "Your password needs at least six characters, with both uppercase and lowercase letters.",
+    "ar": "كَلِمَةُ الْمُرُورِ تَحْتَاجُ سِتَّةَ أَحْرُفٍ عَلَى الْأَقَل، مَعَ أَحْرُفٍ كَبِيرَةٍ وَصَغِيرَة."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "forgot_password",
+   "group": "Account",
+   "chip": {
+    "en": "I forgot my password",
+    "ar": "نسيت كلمة المرور"
+   },
+   "keywords": {
+    "en": [
+     "forgot password",
+     "forgot my password",
+     "reset password"
+    ],
+    "ar": [
+     "نسيت كلمة المرور",
+     "نسيت الباسورد",
+     "استعادة كلمة المرور"
+    ]
+   },
+   "answer": {
+    "en": "Enter your email on the sign in page, then press Forgot password. We will send you a reset link. Check your spam folder too.",
+    "ar": "أدخل بريدك في صفحة تسجيل الدخول، ثم اضغط «نسيت كلمة المرور؟». سنرسل لك رابط إعادة التعيين. تفقّد البريد المزعج أيضًا."
+   },
+   "speak": {
+    "en": "Enter your email on the sign in page, then press Forgot password. We will send you a reset link. Check your spam folder too.",
+    "ar": "أَدْخِلْ بَرِيدَكَ فِي صَفْحَةِ تَسْجِيلِ الدُّخُول، ثُمَّ اِضْغَطْ نَسِيتُ كَلِمَةَ الْمُرُور. سَنُرْسِلُ لَكَ رَابِطَ إِعَادَةِ التَّعْيِين. تَفَقَّدِ الْبَرِيدَ الْمُزْعِجَ أَيْضًا."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "google_problem",
+   "group": "Account",
+   "chip": {
+    "en": "Google sign-in not working",
+    "ar": "جوجل لا يعمل"
+   },
+   "keywords": {
+    "en": [
+     "google not working",
+     "google sign in not working",
+     "google login problem"
+    ],
+    "ar": [
+     "جوجل لا يعمل",
+     "مشكلة جوجل"
+    ]
+   },
+   "answer": {
+    "en": "If Google sign in fails, you may be inside an app's built-in browser. Open the site in Chrome or Safari, or use your email and password.",
+    "ar": "إذا فشل الدخول بجوجل فقد تكون داخل متصفح تطبيق. افتح الموقع في كروم أو سفاري، أو استخدم بريدك وكلمة المرور."
+   },
+   "speak": {
+    "en": "If Google sign in fails, you may be inside an app's built-in browser. Open the site in Chrome or Safari, or use your email and password.",
+    "ar": "إِذَا فَشَلَ الدُّخُولُ بِجُوجِل، فَقَدْ تَكُونُ دَاخِلَ مُتَصَفِّحِ تَطْبِيق. اِفْتَحِ الْمَوْقِعَ فِي كْرُوم أَوْ سَفَارِي، أَوِ اِسْتَخْدِمْ بَرِيدَكَ وَكَلِمَةَ الْمُرُور."
+   },
+   "style": "calm"
   }
  ],
  "welcome": {

@@ -22,6 +22,14 @@ export const prompts = (lang) => ({
   listening: brain.listening[lang],
 });
 
+// Category buttons: label + order come from brain.groups (add a group there, nothing else to change).
+export function groupInfo(id, lang) {
+  const list = brain.groups || [];
+  const idx = list.findIndex(g => g.id === id);
+  const g = idx >= 0 ? list[idx] : null;
+  return { label: (g && g[lang]) || id, order: idx >= 0 ? idx : 999 };
+}
+
 // Welcome intro: { url, text } or null when the file is not there.
 export function welcomeFor(manifest, lang) {
   const url = manifest && manifest.welcome && manifest.welcome[lang];

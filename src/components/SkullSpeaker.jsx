@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLang } from '../i18n/LangContext.jsx';
-import { loadManifest, availableIntents, welcomeFor, prompts } from '../skull/engine.js';
+import { loadManifest, availableIntents, welcomeFor, prompts, groupInfo } from '../skull/engine.js';
 
 /*
   Talking skull.
@@ -10,11 +10,6 @@ import { loadManifest, availableIntents, welcomeFor, prompts } from '../skull/en
   Each reply plays its clip from /voice/clips (listed by the skull engine from brain.json + manifest.json).
   No clips in the folder -> "No voice available". The jaw follows the real audio volume; it closes when speech ends.
 */
-const GROUP_LABELS = {
-  Greetings: { en: 'Greetings', ar: 'التحية' },
-  Identity:  { en: 'Identity',  ar: 'الهوية' },
-  Manners:   { en: 'Manners',   ar: 'المجاملات' },
-};
 const Play = () => (
   <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>
 );
@@ -195,7 +190,7 @@ export default function SkullSpeaker() {
     return () => { on = false; };
   }, []);
   const items = useMemo(() => (manifest ? availableIntents(manifest, lang) : []), [manifest, lang]);
-  // replies grouped by category, in order of first appearance
+  // replies grouped by category (labels and order come from brain.json -> groups)
   const groups = useMemo(() => {
     const map = new Map();
     for (const it of items) {
@@ -203,7 +198,9 @@ export default function SkullSpeaker() {
       if (!map.has(g)) map.set(g, []);
       map.get(g).push(it);
     }
-    return [...map].map(([id, list]) => ({ id, label: (GROUP_LABELS[id] && GROUP_LABELS[id][lang]) || id, list }));
+    return [...map]
+      .map(([id, list]) => ({ id, label: groupInfo(id, lang).label, order: groupInfo(id, lang).order, list }))
+      .sort((a, b) => a.order - b.order);
   }, [items, lang]);
 
   // language switch: silence and start over
