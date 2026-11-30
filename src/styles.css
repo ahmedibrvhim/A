@@ -626,7 +626,10 @@ html, body { overflow-anchor: none; }
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); animation: skullIn .3s ease both; }
 @keyframes skullIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .skull-bubble { margin: 0; font-size: .95rem; line-height: 1.6; color: var(--text); max-height: 9.5em; overflow-y: auto; }
-.skull-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.skull-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.skull-chips .skull-chip { text-align: center; }
+.skull-bubble { animation: bubbleIn .25s ease-out; }
+@keyframes bubbleIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .skull-chip { font: inherit; font-size: .86rem; padding: 8px 14px; border-radius: 999px; cursor: pointer; color: var(--text);
   background: var(--accent-soft); border: 1px solid rgba(217,45,67,.4); transition: background .15s, transform .1s; }
 .skull-chip:hover { background: rgba(217,45,67,.28); }

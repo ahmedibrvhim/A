@@ -47,7 +47,7 @@ export default function SkullSpeaker({ floating = false }) {
     setSpeaking(false);
   }, []);
 
-  useEffect(() => { stop(); }, [lang, stop]);
+  useEffect(() => { stop(); setBubble(''); }, [lang, stop]);
   useEffect(() => () => { stop(); if (ctxRef.current) ctxRef.current.close().catch(() => {}); }, [stop]);
   useEffect(() => { loadClips().then((m) => { clipsRef.current = m; setClips(m); }); }, []);
 
@@ -91,14 +91,14 @@ export default function SkullSpeaker({ floating = false }) {
     const none = () => { setBubble(t('home.skull.norecords')); onDone && onDone(); };
     if (id && m[lang] && m[lang].includes(id)) {
       setBubble(text);
-      try { playAudio(clipSrc(m, id, lang), onDone, none); return; } catch (e) { stop(); }
+      try { playAudio(clipSrc(m, id, lang), () => { setBubble(''); onDone && onDone(); }, none); return; } catch (e) { stop(); }   // text disappears when the voice ends
     }
     none();
   }
 
   const showOptions = () => {
     setOpen(true);
-    loadClips().then((m) => { clipsRef.current = m; setClips(m); setBubble(m[lang].length ? answerOf({ answer: prompts.options }, lang) : WELCOME.text[lang]); });
+    loadClips().then((m) => { clipsRef.current = m; setClips(m); setBubble(m[lang].length ? '' : WELCOME.text[lang]); });   // clips exist -> just the buttons, no leftover text
   };
 
   // The welcome: your recorded voice, once per session. Then the options appear.
@@ -181,7 +181,7 @@ export default function SkullSpeaker({ floating = false }) {
   }, []);
 
   const tapSkull = () => {
-    if (speaking) { stop(); return; }
+    if (speaking) { stop(); setBubble(''); return; }
     if (floating) { if (open) { setOpen(false); return; } showOptions(); return; }
     if (armed) playIntro(); else showOptions();
   };

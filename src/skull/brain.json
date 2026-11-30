@@ -1,5 +1,5 @@
 {
- "_readme": "Starts empty. Build categories in /skull-lab; a category goes live on the site only when it has a recorded clip (public/voice/clips).",
+ "_readme": "Mr. Skull's brain. Each intent = one comm button. 'answer' is the text shown while he speaks; 'speak' (optional) is the text sent to the voice notebook (Arabic with light tashkeel for accurate pronunciation). A comm appears on the site only when its clip exists in public/voice/clips.",
  "options_prompt": {
   "en": "What would you like, mortal?",
   "ar": "ماذا تريد أيها الفاني؟"
@@ -40,11 +40,205 @@
    "ar": "أنت في صفحة لا أعرفها جيدًا بعد. لكنني أستطيع أخذك إلى الدورات أو إتمام الشراء أو الرئيسية."
   }
  },
- "chips_order": [],
+ "chips_order": [
+  "hi",
+  "how_are_you",
+  "age",
+  "thanks",
+  "name",
+  "who"
+ ],
  "fallback": {
   "id": "fallback",
   "en": "I did not understand that yet. Try asking about the book, the payment, or tell me where to go.",
   "ar": "لم أفهم ذلك بعد. جرّب أن تسأل عن الكتاب أو الدفع، أو قل لي إلى أين تريد الذهاب."
  },
- "intents": []
+ "intents": [
+  {
+   "id": "hi",
+   "group": "Greetings",
+   "chip": {
+    "en": "Hello",
+    "ar": "مرحبا"
+   },
+   "keywords": {
+    "en": [
+     "hi",
+     "hello",
+     "hey"
+    ],
+    "ar": [
+     "مرحبا",
+     "اهلا",
+     "السلام عليكم"
+    ]
+   },
+   "answer": {
+    "en": "Greetings, mortal. I have been waiting for you.",
+    "ar": "أهلًا بك أيها الفاني. كنت في انتظارك."
+   },
+   "speak": {
+    "en": "Greetings, mortal. I have been waiting for you.",
+    "ar": "أَهْلًا بِكَ أَيُّهَا الْفَانِي. كُنْتُ فِي اِنْتِظَارِكَ."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "how_are_you",
+   "group": "Greetings",
+   "chip": {
+    "en": "How are you?",
+    "ar": "كيف حالك؟"
+   },
+   "keywords": {
+    "en": [
+     "how are you",
+     "how are u",
+     "how do you feel"
+    ],
+    "ar": [
+     "كيف حالك",
+     "كيف الحال",
+     "شلونك"
+    ]
+   },
+   "answer": {
+    "en": "I am a skull. I never tire, and I never fear. I am well.",
+    "ar": "أنا جمجمة. لا أتعب ولا أخاف. أنا بخير."
+   },
+   "speak": {
+    "en": "I am a skull. I never tire, and I never fear. I am well.",
+    "ar": "أَنَا جُمْجُمَة. لَا أَتْعَبُ وَلَا أَخَاف. أَنَا بِخَيْر."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "age",
+   "group": "Identity",
+   "chip": {
+    "en": "How old are you?",
+    "ar": "كم عمرك؟"
+   },
+   "keywords": {
+    "en": [
+     "how old are you",
+     "how old are u",
+     "your age"
+    ],
+    "ar": [
+     "كم عمرك",
+     "عمرك"
+    ]
+   },
+   "answer": {
+    "en": "Older than your oldest fear.",
+    "ar": "أقدم من أقدم مخاوفك."
+   },
+   "speak": {
+    "en": "Older than your oldest fear.",
+    "ar": "أَقْدَمُ مِنْ أَقْدَمِ مَخَاوِفِكَ."
+   },
+   "style": "emphasis"
+  },
+  {
+   "id": "thanks",
+   "group": "Manners",
+   "chip": {
+    "en": "Thank you",
+    "ar": "شكرا"
+   },
+   "keywords": {
+    "en": [
+     "thanks",
+     "thank you",
+     "thank u"
+    ],
+    "ar": [
+     "شكرا",
+     "شكرًا",
+     "متشكر"
+    ]
+   },
+   "answer": {
+    "en": "You are welcome, mortal.",
+    "ar": "عفوًا أيها الفاني."
+   },
+   "speak": {
+    "en": "You are welcome, mortal.",
+    "ar": "عَفْوًا أَيُّهَا الْفَانِي."
+   },
+   "style": "calm"
+  },
+  {
+   "id": "name",
+   "group": "Identity",
+   "chip": {
+    "en": "What is your name?",
+    "ar": "ما اسمك؟"
+   },
+   "keywords": {
+    "en": [
+     "what is your name",
+     "your name",
+     "what's your name",
+     "whats your name"
+    ],
+    "ar": [
+     "ما اسمك",
+     "اسمك",
+     "ايه اسمك"
+    ]
+   },
+   "answer": {
+    "en": "They call me Mr. Skull.",
+    "ar": "يسمونني مستر جمجمة."
+   },
+   "speak": {
+    "en": "They call me Mister Skull.",
+    "ar": "يُسَمُّونَنِي مُسْتَر جُمْجُمَة."
+   },
+   "style": "confident"
+  },
+  {
+   "id": "who",
+   "group": "Identity",
+   "chip": {
+    "en": "Who is Mr. Skull?",
+    "ar": "من هو مستر جمجمة؟"
+   },
+   "keywords": {
+    "en": [
+     "who is mr skull",
+     "who is mister skull",
+     "who are you",
+     "what are you"
+    ],
+    "ar": [
+     "من هو مستر جمجمه",
+     "من انت",
+     "ما انت"
+    ]
+   },
+   "answer": {
+    "en": "I am Mr. Skull, the guardian of this place. I guide those who are ready to begin again.",
+    "ar": "أنا مستر جمجمة، حارس هذا المكان. أرشد كل من هو مستعد ليبدأ من جديد."
+   },
+   "speak": {
+    "en": "I am Mister Skull, the guardian of this place. I guide those who are ready to begin again.",
+    "ar": "أَنَا مُسْتَر جُمْجُمَة، حَارِسُ هَذَا الْمَكَان. أُرْشِدُ كُلَّ مَنْ هُوَ مُسْتَعِدٌّ لِيَبْدَأَ مِنْ جَدِيد."
+   },
+   "style": "confident"
+  }
+ ],
+ "welcome": {
+  "text": {
+   "en": "Welcome, mortal. I am Mr. Skull. Choose what you want to ask me.",
+   "ar": "مرحبًا بك أيها الفاني. أنا مستر جمجمة. اختر ما تريد أن تسألني عنه."
+  },
+  "speak": {
+   "en": "Welcome, mortal. I am Mister Skull. Choose what you want to ask me.",
+   "ar": "مَرْحَبًا بِكَ أَيُّهَا الْفَانِي. أَنَا مُسْتَر جُمْجُمَة. اِخْتَرْ مَا تُرِيدُ أَنْ تَسْأَلَنِي عَنْهُ."
+  },
+  "style": "calm"
+ }
 }

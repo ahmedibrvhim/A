@@ -1,9 +1,8 @@
-// The skull on the site is NOT Mr. Skull: it is his servant. Change the name here (and in the Colab notebook) if you want another one.
+import brain from './brain.json';
+
+// Welcome clip: played once per session on the first tap. Text lives in brain.json -> "welcome".
+// Voice files: public/voice/welcEn.mp3 and public/voice/welcAr.mp3 (made by Mr_Skull_Clips.ipynb).
 export const WELCOME = {
-  file: { en: 'welcEn', ar: 'welcAr' },   // public/voice/welcEn.mp3 and welcAr.mp3 (names are case-sensitive on Vercel)
-  name: { en: 'Calvarius', ar: 'كالفاريوس' },
-  text: {
-    en: 'Welcome, mortal. I am Calvarius, the servant of Mister Skull, and I am here to help you.',
-    ar: 'مرحبًا أيها الفاني. أنا كالفاريوس، خادم مستر جمجمة، وأنا هنا لمساعدتك.',
-  },
+  file: { en: 'welcEn', ar: 'welcAr' },
+  text: brain.welcome.text,
 };
