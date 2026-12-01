@@ -4788,6 +4788,7 @@ let _suppressPageTrack = false;
 let _trackTimer = null;
 let _settleToken = 0;            // bumps whenever the reader touches the screen: cancels pending position fix-ups
 let _lastUserInput = 0;          // time of the last real wheel / touch / key / pointer input
+let _navLockUntil = 0;           // arrow-key / button page jump in progress: scroll position is NOT yet the real page
 let _pointerHeld = false;        // finger / mouse is down on the viewer (scrollbar drag, panning)
 
 function _wrapEl()   { return document.getElementById('canvasWrap'); }
@@ -4815,6 +4816,7 @@ function pauseTracking(ms) {
 // Only real reader input may change currentPage. Layout shifts, scrollbar changes and
 // display:none/flex layer swaps fire stray scroll events that used to overwrite the page.
 function _noteUser() {
+  _navLockUntil = 0;
   _lastUserInput = Date.now();
   _settleToken++;
   if (_suppressPageTrack) { _suppressPageTrack = false; clearTimeout(_trackTimer); }
@@ -4827,7 +4829,7 @@ function _userIsScrolling() { return _pointerHeld || (Date.now() - _lastUserInpu
   ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => wrap.addEventListener(ev, () => { _pointerHeld = true; _noteUser(); }, { passive: true }));
   ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach(ev => window.addEventListener(ev, () => { if (_pointerHeld) { _pointerHeld = false; _lastUserInput = Date.now(); } }, { passive: true }));
   document.addEventListener('keydown', e => {
-    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) _noteUser();
+    if (['PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) _noteUser();
   });
 })();
 // Put the view in place now, then again once the layout has settled (next frames + short timers),
@@ -5296,6 +5298,7 @@ async function _swapTo(lang) {
 function goToPage(n, animate) {
   if (!pdfDoc) return;
   currentPage = Math.max(1, Math.min(n, totalPages));
+  _navLockUntil = Date.now() + 1200;
   markCurrentAll();
   if (viewMode === 'single') _settle(_centerTop);
   else if (animate) scrollPageIntoWrap(pageEl(currentPage), true);
@@ -5595,6 +5598,7 @@ function _pageAtProbe() {
     // paint the pages that scroll into view (throttled, so fast scrolling still fills in as you go)
     if (!fillT) fillT = setTimeout(() => { fillT = 0; scheduleFill(0); }, 160);
     if (_suppressPageTrack) return;
+    if (Date.now() < _navLockUntil) return;           // smooth jump from arrow keys still running
     if (!_userIsScrolling()) return;                  // stray scroll from a layout change: ignore
     if (raf) return;
     raf = requestAnimationFrame(() => {
@@ -5611,11 +5615,12 @@ function setViewMode(mode) {
   if (mode === viewMode) return;
   // Leaving All Pages: take the page from where the scroll REALLY is right now (while all pages are still laid out),
   // not from the last tracked value, which lags behind smooth scrolling / momentum.
-  if (viewMode === 'all' && mode === 'single' && pdfDoc) {
+  if (viewMode === 'all' && mode === 'single' && pdfDoc && Date.now() >= _navLockUntil) {
     const pg = _pageAtProbe();
     if (pg >= 1 && pg <= totalPages) currentPage = pg;
   }
   viewMode = mode;
+  _navLockUntil = 0;
   document.getElementById('btnSingle').classList.toggle('active', mode === 'single');
   document.getElementById('btnAll').classList.toggle('active', mode === 'all');
   haptic(10);
@@ -5747,8 +5752,8 @@ function showToast(msg) {
 // ══ KEYBOARD ══
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextPage();
-  if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   prevPage();
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); nextPage(); }
+  if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   { e.preventDefault(); prevPage(); }
   if (e.key === '+' || e.key === '=') zoom(0.25);
   if (e.key === '-')                   zoom(-0.25);
   if (e.key === 'Escape') {
