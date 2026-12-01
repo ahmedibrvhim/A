@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLang } from '../i18n/LangContext.jsx';
 import { loadManifest, availableIntents, welcomeFor, prompts, groupInfo } from '../skull/engine.js';
 
@@ -38,6 +38,8 @@ export default function SkullSpeaker() {
   const [pickerOpen, setPickerOpen] = useState(false);       // floating picker open/closed
   const [cat, setCat] = useState(null);       // open category inside the picker (null = category list)
   const menuRef = useRef(null);
+  const popRef = useRef(null);
+  const trigRef = useRef(null);
   const [noVoice, setNoVoice] = useState(false);
   const rootRef = useRef(null);
   const stageRef = useRef(null);         // carries --lvl (voice volume 0..1) for the animated ring
@@ -224,6 +226,23 @@ export default function SkullSpeaker() {
   // language switch: silence and start over
   useEffect(() => { stop(); setMenuOpen(wasActivated()); setPickerOpen(false); setCat(null); setNoVoice(false); }, [lang, stop]);
 
+  // Make sure the whole picker is on screen: when it opens (or switches to the question list) the page scrolls just enough
+  // to show it, never so far that the button would slip under the top bar.
+  useLayoutEffect(() => {
+    if (!pickerOpen) return;
+    const trig = trigRef.current, pop = popRef.current;
+    if (!trig || !pop) return;
+    const nav = document.querySelector('.nav');
+    const navH = nav ? nav.getBoundingClientRect().height : 0;
+    const r = trig.getBoundingClientRect();
+    const popH = Math.min(pop.scrollHeight, pop.getBoundingClientRect().height || pop.scrollHeight);
+    const need = r.bottom + 6 + popH + 16 - window.innerHeight;         // how much of the picker is below the screen
+    if (need <= 0) return;
+    const room = r.top - navH - 12;                                      // how far we may scroll before hitting the top bar
+    const by = Math.min(need, Math.max(0, room));
+    if (by > 0) window.scrollBy({ top: by, behavior: 'smooth' });
+  }, [pickerOpen, cat]);
+
   // close the floating picker on outside click / Escape
   useEffect(() => {
     if (!pickerOpen) return;
@@ -326,6 +345,7 @@ export default function SkullSpeaker() {
             <p className="skull-prompt">{prompts(lang).prompt}</p>
             <button
               type="button"
+              ref={trigRef}
               className={'skull-trigger' + (pickerOpen ? ' on' : '')}
               aria-haspopup="true"
               aria-expanded={pickerOpen}
@@ -334,7 +354,7 @@ export default function SkullSpeaker() {
               <span>{t('home.skull.choose')}</span><Down />
             </button>
             {pickerOpen && (
-              <div className="skull-pop" role="menu" key={cat || 'cats'}>
+              <div className="skull-pop" role="menu" ref={popRef} key={cat || 'cats'}>
                 {!openGroup ? groups.map(g => (
                   <button key={g.id} type="button" role="menuitem" className="skull-row" onClick={() => setCat(g.id)}>
                     <span className="skull-row-l">{g.label}</span>

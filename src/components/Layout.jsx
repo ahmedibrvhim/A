@@ -11,12 +11,20 @@ function useStartAtTop() {
   useEffect(() => {
     try { if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'; } catch (e) {}
     const top = () => window.scrollTo(0, 0);
+    top();                                               // refresh: always start at the very top, never at the old position
+    let moved = false;                                   // once the visitor scrolls on purpose we stop forcing the top
+    const mark = () => { moved = true; };
+    ['wheel', 'touchmove', 'keydown', 'mousedown'].forEach(ev => window.addEventListener(ev, mark, { passive: true, once: true }));
     const onShow = (e) => { if (e.persisted) top(); };
     window.addEventListener('pageshow', onShow);
     // fonts/images arriving can move things once; make sure we still sit at the top right after that
-    const t1 = setTimeout(() => { if (window.scrollY < 120) top(); }, 400);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (window.scrollY < 120) top(); });
-    return () => { window.removeEventListener('pageshow', onShow); clearTimeout(t1); };
+    const t1 = setTimeout(() => { if (!moved) top(); }, 400);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!moved) top(); });
+    window.addEventListener('load', () => { if (!moved) top(); }, { once: true });
+    return () => {
+      window.removeEventListener('pageshow', onShow); clearTimeout(t1);
+      ['wheel', 'touchmove', 'keydown', 'mousedown'].forEach(ev => window.removeEventListener(ev, mark));
+    };
   }, []);
 }
 
