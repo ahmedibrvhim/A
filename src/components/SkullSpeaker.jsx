@@ -4,12 +4,28 @@ import { loadManifest, availableIntents, welcomeFor, prompts, groupInfo } from '
 
 /*
   Talking skull.
-  Click the skull itself -> the welcome clip plays (click again while he speaks to silence him) -> then the replies appear,
-  grouped by category buttons (Greetings / Identity / ...). While he speaks there is no text: an animated ring around the skull
+  Click the skull itself -> the welcome clip plays (click again while he speaks to silence him) -> then the replies appear
+  in ONE compact "Choose a question" button that opens a floating picker (categories -> questions). The picker floats over the
+  page and scrolls inside itself, so adding more categories / voices never changes the height of the homepage.
+  Activation is remembered for the browser SESSION only (sessionStorage): moving between pages and coming back keeps the skull
+  active (no need to press again); closing the browser/tab starts a new session and the skull must be pressed again. While he speaks there is no text: an animated ring around the skull
   pulses with the real voice volume.
   Each reply plays its clip from /voice/clips (listed by the skull engine from brain.json + manifest.json).
   No clips in the folder -> "No voice available". The jaw follows the real audio volume; it closes when speech ends.
 */
+const KEY = 'skull_activated';
+const wasActivated = () => { try { return sessionStorage.getItem(KEY) === '1'; } catch { return false; } };
+const markActivated = () => { try { sessionStorage.setItem(KEY, '1'); } catch { /* private mode: just not remembered */ } };
+
+const Chev = () => (
+  <svg className="skull-flip" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+);
+const Down = () => (
+  <svg className="skull-down" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
+);
+const Back = () => (
+  <svg className="skull-flip skull-back-ic" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M7 1L3 5l4 4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+);
 const Play = () => (
   <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>
 );
@@ -18,8 +34,10 @@ export default function SkullSpeaker() {
   const { t, lang } = useLang();
   const [speaking, setSpeaking] = useState(false);
   const [manifest, setManifest] = useState(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [cat, setCat] = useState(null);       // open category (null = only the category buttons are shown)
+  const [menuOpen, setMenuOpen] = useState(wasActivated);   // already activated earlier in this session -> go straight to the picker
+  const [pickerOpen, setPickerOpen] = useState(false);       // floating picker open/closed
+  const [cat, setCat] = useState(null);       // open category inside the picker (null = category list)
+  const menuRef = useRef(null);
   const [noVoice, setNoVoice] = useState(false);
   const rootRef = useRef(null);
   const stageRef = useRef(null);         // carries --lvl (voice volume 0..1) for the animated ring
@@ -204,7 +222,17 @@ export default function SkullSpeaker() {
   }, [items, lang]);
 
   // language switch: silence and start over
-  useEffect(() => { stop(); setMenuOpen(false); setCat(null); setNoVoice(false); }, [lang, stop]);
+  useEffect(() => { stop(); setMenuOpen(wasActivated()); setPickerOpen(false); setCat(null); setNoVoice(false); }, [lang, stop]);
+
+  // close the floating picker on outside click / Escape
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onDown = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) { setPickerOpen(false); setCat(null); } };
+    const onKey = (e) => { if (e.key === 'Escape') { setPickerOpen(false); setCat(null); } };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [pickerOpen]);
   useEffect(() => () => { stop(); if (ctxRef.current) ctxRef.current.close().catch(() => {}); }, [stop]);
 
   // ---- play one clip, lip-sync from volume ----
@@ -254,7 +282,9 @@ export default function SkullSpeaker() {
   function toggle() {
     if (speaking) { stop(); openMenu(); return; }      // "Silence": stop and show the options again
     setNoVoice(false);
+    setPickerOpen(false); setCat(null);
     if (!items.length) { setMenuOpen(false); setNoVoice(true); return; }
+    markActivated();                                    // remembered until the browser/tab is closed
     setMenuOpen(false);
     const w = welcomeFor(manifest, lang);
     if (!w) { openMenu(); return; }
@@ -263,6 +293,7 @@ export default function SkullSpeaker() {
 
   function ask(it) {
     setNoVoice(false);
+    setPickerOpen(false); setCat(null);
     play(it.url, { onDone: openMenu, onFail: () => { openMenu(); setNoVoice(true); } });
   }
 
@@ -291,32 +322,40 @@ export default function SkullSpeaker() {
           <p className="skull-status"><span className="skull-eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>{t('home.skull.tapstop')}</p>
         )}
         {!speaking && menuOpen && groups.length > 0 && (
-          <>
+          <div className="skull-menu" ref={menuRef}>
             <p className="skull-prompt">{prompts(lang).prompt}</p>
-            <div className="skull-cats" role="tablist">
-              {groups.map(g => (
-                <button
-                  key={g.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={cat === g.id}
-                  className={'skull-cat' + (cat === g.id ? ' on' : '')}
-                  onClick={() => setCat(cat === g.id ? null : g.id)}
-                >
-                  {g.label}<span className="skull-cat-n">{g.list.length}</span>
-                </button>
-              ))}
-            </div>
-            {openGroup && (
-              <div className="skull-list" key={openGroup.id}>
-                {openGroup.list.map(it => (
-                  <button key={it.id} type="button" className="skull-q" onClick={() => ask(it)}>
-                    <Play /><span>{it.chip}</span>
+            <button
+              type="button"
+              className={'skull-trigger' + (pickerOpen ? ' on' : '')}
+              aria-haspopup="true"
+              aria-expanded={pickerOpen}
+              onClick={() => { setPickerOpen(o => !o); setCat(null); }}
+            >
+              <span>{t('home.skull.choose')}</span><Down />
+            </button>
+            {pickerOpen && (
+              <div className="skull-pop" role="menu" key={cat || 'cats'}>
+                {!openGroup ? groups.map(g => (
+                  <button key={g.id} type="button" role="menuitem" className="skull-row" onClick={() => setCat(g.id)}>
+                    <span className="skull-row-l">{g.label}</span>
+                    <span className="skull-cat-n">{g.list.length}</span>
+                    <Chev />
                   </button>
-                ))}
+                )) : (
+                  <>
+                    <button type="button" className="skull-row skull-back" onClick={() => setCat(null)}>
+                      <Back /><span className="skull-row-l">{openGroup.label}</span>
+                    </button>
+                    {openGroup.list.map(it => (
+                      <button key={it.id} type="button" role="menuitem" className="skull-q" onClick={() => ask(it)}>
+                        <Play /><span>{it.chip}</span>
+                      </button>
+                    ))}
+                  </>
+                )}
               </div>
             )}
-          </>
+          </div>
         )}
         {!speaking && noVoice && <p className="skull-none">{t('home.skull.none')}</p>}
         {!speaking && !menuOpen && !noVoice && <p className="skull-hint">{t('home.skull.hint')}</p>}
