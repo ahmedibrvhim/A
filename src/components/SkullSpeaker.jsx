@@ -350,7 +350,12 @@ export default function SkullSpeaker() {
         {speaking && (
           <p className="skull-status"><span className="skull-eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>{t('home.skull.tapstop')}</p>
         )}
-        {!speaking && menuOpen && groups.length > 0 && !noVoice && <p className="skull-hint">{prompts(lang).prompt}</p>}
+        {!speaking && menuOpen && groups.length > 0 && !noVoice && (
+          <>
+            <p className="skull-hint">{prompts(lang).prompt}</p>
+            <p className="skull-sub">{t('home.skull.sub')}</p>
+          </>
+        )}
         {!speaking && noVoice && <p className="skull-none">{t('home.skull.none')}</p>}
         {!speaking && !menuOpen && !noVoice && <p className="skull-hint">{t('home.skull.hint')}</p>}
       </div>

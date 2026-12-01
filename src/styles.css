@@ -833,3 +833,5 @@ html, body { overflow-anchor: none; }
 .skull-ask-input::placeholder { color: #6d6d6d; }
 .skull-ask-badge { flex: none; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: #dc143c; border: 1px solid #8b0000; padding: 4px 8px; }
 [dir='rtl'] .skull-ask-badge { letter-spacing: 0; text-transform: none; font-size: 12px; }
+
+.skull-sub { margin: 0; max-width: 300px; color: var(--muted); font-size: 12.5px; line-height: 1.5; letter-spacing: .3px; }
