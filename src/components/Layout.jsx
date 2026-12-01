@@ -10,30 +10,23 @@ import CartDrawer from './CartDrawer.jsx';
 function useStartAtTop() {
   useEffect(() => {
     try { if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'; } catch (e) {}
-    // 'instant' on purpose: never a smooth animation that could fight the visitor's finger
-    const top = () => window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    top();
-    let moved = false;                                   // the moment the visitor touches / scrolls, we never force the top again
+    // Only ever move the page when it is really scrolled down (scrollY > 0). Never touch it while it is at / pulled past the top
+    // (pull-to-refresh on a phone) and never once the visitor has started scrolling.
+    let moved = false;
+    const top = () => { if (!moved && window.scrollY > 0) window.scrollTo(0, 0); };
     const mark = () => { moved = true; };
-    const base = ['wheel', 'touchstart', 'touchmove', 'keydown', 'mousedown'];
-    base.forEach(ev => window.addEventListener(ev, mark, { passive: true, once: true }));
-    const settle = () => { if (!moved) top(); };         // iPhone browsers may restore the old position right after load
-    const onShow = () => settle();
-    window.addEventListener('pageshow', onShow);
-    window.addEventListener('load', settle, { once: true });
-    const r1 = requestAnimationFrame(() => requestAnimationFrame(settle));
-    const t1 = setTimeout(() => { settle(); moved = true; }, 600);   // after this the page is never touched again
-    return () => {
-      window.removeEventListener('pageshow', onShow); window.removeEventListener('load', settle);
-      cancelAnimationFrame(r1); clearTimeout(t1);
-      base.forEach(ev => window.removeEventListener(ev, mark));
-    };
+    const evs = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+    evs.forEach(ev => window.addEventListener(ev, mark, { passive: true, once: true }));
+    top();
+    window.addEventListener('load', top, { once: true });
+    const t1 = setTimeout(top, 500);
+    return () => { clearTimeout(t1); window.removeEventListener('load', top); evs.forEach(ev => window.removeEventListener(ev, mark)); };
   }, []);
 }
 
 export default function Layout() {
   const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }, [pathname]);
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   useStartAtTop();
   return (
     <>

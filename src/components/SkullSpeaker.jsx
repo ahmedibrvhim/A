@@ -38,6 +38,8 @@ export default function SkullSpeaker() {
   const [menuOpen, setMenuOpen] = useState(wasActivated);   // already activated earlier in this session -> go straight to the picker
   const [pickerOpen, setPickerOpen] = useState(false);       // floating picker open/closed
   const [cat, setCat] = useState(null);       // open category inside the picker (null = category list)
+  const [closing, setClosing] = useState(false);
+  const bgRef = useRef(null);
   const [noVoice, setNoVoice] = useState(false);
   const rootRef = useRef(null);
   const stageRef = useRef(null);         // carries --lvl (voice volume 0..1) for the animated ring
@@ -224,12 +226,34 @@ export default function SkullSpeaker() {
   // language switch: silence and start over
   useEffect(() => { stop(); setMenuOpen(wasActivated()); setPickerOpen(false); setCat(null); setNoVoice(false); }, [lang, stop]);
 
-  // the picker is a fixed sheet above the page (it never touches the page layout or scroll); Escape closes it
+  // The picker is a pop-up box above the page. While it is open the page behind must not move at all:
+  // touches / wheel are blocked everywhere except inside the list itself, and even there when it is already at its top/bottom
+  // (otherwise the phone passes the rest of the swipe on to the website behind). Escape closes it.
   useEffect(() => {
     if (!pickerOpen) return;
-    const onKey = (e) => { if (e.key === 'Escape') { setPickerOpen(false); setCat(null); } };
+    const bg = bgRef.current;
+    const onKey = (e) => { if (e.key === 'Escape') closePicker(); };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    if (!bg) return () => document.removeEventListener('keydown', onKey);
+    let sy = 0;
+    const scroller = (t) => (t && t.closest ? t.closest('.skull-sheet-body') : null);
+    const blocked = (el, dir) => {                       // dir > 0: content wants to move down (finger down / wheel up)
+      if (!el || el.scrollHeight <= el.clientHeight + 1) return true;
+      const atTop = el.scrollTop <= 0, atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+      return (atTop && dir > 0) || (atBottom && dir < 0);
+    };
+    const onStart = (e) => { sy = e.touches[0].clientY; };
+    const onMove = (e) => { if (blocked(scroller(e.target), e.touches[0].clientY - sy)) e.preventDefault(); };
+    const onWheel = (e) => { if (blocked(scroller(e.target), -e.deltaY)) e.preventDefault(); };
+    bg.addEventListener('touchstart', onStart, { passive: true });
+    bg.addEventListener('touchmove', onMove, { passive: false });
+    bg.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      bg.removeEventListener('touchstart', onStart);
+      bg.removeEventListener('touchmove', onMove);
+      bg.removeEventListener('wheel', onWheel);
+    };
   }, [pickerOpen]);
 
   // ---- play one clip, lip-sync from volume ----
@@ -295,7 +319,11 @@ export default function SkullSpeaker() {
   }
 
   const openGroup = groups.find(g => g.id === cat);
-  const closePicker = () => { setPickerOpen(false); setCat(null); };
+  function closePicker() {                                // short fade-out, then really close
+    if (closing) return;
+    setClosing(true);
+    setTimeout(() => { setPickerOpen(false); setCat(null); setClosing(false); }, 170);
+  }
 
   return (
     <div className={'skull' + (speaking ? ' is-speaking' : '')} ref={rootRef}>
@@ -327,7 +355,7 @@ export default function SkullSpeaker() {
               className="skull-trigger"
               aria-haspopup="dialog"
               aria-expanded={pickerOpen}
-              onClick={() => { setCat(null); setPickerOpen(true); }}
+              onClick={() => { setCat(null); setClosing(false); setPickerOpen(true); }}
             >
               <span>{t('home.skull.choose')}</span><Down />
             </button>
@@ -337,7 +365,7 @@ export default function SkullSpeaker() {
         {!speaking && !menuOpen && !noVoice && <p className="skull-hint">{t('home.skull.hint')}</p>}
       </div>
       {pickerOpen && !speaking && createPortal(
-        <div className="skull-sheet-bg" onClick={closePicker}>
+        <div className={'skull-sheet-bg' + (closing ? ' out' : '')} ref={bgRef} onClick={closePicker}>
           <div className="skull-sheet" role="dialog" aria-modal="true" aria-label={t('home.skull.choose')} onClick={(e) => e.stopPropagation()}>
             <div className="skull-sheet-head">
               {openGroup ? (
