@@ -63,8 +63,15 @@ export default function Home() {
             <SkullSpeaker />
             {/* Always rendered (just hidden until the number arrives) so the hero never changes height while you scroll */}
             <div className="hero-stat" style={{ visibility: visitors === null ? 'hidden' : 'visible' }}>
-              <span className="hero-stat-num">{visitors === null ? '0' : visitors.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>
-              <span className="hero-stat-label">{t('home.learners')}</span>
+              <span className="hero-stat-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8" />
+                </svg>
+              </span>
+              <span className="hero-stat-text">
+                <span className="hero-stat-num">{visitors === null ? '0' : visitors.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>
+                <span className="hero-stat-label">{t('home.learners')}</span>
+              </span>
             </div>
             <h1 className="display">{t('home.title')}</h1>
             <div className="hero-actions">
