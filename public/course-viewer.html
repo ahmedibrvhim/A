@@ -3386,7 +3386,26 @@ html[data-vlang="ar"] .ch-chips{justify-content:flex-start;}
   <div class="sidebar">
     <div class="sidebar-inner" id="sidebarInner">
 
-      <!-- SECTION 1: SETTINGS (language + back) -->
+      <!-- SECTION 1: CHAPTERS -->
+      <section class="sb-section" id="secChapters" data-sec="chapters">
+        <div class="sidebar-head">
+          <button type="button" class="sb-sec-toggle" aria-expanded="true" aria-controls="secChaptersBody" onclick="toggleSbSection('chapters')" title="Show / hide section" data-i18n-title="sb.toggle">
+            <h3 data-i18n="sb.chapters">Chapters</h3><span class="sb-state" aria-hidden="true"><span class="sb-st-close" data-i18n="sb.close">Close</span><span class="sb-st-open" data-i18n="sb.open">Open</span><svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+          </button>
+          <button class="add-chapter-btn admin-only" onclick="openAddChapterModal()" data-i18n="sb.add">+ Add</button>
+        </div>
+        <div class="sb-sec-body" id="secChaptersBody"><div class="sb-sec-inner">
+          <!-- HOME / COVER button -->
+          <button class="home-btn active" id="homeBtn" onclick="goHome()">
+            <div class="home-icon"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
+            <div class="home-label" data-i18n="sb.cover">Cover</div>
+          </button>
+          <div id="chapterList"></div>
+        </div></div>
+      </section>
+
+
+      <!-- SECTION 2: SETTINGS (language + back) -->
       <section class="sb-section" id="secSettings" data-sec="settings">
         <div class="sidebar-head">
           <button type="button" class="sb-sec-toggle" aria-expanded="true" aria-controls="secSettingsBody" onclick="toggleSbSection('settings')" title="Show / hide section" data-i18n-title="sb.toggle">
@@ -3404,25 +3423,6 @@ html[data-vlang="ar"] .ch-chips{justify-content:flex-start;}
             </div>
           </div>
           <button class="sidebar-back-btn" onclick="window.location.href='/courses'" title="Back to Course Page" data-i18n-title="sb.back" aria-label="Back to Course Page" data-i18n-aria="sb.back"><span aria-hidden="true" class="back-arrow">←</span> <span data-i18n="sb.back">Back to Course Page</span></button>
-        </div></div>
-      </section>
-
-
-      <!-- SECTION 2: CHAPTERS -->
-      <section class="sb-section" id="secChapters" data-sec="chapters">
-        <div class="sidebar-head">
-          <button type="button" class="sb-sec-toggle" aria-expanded="true" aria-controls="secChaptersBody" onclick="toggleSbSection('chapters')" title="Show / hide section" data-i18n-title="sb.toggle">
-            <h3 data-i18n="sb.chapters">Chapters</h3><span class="sb-state" aria-hidden="true"><span class="sb-st-close" data-i18n="sb.close">Close</span><span class="sb-st-open" data-i18n="sb.open">Open</span><svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
-          </button>
-          <button class="add-chapter-btn admin-only" onclick="openAddChapterModal()" data-i18n="sb.add">+ Add</button>
-        </div>
-        <div class="sb-sec-body" id="secChaptersBody"><div class="sb-sec-inner">
-          <!-- HOME / COVER button -->
-          <button class="home-btn active" id="homeBtn" onclick="goHome()">
-            <div class="home-icon"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
-            <div class="home-label" data-i18n="sb.cover">Cover</div>
-          </button>
-          <div id="chapterList"></div>
         </div></div>
       </section>
 
