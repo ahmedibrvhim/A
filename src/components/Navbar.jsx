@@ -54,12 +54,12 @@ export default function Navbar() {
       window.removeEventListener('keydown', onKey);
     };
   }, []);
-  // Lock page scrolling only while the phone menu is open — and always release it
+  // No scroll lock: setting overflow:hidden on <html>/<body> made the sticky bar jump and the page shift on phones.
+  // The open menu is fixed, covers the whole screen under the bar, and keeps its own scrolling (overscroll-behavior: contain).
   useEffect(() => {
-    document.documentElement.style.overflow = menu ? 'hidden' : '';
-    document.body.style.overflow = menu ? 'hidden' : '';
-    return () => { document.documentElement.style.overflow = ''; document.body.style.overflow = ''; };
-  }, [menu]);
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+  }, []);
 
   const name = user ? (user.displayName || (user.email || '').split('@')[0]) : '';
   const isAdmin = liveUser && ADMIN_EMAILS.includes((liveUser.email || '').toLowerCase());

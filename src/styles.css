@@ -793,3 +793,13 @@ html, body { overflow-anchor: none; }
 .step-num { position: relative; isolation: isolate; transform: none; border: 0; background: transparent; }
 .step-num::before { content: ''; position: absolute; inset: 4px; border: 1px solid #8b0000; background: #0a0a0a; transform: rotate(45deg); z-index: -1; box-shadow: 0 0 12px rgba(139,0,0,.35); }
 @media (max-width: 860px) { .skull-frame { width: 235px; height: 235px; } }
+
+
+/* ── Phone menu: opens cleanly after scrolling (no page scroll-lock, bar stays pinned, menu scrolls on its own) ── */
+@media (max-width: 860px) {
+  .nav { position: fixed; top: 0; inset-inline: 0; }
+  #root, .app, body { scroll-padding-top: var(--nav-h); }
+  body { padding-top: var(--nav-h); }
+  .mobile-menu { top: calc(var(--nav-h) + 1px); bottom: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; transform: none; transition: opacity .2s, visibility .2s; }
+  .mobile-menu:not(.open) { transform: translateY(-8px); }
+}
