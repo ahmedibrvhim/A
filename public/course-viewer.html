@@ -5656,8 +5656,12 @@ function updateUI() {
   const pg = currentPage, tot = totalPages || 1;
   document.getElementById('topPageIndicator').textContent = `${pg} / ${tot}`;
   VI.set(document.getElementById('scrollPageLabel'),'page.of',{n:pg,t:tot});
-  document.getElementById('navPrev').disabled = pg <= 1;
-  document.getElementById('navNext').disabled = pg >= totalPages;
+  // All Pages view: prev/next arrows are disabled and hidden (the reader just scrolls)
+  const _allView = viewMode === 'all';
+  const _np = document.getElementById('navPrev'), _nn = document.getElementById('navNext');
+  _np.disabled = _allView || pg <= 1;
+  _nn.disabled = _allView || pg >= totalPages;
+  _np.style.display = _nn.style.display = _allView ? 'none' : '';
   document.getElementById('pageJumpInput').value = pg;
 }
 
@@ -5770,8 +5774,10 @@ function showToast(msg) {
 // ══ KEYBOARD ══
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); nextPage(); }
-  if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   { e.preventDefault(); prevPage(); }
+  if (viewMode !== 'all') {   // in All Pages view the arrow keys scroll normally
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); nextPage(); }
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   { e.preventDefault(); prevPage(); }
+  }
   if (e.key === '+' || e.key === '=') zoom(0.25);
   if (e.key === '-')                   zoom(-0.25);
   if (e.key === 'Escape') {
