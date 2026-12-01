@@ -777,3 +777,20 @@ html, body { overflow-anchor: none; }
 .hero-stat-label { font-size: 10px; letter-spacing: 3px; line-height: 1; color: var(--muted); }
 [dir='rtl'] .hero-stat { padding: 14px 24px 14px 30px; }
 @media (max-width: 860px) { .hero-stat { margin-top: 24px; padding: 12px 24px 12px 18px; gap: 14px; } .hero-stat-num { font-size: 1.4rem; } }
+
+
+/* ── Home: title + button are their own section under the hero line (same structure as "How it works") ── */
+.hero { padding: 48px 0 40px; }
+.hero + .section { padding-top: 72px; }
+.home-title-section { padding-block: 56px 60px; }
+.home-title-section .section-head { margin-bottom: 28px; }
+.section-head h1.display { font-family: 'Cinzel Decorative', serif; text-transform: uppercase; letter-spacing: .1em; font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.1; text-shadow: 0 0 30px rgba(139,0,0,.55); }
+.section-head h1.display::after { content: ''; display: block; width: 90px; height: 1px; margin: 18px auto 0; background: linear-gradient(90deg, transparent, #dc143c, transparent); }
+[dir='rtl'] .section-head h1.display { font-family: 'Cinzel Decorative', serif; letter-spacing: .04em !important; text-transform: uppercase !important; direction: ltr; }
+.home-title-actions { display: flex; justify-content: center; }
+.home-title-section + .section { padding-top: 64px; }
+@media (max-width: 860px) { .hero { padding: 32px 0 30px; } .home-title-section { padding-block: 44px 48px; } .home-title-section + .section { padding-top: 44px; } }
+
+/* ── "How it works" numbers: the diamond is drawn behind, the number itself stays straight ── */
+.step-num { position: relative; isolation: isolate; transform: none; border: 0; background: transparent; }
+.step-num::before { content: ''; position: absolute; inset: 4px; border: 1px solid #8b0000; background: #0a0a0a; transform: rotate(45deg); z-index: -1; box-shadow: 0 0 12px rgba(139,0,0,.35); }

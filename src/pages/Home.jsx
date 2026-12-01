@@ -14,23 +14,45 @@ const Svg = ({ children }) => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 );
 
+// Last known count is remembered, so the counter shows instantly (same trick as the rating on the course page).
+// The live number replaces it as soon as Firestore answers.
+const VISITORS_KEY = 'visitorsCount_v1';
+const readVisitorsCache = () => {
+  try {
+    const raw = localStorage.getItem(VISITORS_KEY);
+    const n = Number(raw);
+    return raw !== null && Number.isFinite(n) ? n : null;
+  } catch (e) { return null; }
+};
+const writeVisitorsCache = (n) => { try { localStorage.setItem(VISITORS_KEY, String(n)); } catch (e) {} };
+
 function useVisitors() {
-  const [count, setCount] = useState(null);
+  const [count, setCount] = useState(readVisitorsCache);
   useEffect(() => {
     let alive = true;
+    const show = (n) => { if (alive) setCount(n); writeVisitorsCache(n); };
     (async () => {
+      const ref = doc(db, 'siteStats', 'visitors');
       try {
-        const ref = doc(db, 'siteStats', 'visitors');
+        // 1) read first and show it right away
+        const snap = await getDoc(ref);
+        show(snap.exists() ? snap.data().count || 0 : 0);
+      } catch (e) {
+        console.error('Visitor counter error:', e);
+      }
+      try {
+        // 2) count this visit in the background (once per browser session), then show the updated number
         if (!sessionStorage.getItem('brandA_visited')) {
           sessionStorage.setItem('brandA_visited', '1');
-          await runTransaction(db, async (tx) => {
+          const next = await runTransaction(db, async (tx) => {
             const snap = await tx.get(ref);
+            const n = (snap.exists() ? snap.data().count || 0 : 0) + 1;
             if (!snap.exists()) tx.set(ref, { count: 1 });
-            else tx.update(ref, { count: (snap.data().count || 0) + 1 });
+            else tx.update(ref, { count: n });
+            return n;
           });
+          show(next);
         }
-        const snap = await getDoc(ref);
-        if (alive) setCount(snap.exists() ? snap.data().count || 0 : 0);
       } catch (e) {
         console.error('Visitor counter error:', e);
       }
@@ -73,10 +95,17 @@ export default function Home() {
                 <span className="hero-stat-label">{t('home.learners')}</span>
               </span>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="section section-alt home-title-section">
+        <div className="container">
+          <div className="section-head center">
             <h1 className="display">{t('home.title')}</h1>
-            <div className="hero-actions">
-              <Link to="/courses" className="btn btn-primary btn-lg">{t('home.cta')}</Link>
-            </div>
+          </div>
+          <div className="home-title-actions">
+            <Link to="/courses" className="btn btn-primary btn-lg">{t('home.cta')}</Link>
           </div>
         </div>
       </section>
