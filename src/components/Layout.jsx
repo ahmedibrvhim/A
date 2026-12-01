@@ -7,60 +7,52 @@ import CartDrawer from './CartDrawer.jsx';
   Always open a page at its very top. Phones restore the previous scroll position on reload / back,
   which could leave the home page resting with the skull half under the top bar.
 */
-/* Set to true to switch OFF the browser's pull-down-to-refresh on this site (the page then simply can't be pulled at the top).
-   Leave false = normal pull-to-refresh. Flip it only if the top bar still gets stuck over the skull after a pull-refresh. */
-const DISABLE_PULL_REFRESH = false;
-
-function useStartAtTop() {
+/*
+  No pull-down-to-refresh on this site.
+  On iPhone Chrome a pull-to-refresh left the page's scroll state broken (top bar stuck over the skull, further pulls refused).
+  So while the page is at the very top, a downward drag does nothing (like there is no "before the top"), and the page is
+  never reloaded by pulling. Scrolling down and back up works as normal; the list inside the question pop-up keeps its own scroll.
+*/
+function useNoPullRefresh() {
   useEffect(() => {
     try { if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'; } catch (e) {}
 
-    // After a pull-to-refresh, iPhone Chrome can leave the page's real scroll offset out of step with what the page reports,
-    // so the top bar ends up on the skull and the next pull-to-refresh is refused. For the first seconds after loading
-    // (and only until the visitor touches the screen) we keep the page at the very top and re-sync the offset.
+    // 1) tell the browser not to chain overscroll into refresh / bounce (iOS 16+, Chrome)
+    const root = document.documentElement, body = document.body;
+    const prevR = root.style.overscrollBehaviorY, prevB = body.style.overscrollBehaviorY;
+    root.style.overscrollBehaviorY = 'none'; body.style.overscrollBehaviorY = 'none';
+
+    // 2) older iPhone browsers ignore that: cancel any downward drag that starts / continues while the page is at the top
+    let lastY = 0;
+    const ts = (e) => { lastY = e.touches[0].clientY; };
+    const tm = (e) => {
+      const y = e.touches[0].clientY, dy = y - lastY; lastY = y;
+      if (e.touches.length > 1) return;                                   // pinch zoom
+      if (window.scrollY > 0 || dy <= 0) return;                          // not at the top, or dragging up
+      if (e.target.closest && e.target.closest('.skull-sheet-body')) return;   // the pop-up list handles its own scroll
+      if (e.cancelable) e.preventDefault();
+    };
+    document.addEventListener('touchstart', ts, { passive: true });
+    document.addEventListener('touchmove', tm, { passive: false });
+
+    // 3) if the page ever loads already scrolled by itself (restored position), start at the top — until the visitor touches it
     let touched = false;
     const mark = () => { touched = true; };
     const evs = ['wheel', 'touchstart', 'keydown', 'mousedown'];
     evs.forEach(ev => window.addEventListener(ev, mark, { passive: true, once: true }));
-
-    const fix = () => {                                   // page is scrolled down by itself -> back to the top
-      if (touched) return;
-      if (window.scrollY > 0) window.scrollTo(0, 0);
-    };
-    const resync = () => {                                // page says "0": nudge 1px and back so the phone's real offset matches
-      if (touched || window.scrollY < 0) return;
-      window.scrollTo(0, 1);
-      requestAnimationFrame(() => { if (!touched) window.scrollTo(0, 0); });
-    };
-
-    fix(); resync();
-    const onLoad = () => { fix(); resync(); };
-    const onShow = () => { fix(); resync(); };
-    window.addEventListener('load', onLoad, { once: true });
-    window.addEventListener('pageshow', onShow);
-    const iv = setInterval(fix, 150);                     // first ~3 s: catch a late scroll restore
+    const fix = () => { if (!touched && window.scrollY > 0) window.scrollTo(0, 0); };
+    fix();
+    window.addEventListener('load', fix, { once: true });
+    window.addEventListener('pageshow', fix);
+    const iv = setInterval(fix, 150);
     const stop = setTimeout(() => clearInterval(iv), 3000);
-    const t2 = setTimeout(resync, 1200);
-
-    // optional: block pull-to-refresh completely
-    let sy = 0, offTouch = null;
-    if (DISABLE_PULL_REFRESH) {
-      const ts = (e) => { sy = e.touches[0].clientY; };
-      const tm = (e) => {
-        if (window.scrollY > 0 || e.touches[0].clientY - sy <= 0) return;
-        if (e.target.closest && e.target.closest('.skull-sheet-body')) return;
-        e.preventDefault();
-      };
-      document.addEventListener('touchstart', ts, { passive: true });
-      document.addEventListener('touchmove', tm, { passive: false });
-      offTouch = () => { document.removeEventListener('touchstart', ts); document.removeEventListener('touchmove', tm); };
-    }
 
     return () => {
-      clearInterval(iv); clearTimeout(stop); clearTimeout(t2);
-      window.removeEventListener('load', onLoad); window.removeEventListener('pageshow', onShow);
+      root.style.overscrollBehaviorY = prevR; body.style.overscrollBehaviorY = prevB;
+      document.removeEventListener('touchstart', ts); document.removeEventListener('touchmove', tm);
+      clearInterval(iv); clearTimeout(stop);
+      window.removeEventListener('load', fix); window.removeEventListener('pageshow', fix);
       evs.forEach(ev => window.removeEventListener(ev, mark));
-      if (offTouch) offTouch();
     };
   }, []);
 }
@@ -68,7 +60,7 @@ function useStartAtTop() {
 export default function Layout() {
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
-  useStartAtTop();
+  useNoPullRefresh();
   return (
     <>
       <Navbar />
