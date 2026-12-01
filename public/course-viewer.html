@@ -4819,7 +4819,11 @@ function _alignPageTop(el) {
 }
 function _centerX() {
   const w = _wrapEl();
-  return Math.max(0, (w.scrollWidth - w.clientWidth) / 2);
+  const over = w.scrollWidth - w.clientWidth;
+  // Not zoomed in: pages are already centred by CSS, so never scroll sideways.
+  // (A few px of transient overflow from borders/shadows/scrollbar used to turn into a left shift.)
+  if (zoomLevel <= 1.001 || over < 48) return 0;
+  return Math.max(0, over / 2);
 }
 function _centerTop() { instantScroll(_wrapEl(), 0, _centerX()); }
 
@@ -5094,7 +5098,7 @@ function _applyAnchor(a, lang) {
   if (!r.height || !a.w) return false;
   const line = a.ref === 'top' ? wr.top : wr.top + wr.height / 2;
   const top = wrap.scrollTop + (r.top + a.dy * (r.width / a.w) - line);
-  const left = a.fx == null ? _centerX() : Math.max(0, a.fx * wrap.scrollWidth - wrap.clientWidth / 2);
+  const left = (a.fx == null || zoomLevel <= 1.001) ? _centerX() : Math.max(0, a.fx * wrap.scrollWidth - wrap.clientWidth / 2);
   instantScroll(wrap, Math.max(0, top), left);
   return true;
 }
