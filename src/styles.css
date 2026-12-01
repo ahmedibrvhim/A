@@ -815,3 +815,10 @@ html, body { overflow-anchor: none; }
     background: #000;
   }
 }
+
+
+/* While the phone menu is open the page itself is hidden (it keeps its height, so the scroll position is untouched) — nothing can show from underneath */
+@media (max-width: 860px) {
+  html.menu-open, html.menu-open body { background: #000; }
+  html.menu-open main.page { visibility: hidden; }
+}

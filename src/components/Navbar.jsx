@@ -58,6 +58,7 @@ export default function Navbar() {
   // Touches inside the menu still scroll it; touches anywhere else are swallowed so the page underneath never moves.
   useEffect(() => {
     const root = document.documentElement, body = document.body;
+    root.classList.toggle('menu-open', menu);
     root.style.overflow = menu ? 'hidden' : '';
     body.style.overflow = menu ? 'hidden' : '';
     if (!menu) return undefined;
@@ -68,6 +69,7 @@ export default function Navbar() {
     document.addEventListener('touchmove', block, { passive: false });
     return () => {
       document.removeEventListener('touchmove', block);
+      root.classList.remove('menu-open');
       root.style.overflow = '';
       body.style.overflow = '';
     };
