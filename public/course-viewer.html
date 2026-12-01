@@ -3215,7 +3215,7 @@ html[data-vlang="ar"] .chapter-btn,html[data-vlang="ar"] .home-btn{text-align:ri
   <div class="topbar-divider"></div>
   <div class="course-title-bar" id="courseTitle">How To Rebirth — Course Viewer</div>
   <div class="topbar-right">
-    <div class="page-indicator" id="topPageIndicator" style="display:none" hidden>— / —</div>
+    <div class="page-indicator" id="topPageIndicator">— / —</div>
     <div class="admin-tools admin-only" id="adminTools">
       <button class="topbar-btn admin-toggle" id="adminToggleBtn" onclick="toggleAdminMenu(event)" aria-haspopup="true" aria-expanded="false" title="Admin tools" data-i18n-title="tb.admin.title">⚙<span class="at-label" data-i18n="tb.admin">Admin</span><span class="at-caret">▾</span></button>
       <div class="admin-menu" id="adminMenu">
@@ -3657,11 +3657,7 @@ window.openRequestedChapter = function () {
     if (!n || n < 1) return;
     const list = window.IS_ADMIN ? state.chapters : state.chapters.filter(ch => !ch.hidden);
     const ch = list[n - 1];
-    if (ch) {
-      // Let the access-gate fade finish and the viewer get its real size before loading,
-      // so both language PDFs are measured/built correctly when arriving from the Courses page
-      requestAnimationFrame(() => setTimeout(() => chapterClick(ch.id), 150));
-    }
+    if (ch) chapterClick(ch.id);
     // clean the address bar so a refresh doesn't re-trigger it
     params.delete('chapter');
     const qs = params.toString();
@@ -4980,30 +4976,16 @@ async function openChapterPdfs(id, opts) {
   if (keys[second]) {
     docReady[second] = (async () => {
       _setPending(second, true);
-      // Up to 3 tries: a slow / cold connection (e.g. arriving from the Courses page) must not leave the chapter with one PDF only
-      let lastErr = null;
       try {
-        for (let attempt = 0; attempt < 3; attempt++) {
-          if (token !== _openToken) return;
-          try {
-            const d2 = await _loadDocForKey(keys[second], false);
-            if (token !== _openToken) { try { d2.destroy(); } catch (e) {} return; }
-            docs[second] = d2;
-            await buildLayer(second, token, false);
-            if (token !== _openToken) return;
-            scheduleFill(0);
-            lastErr = null;
-            break;
-          } catch (err) {
-            lastErr = err;
-            if (docs[second] && token === _openToken && !layers[second]) docs[second] = null;
-            await new Promise(r => setTimeout(r, 1200 * (attempt + 1)));
-          }
-        }
-        if (lastErr) {
-          console.warn('Preloading the other language failed', lastErr);
-          if (token === _openToken) showToast(vt('t.pdf.preload',{lang:vt(second === 'en' ? 't.lang.en' : 't.lang.ar')}));
-        }
+        const d2 = await _loadDocForKey(keys[second], false);
+        if (token !== _openToken) { try { d2.destroy(); } catch (e) {} return; }
+        docs[second] = d2;
+        await buildLayer(second, token, false);
+        if (token !== _openToken) return;
+        scheduleFill(0);
+      } catch (err) {
+        console.warn('Preloading the other language failed', err);
+        if (token === _openToken) showToast(vt('t.pdf.preload',{lang:vt(second === 'en' ? 't.lang.en' : 't.lang.ar')}));
       } finally { if (token === _openToken) _setPending(second, false); }
     })();
   }
@@ -5533,10 +5515,8 @@ document.addEventListener('keydown', e => {
 });
 
 // ══ MODAL ENTER KEY ══
-['chModalNameAr','chModalDescAr','chModalNameEn','chModalDescEn'].forEach(id => {
-  const el = document.getElementById(id);
-  if (el) el.addEventListener('keydown', e => { if (e.key === 'Enter') saveChapterModal(); });
-});
+document.getElementById('chModalName').addEventListener('keydown', e => { if (e.key === 'Enter') saveChapterModal(); });
+document.getElementById('chModalDesc').addEventListener('keydown', e => { if (e.key === 'Enter') saveChapterModal(); });
 
 document.getElementById('confirmOkBtn').addEventListener('click', () => {
   const cb = confirmCallback;
