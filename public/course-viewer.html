@@ -948,15 +948,30 @@ document.getElementById('accessGate').style.display = 'flex';
 document.getElementById('appShell').style.display   = 'none';
 
 
+// A Firestore read that never answers (bad connection) must not leave the gate on "Verifying…" forever
+function _withTimeout(promise, ms, label) {
+  let t;
+  const timeout = new Promise((_, rej) => { t = setTimeout(() => rej(new Error((label || 'request') + ' timed out')), ms); });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(t));
+}
+async function _retry(fn, tries, ms, label) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try { return await _withTimeout(fn(), ms, label); }
+    catch (e) { last = e; await new Promise(r => setTimeout(r, 600)); }
+  }
+  throw last;
+}
+
 // ── BLOCKED USER CHECK (same rules as curses.html: by uid or email) ──
 async function findBlockRecord(user) {
   try {
     if (user.uid) {
-      const s1 = await getDocs(query(collection(firestoreDb, 'blockedUsers'), where('uid', '==', user.uid)));
+      const s1 = await _retry(() => getDocs(query(collection(firestoreDb, 'blockedUsers'), where('uid', '==', user.uid))), 2, 10000, 'block check');
       if (!s1.empty) return s1.docs[0].data();
     }
     if (user.email) {
-      const s2 = await getDocs(query(collection(firestoreDb, 'blockedUsers'), where('email', '==', user.email)));
+      const s2 = await _retry(() => getDocs(query(collection(firestoreDb, 'blockedUsers'), where('email', '==', user.email))), 2, 10000, 'block check');
       if (!s2.empty) return s2.docs[0].data();
     }
   } catch (e) { console.warn('Block check error:', e); }
@@ -982,9 +997,12 @@ function showBlockedGate(rec) {
   };
 }
 
+let _accessRun = 0;
 async function checkAccess(user) {
   const gate = document.getElementById('accessGate');
   const gateMsg = document.getElementById('gateMsg');
+  const run = ++_accessRun;                       // a newer auth event supersedes this run
+  if (window._gateOpen && user) return;          // already inside: later auth refreshes must not re-run the gate
 
   // Not logged in
   if (!user) {
@@ -1017,11 +1035,13 @@ async function checkAccess(user) {
       where('userId', '==', user.uid),
       where('status', '==', 'confirmed')
     );
-    const ordersP = getDocs(q);
+    const ordersP = _retry(() => getDocs(q), 3, 10000, 'orders check');
     ordersP.catch(() => {});
     const blockRec = await findBlockRecord(user);
+    if (run !== _accessRun) return;
     if (blockRec) { showBlockedGate(blockRec); return; }
     const snap = await ordersP;
+    if (run !== _accessRun) return;
     if (!snap.empty) {
       // Access granted — play animation then reveal app
       showAccessGranted(() => {
@@ -1037,7 +1057,7 @@ async function checkAccess(user) {
         where('userId', '==', user.uid),
         where('status', '==', 'pending')
       );
-      const pendingSnap = await getDocs(qPending);
+      const pendingSnap = await _retry(() => getDocs(qPending), 2, 10000, 'pending check');
       if (!pendingSnap.empty) {
         gateMsg.innerHTML = `
           <div class="gate-icon">⏳</div>
@@ -1059,7 +1079,8 @@ async function checkAccess(user) {
       <div class="gate-icon">⚠️</div>
       <div class="gate-title">${vt('gate.failed.title')}</div>
       <div class="gate-sub">${vt('gate.failed.sub')}</div>
-      <a href="/courses" class="gate-btn">${vt('gate.back')}</a>`;
+      <a href="#" class="gate-btn" onclick="location.reload();return false;">↻ Retry</a>
+      <a href="/courses" class="gate-btn" style="margin-top:10px;">${vt('gate.back')}</a>`;
   }
 }
 
@@ -1249,13 +1270,17 @@ function showAccessGranted(onComplete) {
   // ── Phase 5: Whole gate fades + app reveals (2800ms) ──
   setTimeout(() => {
     gate.classList.add('fade-out');
-    gate.addEventListener('animationend', () => {
+    let finished = false;
+    const finish = () => {
+      if (finished) return; finished = true;
       canvas.style.display = 'none';
       stopParticles();
       gate.style.display = 'none';
       overlay.style.display = 'none';
       if (onComplete) onComplete();
-    }, { once: true });
+    };
+    gate.addEventListener('animationend', finish, { once: true });
+    setTimeout(finish, 1200);     // safety net: animationend never fires if animations are off / tab is in the background
   }, 2800);
 }
 
