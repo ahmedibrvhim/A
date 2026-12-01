@@ -76,6 +76,8 @@
       'sb.chapters': 'Chapters',
       'sb.settings': 'Settings',
       'sb.toggle': 'Show / hide section',
+      'sb.open': 'Open',
+      'sb.close': 'Close',
       'sb.add': '+ Add',
       'sb.cover': 'Cover',
       'sb.none.admin': 'No chapters yet.<br>Click + Add to create one.',
@@ -303,8 +305,10 @@
 
       'sb.back': 'العودة إلى صفحة الدورة',
       'sb.chapters': 'الفصول',
-      'sb.settings': 'اعدادات',
+      'sb.settings': 'الإعدادات',
       'sb.toggle': 'إظهار / إخفاء القسم',
+      'sb.open': 'فتح',
+      'sb.close': 'إغلاق',
       'sb.add': '+ إضافة',
       'sb.cover': 'الغلاف',
       'sb.none.admin': 'لا توجد فصول بعد.<br>اضغط + إضافة لإنشاء فصل.',
@@ -3187,6 +3191,50 @@ html[data-vlang="ar"] .toast.show{transform:translateX(calc(-50% - var(--sidebar
 /* Arabic: sidebar contents read right-to-left */
 html[data-vlang="ar"] .chapter-btn,html[data-vlang="ar"] .home-btn{text-align:right;}
 </style>
+<style id="sidebar-v3">
+/* ══ Sidebar v3: Settings on top, clear Open / Close buttons, same layout in EN + AR ══ */
+.sb-section + .sb-section{margin-top:0;border-top:1px solid var(--border);}
+.sb-section .sidebar-head{padding:8px 12px;min-height:56px;gap:8px;border-bottom:none;}
+.sb-sec-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 6px 0 14px;
+  border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.04);cursor:pointer;transition:border-color .2s,background .2s;}
+html[data-vlang="ar"] .sb-sec-toggle{padding:0 14px 0 6px;}
+.sb-sec-toggle:hover{border-color:rgba(217,45,67,.6);background:rgba(217,45,67,.07);}
+.sb-sec-toggle h3{flex:1;margin:0;font-size:12px;letter-spacing:2px;color:var(--white);text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+html[data-vlang="ar"] .sb-sec-toggle h3{font-size:15px;font-weight:700;letter-spacing:0;}
+.sb-state{flex:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;
+  background:rgba(217,45,67,.14);border:1px solid rgba(217,45,67,.55);color:var(--crimson);font-size:11px;font-weight:700;line-height:1;}
+html[data-vlang="ar"] .sb-state{font-size:12px;font-family:'Cairo','Inter',sans-serif;}
+.sb-state .sb-chev{width:14px;height:14px;color:currentColor;transform:rotate(180deg);}
+.sb-st-open{display:none;}
+.sb-section.collapsed .sb-st-open{display:inline;}
+.sb-section.collapsed .sb-st-close{display:none;}
+.sb-section.collapsed .sb-state .sb-chev,
+html[data-vlang="ar"] .sb-section.collapsed .sb-state .sb-chev{transform:rotate(0deg);}
+.sb-section.collapsed .sb-state{background:rgba(255,255,255,.06);border-color:var(--border);color:var(--white);}
+.sb-section .add-chapter-btn{flex:none;height:40px;padding:0 12px;}
+.sb-sec-inner{padding-bottom:12px;}
+.sb-section.collapsed .sb-sec-inner{padding-bottom:0;}
+
+/* Settings card: language row + back button share the same 12px gutters */
+#secSettings .sb-lang{margin:4px 12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.02);min-height:56px;}
+#secSettings .sidebar-back-btn{width:calc(100% - 24px);margin:10px 12px 0;padding:10px 12px;min-height:52px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.02);}
+#secSettings .sidebar-back-btn [data-i18n]{font-size:12px;letter-spacing:.5px;text-transform:none;}
+html[data-vlang="ar"] #secSettings .sidebar-back-btn [data-i18n]{font-size:14px;}
+html[data-vlang="ar"] .sb-lang-text{font-size:14px;font-weight:700;}
+.sb-lang-seg{width:150px;}
+
+/* Chapters content */
+.home-btn{width:calc(100% - 24px);margin:4px 12px 0;}
+#chapterList{padding:10px 12px 0;}
+.chapter-actions{padding:10px 12px 12px !important;}
+.sub-sections{margin:0 12px 12px;}
+html[data-vlang="ar"] .home-btn,html[data-vlang="ar"] .chapter-btn{text-align:right;direction:rtl;}
+html[data-vlang="ar"] .chapter-btn{flex-direction:row;}
+html[data-vlang="ar"] .chapter-info{text-align:right;}
+html[data-vlang="ar"] .ch-chips{justify-content:flex-start;}
+.canvas-wrap{scrollbar-gutter:stable;}
+.lang-layer{align-items:center;}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -3265,29 +3313,11 @@ html[data-vlang="ar"] .chapter-btn,html[data-vlang="ar"] .home-btn{text-align:ri
   <div class="sidebar">
     <div class="sidebar-inner" id="sidebarInner">
 
-      <!-- SECTION 1: CHAPTERS -->
-      <section class="sb-section" id="secChapters" data-sec="chapters">
-        <div class="sidebar-head">
-          <button type="button" class="sb-sec-toggle" aria-expanded="true" aria-controls="secChaptersBody" onclick="toggleSbSection('chapters')" title="Show / hide section" data-i18n-title="sb.toggle">
-            <svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><h3 data-i18n="sb.chapters">Chapters</h3>
-          </button>
-          <button class="add-chapter-btn admin-only" onclick="openAddChapterModal()" data-i18n="sb.add">+ Add</button>
-        </div>
-        <div class="sb-sec-body" id="secChaptersBody"><div class="sb-sec-inner">
-          <!-- HOME / COVER button -->
-          <button class="home-btn active" id="homeBtn" onclick="goHome()">
-            <div class="home-icon"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
-            <div class="home-label" data-i18n="sb.cover">Cover</div>
-          </button>
-          <div id="chapterList"></div>
-        </div></div>
-      </section>
-
-      <!-- SECTION 2: SETTINGS (language + back) -->
+      <!-- SECTION 1: SETTINGS (language + back) -->
       <section class="sb-section" id="secSettings" data-sec="settings">
         <div class="sidebar-head">
           <button type="button" class="sb-sec-toggle" aria-expanded="true" aria-controls="secSettingsBody" onclick="toggleSbSection('settings')" title="Show / hide section" data-i18n-title="sb.toggle">
-            <svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><h3 data-i18n="sb.settings">Settings</h3>
+            <h3 data-i18n="sb.settings">Settings</h3><span class="sb-state" aria-hidden="true"><span class="sb-st-close" data-i18n="sb.close">Close</span><span class="sb-st-open" data-i18n="sb.open">Open</span><svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
           </button>
         </div>
         <div class="sb-sec-body" id="secSettingsBody"><div class="sb-sec-inner">
@@ -3301,6 +3331,25 @@ html[data-vlang="ar"] .chapter-btn,html[data-vlang="ar"] .home-btn{text-align:ri
             </div>
           </div>
           <button class="sidebar-back-btn" onclick="window.location.href='/courses'" title="Back to Course Page" data-i18n-title="sb.back" aria-label="Back to Course Page" data-i18n-aria="sb.back"><span aria-hidden="true" class="back-arrow">←</span> <span data-i18n="sb.back">Back to Course Page</span></button>
+        </div></div>
+      </section>
+
+
+      <!-- SECTION 2: CHAPTERS -->
+      <section class="sb-section" id="secChapters" data-sec="chapters">
+        <div class="sidebar-head">
+          <button type="button" class="sb-sec-toggle" aria-expanded="true" aria-controls="secChaptersBody" onclick="toggleSbSection('chapters')" title="Show / hide section" data-i18n-title="sb.toggle">
+            <h3 data-i18n="sb.chapters">Chapters</h3><span class="sb-state" aria-hidden="true"><span class="sb-st-close" data-i18n="sb.close">Close</span><span class="sb-st-open" data-i18n="sb.open">Open</span><svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+          </button>
+          <button class="add-chapter-btn admin-only" onclick="openAddChapterModal()" data-i18n="sb.add">+ Add</button>
+        </div>
+        <div class="sb-sec-body" id="secChaptersBody"><div class="sb-sec-inner">
+          <!-- HOME / COVER button -->
+          <button class="home-btn active" id="homeBtn" onclick="goHome()">
+            <div class="home-icon"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
+            <div class="home-label" data-i18n="sb.cover">Cover</div>
+          </button>
+          <div id="chapterList"></div>
         </div></div>
       </section>
 
@@ -4669,6 +4718,9 @@ function _toastLoadError(err) {
 // ══════════════════════════════════════════════════════════════════
 let _suppressPageTrack = false;
 let _trackTimer = null;
+let _settleToken = 0;            // bumps whenever the reader touches the screen: cancels pending position fix-ups
+let _lastUserInput = 0;          // time of the last real wheel / touch / key / pointer input
+let _pointerHeld = false;        // finger / mouse is down on the viewer (scrollbar drag, panning)
 
 function _wrapEl()   { return document.getElementById('canvasWrap'); }
 function _otherLang(l) { return l === 'ar' ? 'en' : 'ar'; }
@@ -4691,6 +4743,42 @@ function pauseTracking(ms) {
   _suppressPageTrack = true;
   clearTimeout(_trackTimer);
   _trackTimer = setTimeout(() => { _suppressPageTrack = false; }, ms);
+}
+// Only real reader input may change currentPage. Layout shifts, scrollbar changes and
+// display:none/flex layer swaps fire stray scroll events that used to overwrite the page.
+function _noteUser() {
+  _lastUserInput = Date.now();
+  _settleToken++;
+  if (_suppressPageTrack) { _suppressPageTrack = false; clearTimeout(_trackTimer); }
+}
+function _userIsScrolling() { return _pointerHeld || (Date.now() - _lastUserInput) < 1500; }
+(function bindUserInput() {
+  const wrap = document.getElementById('canvasWrap');
+  if (!wrap) return;
+  ['wheel', 'touchmove'].forEach(ev => wrap.addEventListener(ev, _noteUser, { passive: true }));
+  ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => wrap.addEventListener(ev, () => { _pointerHeld = true; _noteUser(); }, { passive: true }));
+  ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach(ev => window.addEventListener(ev, () => { if (_pointerHeld) { _pointerHeld = false; _lastUserInput = Date.now(); } }, { passive: true }));
+  document.addEventListener('keydown', e => {
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) _noteUser();
+  });
+})();
+// Put the view in place now, then again once the layout has settled (next frames + short timers),
+// so the position never depends on a half-finished layout. Any reader input cancels it.
+function _settle(fn) {
+  const t = ++_settleToken;
+  pauseTracking(900);
+  const run = () => { if (t === _settleToken) { try { fn(); } catch (e) {} } };
+  run();
+  requestAnimationFrame(() => { run(); requestAnimationFrame(run); });
+  setTimeout(run, 120);
+  setTimeout(run, 400);
+}
+// Top of a page at the top of the viewer (no tracking pause: _settle owns that)
+function _alignPageTop(el) {
+  const wrap = _wrapEl();
+  if (!wrap || !el) return;
+  const top = el.getBoundingClientRect().top - wrap.getBoundingClientRect().top + wrap.scrollTop - 12;
+  instantScroll(wrap, Math.max(0, top), _centerX());
 }
 function _centerX() {
   const w = _wrapEl();
@@ -4766,7 +4854,8 @@ function _applyWidths() {
     const k = _refBw ? _refBw / (parseFloat(kids[0].dataset.bw) || _refBw) : 1;
     for (const w of kids) {
       const bw = parseFloat(w.dataset.bw);
-      w.style.width = Math.round((mobile ? avail : bw * k) * zoomLevel) + 'px';
+      // 100% = the page fills the viewer width (same for every PDF, any size); zoom only goes up from there
+      w.style.width = Math.round(Math.min(avail, 1800) * zoomLevel) + 'px';
     }
   }
 }
@@ -4987,15 +5076,13 @@ async function _presentFirst(lang, token, page, report) {
   updateUI();
   // open centred, at the top of the slide (or at the requested page in All Pages mode)
   const place = () => {
-    const wrap = _wrapEl();
-    if (viewMode === 'all' && currentPage > 1) { scrollPageIntoWrap(pageEl(currentPage), false); instantScroll(wrap, null, _centerX()); }
+    if (viewMode === 'all' && currentPage > 1) _alignPageTop(pageEl(currentPage));
     else _centerTop();
   };
-  pauseTracking(350);
-  place();
+  _settle(place);
   await _renderPageCanvas(lang, currentPage);      // first page is on screen before the loading veil lifts
   if (token !== _openToken) return false;
-  place();
+  _settle(place);
   hideLoading();
   showToast(vt('t.pdf.loaded',{n:totalPages}));
   scheduleFill(0);
@@ -5126,9 +5213,9 @@ async function _swapTo(lang) {
   await _renderPageCanvas(lang, currentPage);
   if (anchor && anchor.page !== currentPage) await _renderPageCanvas(lang, anchor.page);
   if (chapterLang[activeChapterId] !== lang) return;  // the reader flipped again meanwhile
-  pauseTracking(350);
   _showLayer(lang);
-  if (!_applyAnchor(anchor, lang)) _centerTop();
+  markCurrentAll();
+  _settle(() => { if (!_applyAnchor(anchor, lang)) { if (viewMode === 'all') _alignPageTop(pageEl(currentPage, lang)); else _centerTop(); } });
   updateUI();
   scheduleFill(0);
 }
@@ -5138,8 +5225,9 @@ function goToPage(n, animate) {
   if (!pdfDoc) return;
   currentPage = Math.max(1, Math.min(n, totalPages));
   markCurrentAll();
-  if (viewMode === 'single') { pauseTracking(250); _centerTop(); }
-  else scrollPageIntoWrap(pageEl(currentPage), !!animate);
+  if (viewMode === 'single') _settle(_centerTop);
+  else if (animate) scrollPageIntoWrap(pageEl(currentPage), true);
+  else _settle(() => _alignPageTop(pageEl(currentPage)));
   updateUI();
   scheduleFill(0);
 }
@@ -5417,6 +5505,7 @@ function haptic(pattern) {
     // paint the pages that scroll into view (throttled, so fast scrolling still fills in as you go)
     if (!fillT) fillT = setTimeout(() => { fillT = 0; scheduleFill(0); }, 160);
     if (_suppressPageTrack) return;
+    if (!_userIsScrolling()) return;                  // stray scroll from a layout change: ignore
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
@@ -5446,9 +5535,8 @@ function setViewMode(mode) {
   if (!pdfDoc) return;
   _syncModeClass();
   markCurrentAll();
-  pauseTracking(350);
-  if (mode === 'single') _centerTop();
-  else { scrollPageIntoWrap(pageEl(currentPage), false); instantScroll(_wrapEl(), null, _centerX()); }
+  _applyWidths();
+  _settle(() => { if (mode === 'single') _centerTop(); else _alignPageTop(pageEl(currentPage)); });
   updateUI();
   scheduleFill(0);
 }
