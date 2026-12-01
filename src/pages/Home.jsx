@@ -99,26 +99,23 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section section-alt home-title-section">
+      <section className="section">
         <div className="container">
           <div className="section-head center">
             <h1 className="display">{t('home.title')}</h1>
-          </div>
-          <div className="home-title-actions">
-            <Link to="/courses" className="btn btn-primary btn-lg">{t('home.cta')}</Link>
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container grid-3">
-          {features.map(([icon, title, desc]) => (
-            <div className="card feature" key={title}>
-              <div className="feature-icon"><Svg>{Icon[icon]}</Svg></div>
-              <h3>{title}</h3>
-              <p className="muted">{desc}</p>
+            <div className="home-title-actions">
+              <Link to="/courses" className="btn btn-primary btn-lg">{t('home.cta')}</Link>
             </div>
-          ))}
+          </div>
+          <div className="grid-3">
+            {features.map(([icon, title, desc]) => (
+              <div className="card feature" key={title}>
+                <div className="feature-icon"><Svg>{Icon[icon]}</Svg></div>
+                <h3>{title}</h3>
+                <p className="muted">{desc}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
