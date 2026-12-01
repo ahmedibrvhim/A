@@ -4963,6 +4963,21 @@ async function buildLayer(lang, token, report) {
 
 function _syncModeClass() {
   for (const l in layers) layers[l].classList.toggle('single', viewMode === 'single');
+  _updateVis();
+}
+// Phones throw away the pixels of canvases inside display:none pages (other slides in Single mode, the other
+// language). When such a page is shown again its canvas still exists but is blank until you scroll.
+// So: remember which pages were hidden, and mark them stale the moment they become visible → they repaint.
+function _updateVis() {
+  for (const l in layers) {
+    const L = layers[l];
+    const layerOn = L.style.display !== 'none';
+    for (const w of L.children) {
+      const vis = layerOn && (viewMode !== 'single' || w.classList.contains('cur'));
+      if (vis && w._wasHidden && w._canvas) w._stale = true;
+      w._wasHidden = !vis;
+    }
+  }
 }
 // In Single mode only the page marked .cur is displayed — in BOTH languages
 function markCurrentAll() {
@@ -4973,11 +4988,13 @@ function markCurrentAll() {
     if (prev && prev !== el) prev.classList.remove('cur');
     if (el) el.classList.add('cur');
   }
+  _updateVis();
 }
 
 function _showLayer(lang) {
   for (const l in layers) layers[l].style.display = (l === lang) ? 'flex' : 'none';
   shownLang = lang;
+  _updateVis();
   pdfDoc = docs[lang];
   totalPages = pdfDoc ? pdfDoc.numPages : 0;
 }
@@ -4989,7 +5006,7 @@ function _pageNeedsRender(lang, n) {
   if (!w) return false;
   const cssW = Math.round(parseFloat(w.style.width));
   if (w._failW === cssW) return false;
-  return !w._canvas || w._rw !== cssW;
+  return !w._canvas || w._rw !== cssW || !!w._stale;
 }
 
 async function _renderPageCanvas(lang, n) {
@@ -4997,7 +5014,7 @@ async function _renderPageCanvas(lang, n) {
   const w = L && L.children[n - 1];
   if (!w || !doc) return;
   const cssW = Math.round(parseFloat(w.style.width));
-  if (!cssW || (w._canvas && w._rw === cssW)) return;
+  if (!cssW || (w._canvas && w._rw === cssW && !w._stale)) return;
   const rid = w._rid = (w._rid || 0) + 1;
   if (w._task) { try { w._task.cancel(); } catch (e) {} w._task = null; }
   try {
@@ -5019,7 +5036,7 @@ async function _renderPageCanvas(lang, n) {
     w._task = null;
     if (w._canvas) w._canvas.remove();
     w.insertBefore(canvas, w.firstChild);
-    w._canvas = canvas; w._rw = cssW; w._failW = null;
+    w._canvas = canvas; w._rw = cssW; w._failW = null; w._stale = false;
     w.classList.add('has-canvas');
   } catch (e) {
     if (e && e.name === 'RenderingCancelledException') return;
@@ -5631,6 +5648,7 @@ function setViewMode(mode) {
   _settle(() => { if (mode === 'single') _centerTop(); else _alignPageTop(pageEl(currentPage)); });
   updateUI();
   scheduleFill(0);
+  setTimeout(() => { if (viewMode === mode) { _updateVis(); scheduleFill(0); } }, 500);
 }
 
 // ══ UI UPDATE ══
