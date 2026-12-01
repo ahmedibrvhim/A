@@ -822,3 +822,14 @@ html, body { overflow-anchor: none; }
   html.menu-open, html.menu-open body { background: #000; }
   html.menu-open main.page { visibility: hidden; }
 }
+
+
+/* ── Smart question box under the skull (locked for now) ── */
+.skull-ask { display: flex; align-items: center; gap: 10px; width: min(100%, 380px); margin: 18px auto 0; padding: 0 14px; height: 46px; background: #050505; border: 1px solid #3b0a0a; box-shadow: 0 0 22px rgba(139,0,0,.14); position: relative; }
+.skull-ask::before { content: ''; position: absolute; top: -1px; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, #8b0000, transparent); }
+.skull-ask.is-locked { opacity: .75; cursor: not-allowed; }
+.skull-ask-lock { flex: none; color: #dc143c; }
+.skull-ask-input { flex: 1; min-width: 0; height: 100%; background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0; color: var(--muted); font: inherit; font-size: 14px; cursor: not-allowed; }
+.skull-ask-input::placeholder { color: #6d6d6d; }
+.skull-ask-badge { flex: none; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: #dc143c; border: 1px solid #8b0000; padding: 4px 8px; }
+[dir='rtl'] .skull-ask-badge { letter-spacing: 0; text-transform: none; font-size: 12px; }

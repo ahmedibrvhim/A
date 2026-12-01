@@ -354,6 +354,12 @@ export default function SkullSpeaker() {
         {!speaking && noVoice && <p className="skull-none">{t('home.skull.none')}</p>}
         {!speaking && !menuOpen && !noVoice && <p className="skull-hint">{t('home.skull.hint')}</p>}
       </div>
+      {/* Smart question box: locked for now (coming soon) */}
+      <div className="skull-ask is-locked" aria-disabled="true">
+        <svg className="skull-ask-lock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+        <input type="text" className="skull-ask-input" placeholder={t('home.skull.ask.ph')} disabled tabIndex={-1} aria-label={t('home.skull.ask.ph')} />
+        <span className="skull-ask-badge">{t('home.skull.ask.soon')}</span>
+      </div>
       {pickerOpen && !speaking && createPortal(
         <div className={'skull-sheet-bg' + (closing ? ' out' : '')} ref={bgRef} onClick={closePicker}>
           <div className="skull-sheet" role="dialog" aria-modal="true" aria-label={t('home.skull.choose')} onClick={(e) => e.stopPropagation()}>
