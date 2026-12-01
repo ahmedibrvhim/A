@@ -741,3 +741,16 @@ html, body { overflow-anchor: none; }
 [dir='rtl'] .skull-sheet-body { animation-name: skullRowsRtl; }
 @keyframes skullRowsRtl { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .skull-sheet, .skull-sheet-bg, .skull-sheet-body { animation: none !important; } }
+
+
+/* ── Home hero: one centred column (skull -> questions -> title -> button -> visitors) ── */
+.hero { padding: 64px 0 72px; }
+.hero-grid { grid-template-columns: 1fr; justify-items: center; gap: 0; }
+.hero-copy { width: 100%; max-width: 560px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hero-copy .skull { align-items: center; margin-bottom: 8px; }
+.hero-copy .skull-panel { align-items: center; text-align: center; }
+.hero h1.display { margin: 18px 0 0; }
+.hero-actions { justify-content: center; margin-top: 30px; }
+.hero-stat { justify-content: center; margin-top: 40px; min-width: 220px; }
+@media (min-width: 861px) { .skull-frame { width: 250px; height: 250px; } }
+@media (max-width: 860px) { .hero { padding: 36px 0 52px; } .hero-stat { margin-top: 34px; } }
