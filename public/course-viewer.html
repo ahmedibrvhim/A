@@ -5567,6 +5567,24 @@ function haptic(pattern) {
 })();
 
 
+// Which page is the reader looking at in All Pages mode (the page crossing 35% down the viewer).
+// Pages that are not laid out (display:none) are skipped: they report a 0,0 rect and used to look "above" the probe.
+function _pageAtProbe() {
+  const wrap = _wrapEl(), L = layers[shownLang];
+  if (!wrap || !L) return currentPage;
+  const probe = wrap.getBoundingClientRect().top + wrap.clientHeight * 0.35;
+  let found = 1, any = false;
+  for (const el of L.children) {
+    if (!el.offsetParent && !el.getClientRects().length) continue;      // hidden → not part of the scroll column
+    any = true;
+    if (el.getBoundingClientRect().top <= probe) found = parseInt(el.dataset.page, 10) || found;
+    else break;
+  }
+  if (!any) return currentPage;
+  if (wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 4) found = totalPages;   // bottom of the document = last page
+  return found;
+}
+
 // ══ ALL-PAGES MODE: keep currentPage in sync with what the reader is looking at ══
 (function trackCurrentPage() {
   const wrap = document.getElementById('canvasWrap');
@@ -5581,17 +5599,8 @@ function haptic(pattern) {
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      const L = layers[shownLang];
-      if (!L) return;
-      const wTop = wrap.getBoundingClientRect().top;
-      const probe = wTop + wrap.clientHeight * 0.35;      // the page crossing 35% down the viewport
-      let found = 1;
-      for (const el of L.children) {
-        const r = el.getBoundingClientRect();
-        if (r.top <= probe) found = parseInt(el.dataset.page, 10) || found;
-        else break;
-      }
-      if (wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 4) found = totalPages;   // bottom of the document = last page
+      if (viewMode !== 'all' || !layers[shownLang]) return;   // the mode changed while this frame was queued: layout is different now
+      const found = _pageAtProbe();
       if (found !== currentPage) { currentPage = found; markCurrentAll(); updateUI(); }
     });
   }, { passive: true });
@@ -5600,6 +5609,12 @@ function haptic(pattern) {
 // ══ VIEW MODE ══  (Single / All Pages — applies to both languages at once, no reloading)
 function setViewMode(mode) {
   if (mode === viewMode) return;
+  // Leaving All Pages: take the page from where the scroll REALLY is right now (while all pages are still laid out),
+  // not from the last tracked value, which lags behind smooth scrolling / momentum.
+  if (viewMode === 'all' && mode === 'single' && pdfDoc) {
+    const pg = _pageAtProbe();
+    if (pg >= 1 && pg <= totalPages) currentPage = pg;
+  }
   viewMode = mode;
   document.getElementById('btnSingle').classList.toggle('active', mode === 'single');
   document.getElementById('btnAll').classList.toggle('active', mode === 'all');
