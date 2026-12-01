@@ -948,30 +948,15 @@ document.getElementById('accessGate').style.display = 'flex';
 document.getElementById('appShell').style.display   = 'none';
 
 
-// A Firestore read that never answers (bad connection) must not leave the gate on "Verifying…" forever
-function _withTimeout(promise, ms, label) {
-  let t;
-  const timeout = new Promise((_, rej) => { t = setTimeout(() => rej(new Error((label || 'request') + ' timed out')), ms); });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(t));
-}
-async function _retry(fn, tries, ms, label) {
-  let last;
-  for (let i = 0; i < tries; i++) {
-    try { return await _withTimeout(fn(), ms, label); }
-    catch (e) { last = e; await new Promise(r => setTimeout(r, 600)); }
-  }
-  throw last;
-}
-
 // ── BLOCKED USER CHECK (same rules as curses.html: by uid or email) ──
 async function findBlockRecord(user) {
   try {
     if (user.uid) {
-      const s1 = await _retry(() => getDocs(query(collection(firestoreDb, 'blockedUsers'), where('uid', '==', user.uid))), 2, 10000, 'block check');
+      const s1 = await getDocs(query(collection(firestoreDb, 'blockedUsers'), where('uid', '==', user.uid)));
       if (!s1.empty) return s1.docs[0].data();
     }
     if (user.email) {
-      const s2 = await _retry(() => getDocs(query(collection(firestoreDb, 'blockedUsers'), where('email', '==', user.email))), 2, 10000, 'block check');
+      const s2 = await getDocs(query(collection(firestoreDb, 'blockedUsers'), where('email', '==', user.email)));
       if (!s2.empty) return s2.docs[0].data();
     }
   } catch (e) { console.warn('Block check error:', e); }
@@ -997,12 +982,9 @@ function showBlockedGate(rec) {
   };
 }
 
-let _accessRun = 0;
 async function checkAccess(user) {
   const gate = document.getElementById('accessGate');
   const gateMsg = document.getElementById('gateMsg');
-  const run = ++_accessRun;                       // a newer auth event supersedes this run
-  if (window._gateOpen && user) return;          // already inside: later auth refreshes must not re-run the gate
 
   // Not logged in
   if (!user) {
@@ -1035,13 +1017,11 @@ async function checkAccess(user) {
       where('userId', '==', user.uid),
       where('status', '==', 'confirmed')
     );
-    const ordersP = _retry(() => getDocs(q), 3, 10000, 'orders check');
+    const ordersP = getDocs(q);
     ordersP.catch(() => {});
     const blockRec = await findBlockRecord(user);
-    if (run !== _accessRun) return;
     if (blockRec) { showBlockedGate(blockRec); return; }
     const snap = await ordersP;
-    if (run !== _accessRun) return;
     if (!snap.empty) {
       // Access granted — play animation then reveal app
       showAccessGranted(() => {
@@ -1057,7 +1037,7 @@ async function checkAccess(user) {
         where('userId', '==', user.uid),
         where('status', '==', 'pending')
       );
-      const pendingSnap = await _retry(() => getDocs(qPending), 2, 10000, 'pending check');
+      const pendingSnap = await getDocs(qPending);
       if (!pendingSnap.empty) {
         gateMsg.innerHTML = `
           <div class="gate-icon">⏳</div>
@@ -1079,8 +1059,7 @@ async function checkAccess(user) {
       <div class="gate-icon">⚠️</div>
       <div class="gate-title">${vt('gate.failed.title')}</div>
       <div class="gate-sub">${vt('gate.failed.sub')}</div>
-      <a href="#" class="gate-btn" onclick="location.reload();return false;">↻ Retry</a>
-      <a href="/courses" class="gate-btn" style="margin-top:10px;">${vt('gate.back')}</a>`;
+      <a href="/courses" class="gate-btn">${vt('gate.back')}</a>`;
   }
 }
 
@@ -1270,17 +1249,13 @@ function showAccessGranted(onComplete) {
   // ── Phase 5: Whole gate fades + app reveals (2800ms) ──
   setTimeout(() => {
     gate.classList.add('fade-out');
-    let finished = false;
-    const finish = () => {
-      if (finished) return; finished = true;
+    gate.addEventListener('animationend', () => {
       canvas.style.display = 'none';
       stopParticles();
       gate.style.display = 'none';
       overlay.style.display = 'none';
       if (onComplete) onComplete();
-    };
-    gate.addEventListener('animationend', finish, { once: true });
-    setTimeout(finish, 1200);     // safety net: animationend never fires if animations are off / tab is in the background
+    }, { once: true });
   }, 2800);
 }
 
@@ -3145,14 +3120,11 @@ html[data-vlang="ar"] .sub-sections{border-left:none;border-right:2px solid rgba
 .chapter-item.ch-hidden{opacity:.9;border-style:dashed;}
 </style>
 <style id="topbar-admin-and-cards">
-/* Phone: menu button on the RIGHT in English, on the LEFT in Arabic (same side as the sidebar); Admin gear + fullscreen on the opposite side */
+/* Phone: menu button fixed on the LEFT in both languages; page counter + Admin gear on the right */
 @media(max-width:768px){
-  html[data-vlang] .topbar{direction:ltr;}
-  html[data-vlang="ar"] .topbar{flex-direction:row !important;}
-  html[data-vlang="en"] .topbar{flex-direction:row-reverse !important;}
-  html[data-vlang] .topbar-right{direction:ltr;margin-left:auto;}
-  html[data-vlang="ar"] .admin-menu{left:auto;right:max(10px, env(safe-area-inset-right));}
-  html[data-vlang="en"] .admin-menu{right:auto;left:max(10px, env(safe-area-inset-left));}
+  html[data-vlang] .topbar{flex-direction:row !important;direction:ltr;}
+  html[data-vlang] .topbar-right{direction:ltr;}
+  html[data-vlang] .admin-menu{left:auto;right:max(10px, env(safe-area-inset-right));}
 }
 /* Chapter cards: on the cover every chapter is clearly outlined ("pick one"); once one is open, only that one stays outlined */
 .sidebar:has(.home-btn.active) .chapter-item{border-color:rgba(217,45,67,.45);background:rgba(217,45,67,.03);}
@@ -5416,27 +5388,16 @@ function haptic(pattern) {
 // ══ VIEW MODE ══  (Single / All Pages — applies to both languages at once, no reloading)
 function setViewMode(mode) {
   if (mode === viewMode) return;
-  const wrap = _wrapEl();
-  // Stop any smooth arrow-scroll still running, and lock in the page the reader is on BEFORE the layout changes
-  if (wrap) instantScroll(wrap, wrap.scrollTop, null);
-  const page = Math.max(1, Math.min(currentPage, totalPages || 1));
   viewMode = mode;
   document.getElementById('btnSingle').classList.toggle('active', mode === 'single');
   document.getElementById('btnAll').classList.toggle('active', mode === 'all');
   haptic(10);
   if (!pdfDoc) return;
-  currentPage = page;
   _syncModeClass();
   markCurrentAll();
-  pauseTracking(700);
-  const place = () => {
-    if (viewMode !== mode) return;
-    if (mode === 'single') _centerTop();
-    else { scrollPageIntoWrap(pageEl(page), false); instantScroll(_wrapEl(), null, _centerX()); }
-  };
-  place();
-  // layout is not final in the same frame as the class change: place again once it settles
-  requestAnimationFrame(() => { place(); requestAnimationFrame(() => { place(); currentPage = page; updateUI(); scheduleFill(0); }); });
+  pauseTracking(350);
+  if (mode === 'single') _centerTop();
+  else { scrollPageIntoWrap(pageEl(currentPage), false); instantScroll(_wrapEl(), null, _centerX()); }
   updateUI();
   scheduleFill(0);
 }
