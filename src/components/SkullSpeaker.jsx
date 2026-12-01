@@ -300,13 +300,16 @@ export default function SkullSpeaker() {
 
   const openMenu = () => setMenuOpen(true);
 
+  const openPicker = () => { setCat(null); setClosing(false); setPickerOpen(true); };
+
+  // One press = one step:  activate (welcome voice, once per session)  ->  silence (while he speaks)  ->  options (when he is quiet).
   function toggle() {
-    if (speaking) { stop(); openMenu(); return; }      // "Silence": stop and show the options again
+    if (speaking) { stop(); openMenu(); return; }       // press 2: silence only (the next press opens the questions)
     setNoVoice(false);
     setPickerOpen(false); setCat(null);
     if (!items.length) { setMenuOpen(false); setNoVoice(true); return; }
+    if (menuOpen) { openPicker(); return; }             // already welcomed in this session -> straight to the questions
     markActivated();                                    // remembered until the browser/tab is closed
-    setMenuOpen(false);
     const w = welcomeFor(manifest, lang);
     if (!w) { openMenu(); return; }
     play(w.url, { onDone: openMenu, onFail: openMenu });
@@ -347,20 +350,7 @@ export default function SkullSpeaker() {
         {speaking && (
           <p className="skull-status"><span className="skull-eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>{t('home.skull.tapstop')}</p>
         )}
-        {!speaking && menuOpen && groups.length > 0 && (
-          <div className="skull-menu">
-            <p className="skull-prompt">{prompts(lang).prompt}</p>
-            <button
-              type="button"
-              className="skull-trigger"
-              aria-haspopup="dialog"
-              aria-expanded={pickerOpen}
-              onClick={() => { setCat(null); setClosing(false); setPickerOpen(true); }}
-            >
-              <span>{t('home.skull.choose')}</span><Down />
-            </button>
-          </div>
-        )}
+        {!speaking && menuOpen && groups.length > 0 && !noVoice && <p className="skull-hint">{prompts(lang).prompt}</p>}
         {!speaking && noVoice && <p className="skull-none">{t('home.skull.none')}</p>}
         {!speaking && !menuOpen && !noVoice && <p className="skull-hint">{t('home.skull.hint')}</p>}
       </div>
