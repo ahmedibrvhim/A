@@ -54,12 +54,24 @@ export default function Navbar() {
       window.removeEventListener('keydown', onKey);
     };
   }, []);
-  // No scroll lock: setting overflow:hidden on <html>/<body> made the sticky bar jump and the page shift on phones.
-  // The open menu is fixed, covers the whole screen under the bar, and keeps its own scrolling (overscroll-behavior: contain).
+  // Freeze the page behind the open menu. Safe now because the bar is position:fixed on phones (the old bug came from a sticky bar).
+  // Touches inside the menu still scroll it; touches anywhere else are swallowed so the page underneath never moves.
   useEffect(() => {
-    document.documentElement.style.overflow = '';
-    document.body.style.overflow = '';
-  }, []);
+    const root = document.documentElement, body = document.body;
+    root.style.overflow = menu ? 'hidden' : '';
+    body.style.overflow = menu ? 'hidden' : '';
+    if (!menu) return undefined;
+    const block = (e) => {
+      const m = e.target.closest && e.target.closest('.mobile-menu');
+      if (!m || m.scrollHeight <= m.clientHeight) e.preventDefault();
+    };
+    document.addEventListener('touchmove', block, { passive: false });
+    return () => {
+      document.removeEventListener('touchmove', block);
+      root.style.overflow = '';
+      body.style.overflow = '';
+    };
+  }, [menu]);
 
   const name = user ? (user.displayName || (user.email || '').split('@')[0]) : '';
   const isAdmin = liveUser && ADMIN_EMAILS.includes((liveUser.email || '').toLowerCase());
