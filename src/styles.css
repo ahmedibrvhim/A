@@ -754,3 +754,14 @@ html, body { overflow-anchor: none; }
 .hero-stat { justify-content: center; margin-top: 40px; min-width: 220px; }
 @media (min-width: 861px) { .skull-frame { width: 250px; height: 250px; } }
 @media (max-width: 860px) { .hero { padding: 36px 0 52px; } .hero-stat { margin-top: 34px; } }
+
+
+/* ── Hero order: skull -> questions -> visitors counter -> title -> button, then the cards right below ── */
+.hero { padding: 56px 0 40px; }
+.hero-stat { margin: 26px 0 0; padding: 9px 22px; min-width: 0; gap: 12px; border: 1px solid #3b0a0a; background: rgba(139,0,0,.1); box-shadow: 0 0 24px rgba(139,0,0,.18); }
+.hero-stat-num { font-size: 1.25rem; line-height: 1; }
+.hero-stat-label { line-height: 1; }
+.hero h1.display { margin: 22px 0 0; }
+.hero-actions { margin-top: 26px; }
+.hero + .section { padding-top: 44px; }
+@media (max-width: 860px) { .hero { padding: 32px 0 28px; } .hero-stat { margin-top: 22px; } .hero + .section { padding-top: 34px; } }
