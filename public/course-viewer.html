@@ -952,8 +952,36 @@ import {
 // ══════════════════════════════════════════════════
 
 // Show the gate immediately, before auth resolves
-document.getElementById('accessGate').style.display = 'flex';
-document.getElementById('appShell').style.display   = 'none';
+// Returning visitor (same tab, e.g. Back to Course Page → Course Viewer): access was verified a moment ago,
+// so open straight away with no gate and no animation. Real verification still re-runs quietly in the background.
+const ACCESS_KEY = 'brandA_viewer_access_v1', ACCESS_TTL = 6 * 3600 * 1000;
+function readAccessCache() {
+  try { const o = JSON.parse(sessionStorage.getItem(ACCESS_KEY) || 'null'); return (o && o.uid && Date.now() - o.t < ACCESS_TTL) ? o : null; } catch (e) { return null; }
+}
+function writeAccessCache(uid) { try { sessionStorage.setItem(ACCESS_KEY, JSON.stringify({ uid: uid, t: Date.now() })); } catch (e) {} }
+function clearAccessCache() { try { sessionStorage.removeItem(ACCESS_KEY); } catch (e) {} }
+const _cachedAccess = readAccessCache();
+if (_cachedAccess) {
+  document.getElementById('accessGate').style.display = 'none';
+  document.getElementById('appShell').style.display   = '';
+} else {
+  document.getElementById('accessGate').style.display = 'flex';
+  document.getElementById('appShell').style.display   = 'none';
+}
+function openApp() {
+  const gate = document.getElementById('accessGate');
+  gate.style.display = 'none';
+  document.getElementById('appShell').style.display = '';
+  window._gateOpen = true;
+  window.openRequestedChapter && window.openRequestedChapter();
+}
+function lockApp() {
+  const gate = document.getElementById('accessGate');
+  gate.classList.remove('fade-out');
+  gate.style.display = 'flex';
+  document.getElementById('appShell').style.display = 'none';
+  window._gateOpen = false;
+}
 
 
 // ── BLOCKED USER CHECK (same rules as curses.html: by uid or email) ──
@@ -973,8 +1001,7 @@ async function findBlockRecord(user) {
 function showBlockedGate(rec) {
   const gate = document.getElementById('accessGate');
   const gateMsg = document.getElementById('gateMsg');
-  gate.style.display = 'flex';
-  document.getElementById('appShell').style.display = 'none';
+  clearAccessCache(); lockApp();
   const reason = rec && rec.reason
     ? `<div class="gate-detail" style="color:#c084fc;">${vt('gate.reason',{reason:String(rec.reason).replace(/</g,'&lt;')})}</div>` : '';
   gateMsg.innerHTML = `
@@ -996,6 +1023,7 @@ async function checkAccess(user) {
 
   // Not logged in
   if (!user) {
+    clearAccessCache(); lockApp();
     gateMsg.innerHTML = `
       <div class="gate-icon">🔒</div>
       <div class="gate-title">${vt('gate.denied.title')}</div>
@@ -1007,17 +1035,22 @@ async function checkAccess(user) {
 
   // Admin always has access
   if (user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
-    showAccessGranted(() => {
-      gate.style.display = 'none';
-      document.getElementById('appShell').style.display = '';
-      window._gateOpen = true;
-      window.openRequestedChapter && window.openRequestedChapter();
-    });
+    if (window._gateOpen) return;
+    const hadCache = !!(_cachedAccess && _cachedAccess.uid === user.uid);
+    writeAccessCache(user.uid);
+    if (hadCache) openApp();
+    else showAccessGranted(openApp);
     return;
   }
 
+  // Same visitor verified earlier in this tab → no gate, no wait (checked again quietly below)
+  const fast = !!(window._gateOpen || (_cachedAccess && _cachedAccess.uid === user.uid));
+  if (fast && !window._gateOpen) openApp();
+  if (window._accessInFlight === user.uid) return;
+  window._accessInFlight = user.uid;
+
   // Blocked users never get in, even with a confirmed order
-  gateMsg.innerHTML = `<div class="gate-icon" style="animation:skullPulse 1.8s ease-in-out infinite;"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div><div class="gate-sub" style="letter-spacing:3px;">${vt('gate.verifying')}</div>`;
+  if (!fast) gateMsg.innerHTML = `<div class="gate-icon" style="animation:skullPulse 1.8s ease-in-out infinite;"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div><div class="gate-sub" style="letter-spacing:3px;">${vt('gate.verifying')}</div>`;
   // Check Firestore for a confirmed order (the block check and the order check run at the same time)
   try {
     const q = query(
@@ -1031,14 +1064,11 @@ async function checkAccess(user) {
     if (blockRec) { showBlockedGate(blockRec); return; }
     const snap = await ordersP;
     if (!snap.empty) {
-      // Access granted — play animation then reveal app
-      showAccessGranted(() => {
-        gate.style.display = 'none';
-        document.getElementById('appShell').style.display = '';
-        window._gateOpen = true;
-        window.openRequestedChapter && window.openRequestedChapter();
-      });
+      writeAccessCache(user.uid);
+      // First verification in this tab: play the animation. Returning visitor: already open.
+      if (!fast) showAccessGranted(openApp);
     } else {
+      if (fast) { clearAccessCache(); lockApp(); }
       // No confirmed order — check if pending
       const qPending = query(
         collection(firestoreDb, 'orders'),
@@ -1063,11 +1093,14 @@ async function checkAccess(user) {
       }
     }
   } catch(e) {
+    if (fast) return;   // network hiccup while re-checking: keep the reader where they are
     gateMsg.innerHTML = `
       <div class="gate-icon">⚠️</div>
       <div class="gate-title">${vt('gate.failed.title')}</div>
       <div class="gate-sub">${vt('gate.failed.sub')}</div>
       <a href="/courses" class="gate-btn">${vt('gate.back')}</a>`;
+  } finally {
+    window._accessInFlight = null;
   }
 }
 
@@ -3221,7 +3254,11 @@ html[data-vlang="ar"] .sb-section.collapsed .sb-state .sb-chev{transform:rotate(
 #secSettings .sidebar-back-btn [data-i18n]{font-size:12px;letter-spacing:.5px;text-transform:none;}
 html[data-vlang="ar"] #secSettings .sidebar-back-btn [data-i18n]{font-size:14px;}
 html[data-vlang="ar"] .sb-lang-text{font-size:14px;font-weight:700;}
-.sb-lang-seg{width:150px;}
+/* Language row: label on top, full-width EN | عربي switch underneath, so the label is never squeezed */
+#secSettings .sb-lang{flex-wrap:wrap;row-gap:10px;}
+#secSettings .sb-lang-text{flex:1 1 0;min-width:0;overflow:visible;text-overflow:clip;white-space:nowrap;letter-spacing:1px;}
+#secSettings .sb-lang-seg{flex:1 1 100%;width:100%;order:3;}
+#secSettings .sb-lang-opt{flex:1;}
 
 /* Chapters content */
 .home-btn{width:calc(100% - 24px);margin:4px 12px 0;}
