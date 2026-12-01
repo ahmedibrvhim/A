@@ -49,6 +49,7 @@
       'gate.buy': 'Buy the Course',
       'gate.failed.title': 'Verification Failed',
       'gate.failed.sub': 'Could not verify your purchase. Please try again.',
+      'gate.retry': 'Try Again',
       'granted.label': 'Access Granted',
       'granted.sub': 'Welcome back. Your book is ready.',
 
@@ -283,6 +284,7 @@
       'gate.buy': 'اشترِ الدورة',
       'gate.failed.title': 'فشل التحقق',
       'gate.failed.sub': 'تعذّر التحقق من عملية الشراء. حاول مرة أخرى.',
+      'gate.retry': 'حاول مرة أخرى',
       'granted.label': 'تم السماح بالدخول',
       'granted.sub': 'أهلاً بعودتك. كتابك جاهز.',
 
@@ -984,18 +986,33 @@ function lockApp() {
 }
 
 
+// A Firestore read that never answers (blocked/slow connection right after a page switch) used to leave the gate
+// on "Verifying…" forever. Every gate read now has a deadline and one automatic retry.
+const GATE_READ_TIMEOUT = 8000;
+function withTimeout(p, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => { const e = new Error('timeout'); e.isTimeout = true; reject(e); }, ms);
+    p.then(v => { clearTimeout(t); resolve(v); }, e => { clearTimeout(t); reject(e); });
+  });
+}
+async function getDocsGate(q) {
+  try { return await withTimeout(getDocs(q), GATE_READ_TIMEOUT); }
+  catch (e) { if (!e || !e.isTimeout) throw e; return await withTimeout(getDocs(q), GATE_READ_TIMEOUT); }
+}
+
 // ── BLOCKED USER CHECK (same rules as curses.html: by uid or email) ──
 async function findBlockRecord(user) {
   try {
-    if (user.uid) {
-      const s1 = await getDocs(query(collection(firestoreDb, 'blockedUsers'), where('uid', '==', user.uid)));
-      if (!s1.empty) return s1.docs[0].data();
-    }
-    if (user.email) {
-      const s2 = await getDocs(query(collection(firestoreDb, 'blockedUsers'), where('email', '==', user.email)));
-      if (!s2.empty) return s2.docs[0].data();
-    }
-  } catch (e) { console.warn('Block check error:', e); }
+    const checks = [];
+    if (user.uid)   checks.push(getDocsGate(query(collection(firestoreDb, 'blockedUsers'), where('uid', '==', user.uid))));
+    if (user.email) checks.push(getDocsGate(query(collection(firestoreDb, 'blockedUsers'), where('email', '==', user.email))));
+    // both lookups run at the same time (they used to run one after the other)
+    const snaps = await Promise.all(checks);
+    for (const sn of snaps) if (!sn.empty) return sn.docs[0].data();
+  } catch (e) {
+    if (e && e.isTimeout) throw e;            // can't tell if the user is blocked → treat as a failed verification, not as "not blocked"
+    console.warn('Block check error:', e);
+  }
   return null;
 }
 function showBlockedGate(rec) {
@@ -1058,7 +1075,7 @@ async function checkAccess(user) {
       where('userId', '==', user.uid),
       where('status', '==', 'confirmed')
     );
-    const ordersP = getDocs(q);
+    const ordersP = getDocsGate(q);
     ordersP.catch(() => {});
     const blockRec = await findBlockRecord(user);
     if (blockRec) { showBlockedGate(blockRec); return; }
@@ -1075,7 +1092,7 @@ async function checkAccess(user) {
         where('userId', '==', user.uid),
         where('status', '==', 'pending')
       );
-      const pendingSnap = await getDocs(qPending);
+      const pendingSnap = await getDocsGate(qPending);
       if (!pendingSnap.empty) {
         gateMsg.innerHTML = `
           <div class="gate-icon">⏳</div>
@@ -1098,7 +1115,10 @@ async function checkAccess(user) {
       <div class="gate-icon">⚠️</div>
       <div class="gate-title">${vt('gate.failed.title')}</div>
       <div class="gate-sub">${vt('gate.failed.sub')}</div>
-      <a href="/courses" class="gate-btn">${vt('gate.back')}</a>`;
+      <a href="#" class="gate-btn" id="gateRetryBtn">${vt('gate.retry')}</a>
+      <a href="/courses" class="gate-btn" style="margin-top:10px;">${vt('gate.back')}</a>`;
+    const rb = document.getElementById('gateRetryBtn');
+    if (rb) rb.onclick = (ev) => { ev.preventDefault(); location.reload(); };
   } finally {
     window._accessInFlight = null;
   }
@@ -1115,6 +1135,11 @@ onAuthStateChanged(auth, user => {
   // initRating lives in the non-module script — must call via window
   if (user && typeof window.initRating === 'function') window.initRating(user.uid);
   else if (user) window._pendingRatingUid = user.uid; // app not ready yet, deferred below
+});
+
+// Page restored from the back/forward cache while the gate was still unresolved: its timers/connections are dead → start fresh
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && !window._gateOpen && !window._accessInFlight) location.reload();
 });
 
 // (auth state is handled by the access gate above)
@@ -1289,15 +1314,21 @@ function showAccessGranted(onComplete) {
 
   // ── Phase 5: Whole gate fades + app reveals (2800ms) ──
   setTimeout(() => {
-    gate.classList.add('fade-out');
-    gate.addEventListener('animationend', () => {
+    let done = false;
+    const finish = () => {
+      if (done) return; done = true;
       canvas.style.display = 'none';
       stopParticles();
       gate.style.display = 'none';
       overlay.style.display = 'none';
       if (onComplete) onComplete();
-    }, { once: true });
-  }, 2800);
+    };
+    gate.classList.add('fade-out');
+    // Only the gate's OWN fade-out may finish it (child animations bubble up and used to use the listener up early),
+    // and a timer backs it up for when animationend never fires (hidden tab, reduced motion, restored page).
+    gate.addEventListener('animationend', (e) => { if (e.target === gate) finish(); });
+    setTimeout(finish, 1100);
+  }, 2000);
 }
 
 // Simple gold particle system
