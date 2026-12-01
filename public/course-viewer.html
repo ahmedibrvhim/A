@@ -924,6 +924,8 @@ window._appReady  = false; // true once buildSidebar has run at least once
 const ADMIN_EMAIL = "amedsaad036@gmail.com";
 
 function applyRole() {
+  // Single switch that CSS uses to show/hide ALL admin UI (default = hidden)
+  document.documentElement.classList.toggle('is-admin', !!window.IS_ADMIN);
   // Show/hide static admin-only elements
   document.querySelectorAll(".admin-only").forEach(el => {
     el.style.display = window.IS_ADMIN ? "" : "none";
@@ -2769,6 +2771,9 @@ body,html{font-family:'Inter','Cairo',system-ui,sans-serif}
 /* ══ Topbar + controls restructure ══ */
 .topbar-right{flex-shrink:0;}
 .admin-tools{position:relative;display:flex;align-items:center;gap:10px;}
+/* Admin UI is hidden by default. It is only revealed after Firebase confirms the admin (html.is-admin),
+   so students who reopen the page from the session cache never see it, not even for a split second. */
+html:not(.is-admin) .admin-only{display:none !important;}
 .admin-toggle{display:none;}
 .admin-menu{display:flex;align-items:center;gap:10px;}
 .vc-group{display:flex;align-items:center;gap:8px;}
