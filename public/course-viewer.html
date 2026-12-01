@@ -74,6 +74,8 @@
       /* sidebar */
       'sb.back': 'Back to Course Page',
       'sb.chapters': 'Chapters',
+      'sb.settings': 'Settings',
+      'sb.toggle': 'Show / hide section',
       'sb.add': '+ Add',
       'sb.cover': 'Cover',
       'sb.none.admin': 'No chapters yet.<br>Click + Add to create one.',
@@ -301,6 +303,8 @@
 
       'sb.back': 'العودة إلى صفحة الدورة',
       'sb.chapters': 'الفصول',
+      'sb.settings': 'اعدادات',
+      'sb.toggle': 'إظهار / إخفاء القسم',
       'sb.add': '+ إضافة',
       'sb.cover': 'الغلاف',
       'sb.none.admin': 'لا توجد فصول بعد.<br>اضغط + إضافة لإنشاء فصل.',
@@ -3119,6 +3123,36 @@ html[data-vlang="ar"] .sb-lang-text{font-size:12px;letter-spacing:0 !important;}
 html[data-vlang="ar"] .sub-sections{border-left:none;border-right:2px solid rgba(217,45,67,.35);border-radius:0 0 0 6px;}
 .chapter-item.ch-hidden{opacity:.9;border-style:dashed;}
 </style>
+<style id="sidebar-sections">
+/* ══ Collapsible sidebar sections ══ */
+.sb-section{display:block;}
+.sb-section + .sb-section{margin-top:14px;border-top:1px solid var(--border);}
+.sb-section .sidebar-head{position:sticky;top:0;}
+.sb-sec-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:100%;min-height:48px;background:none;border:none;color:inherit;cursor:pointer;text-align:start;padding:0;font-family:inherit;}
+.sb-sec-toggle h3{flex:1;margin:0;}
+.sb-sec-toggle:hover h3{color:var(--white);}
+.sb-sec-toggle:focus-visible{outline:2px solid var(--crimson);outline-offset:2px;border-radius:6px;}
+.sb-chev{width:16px;height:16px;flex:none;color:var(--ash);transition:transform .3s cubic-bezier(.2,.8,.2,1);}
+.sb-section.collapsed .sb-chev{transform:rotate(-90deg);}
+html[data-vlang="ar"] .sb-section.collapsed .sb-chev{transform:rotate(90deg);}
+.sb-sec-body{display:grid;grid-template-rows:1fr;transition:grid-template-rows .3s cubic-bezier(.2,.8,.2,1);}
+.sb-sec-inner{min-height:0;overflow:hidden;}
+.sb-section.collapsed .sb-sec-body{grid-template-rows:0fr;}
+.sb-section.collapsed .sb-sec-inner{visibility:hidden;transition:visibility 0s linear .3s;}
+.sb-section.collapsed .sidebar-head{border-bottom-color:transparent;}
+@media(prefers-reduced-motion:reduce){.sb-sec-body,.sb-chev{transition:none;}}
+
+/* Language switch: English on the LEFT, Arabic on the RIGHT */
+.sb-lang-seg[data-active="en"] .sb-lang-thumb{transform:translateX(0);}
+.sb-lang-seg[data-active="ar"] .sb-lang-thumb{transform:translateX(calc(100% + 2px));}
+.sb-lang-seg{width:150px;}
+.sb-lang-opt[data-l="en"]{font-family:'Inter','Cairo',sans-serif;font-size:12px;}
+
+/* Settings section: language row, then the back button right under it */
+#secSettings .sb-lang{border-bottom:none;padding-bottom:6px;}
+#secSettings .sidebar-back-btn{width:calc(100% - 28px);margin:6px 14px 14px;min-height:46px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.02);}
+#secSettings .sidebar-back-btn:hover{border-color:rgba(139,0,0,.5);}
+</style>
 <style id="topbar-admin-and-cards">
 /* Chapter cards: on the cover every chapter is clearly outlined ("pick one"); once one is open, only that one stays outlined */
 .sidebar:has(.home-btn.active) .chapter-item{border-color:rgba(217,45,67,.45);background:rgba(217,45,67,.03);}
@@ -3229,27 +3263,47 @@ html[data-vlang="ar"] .chapter-btn,html[data-vlang="ar"] .home-btn{text-align:ri
 
   <!-- SIDEBAR -->
   <div class="sidebar">
-    <button class="sidebar-back-btn" onclick="window.location.href='/courses'" title="Back to Course Page" data-i18n-title="sb.back" aria-label="Back to Course Page" data-i18n-aria="sb.back"><span aria-hidden="true" class="back-arrow">←</span> <span data-i18n="sb.back">Back to Course Page</span></button>
-    <div class="sb-lang" id="sbLang" role="group" aria-label="Website language" data-i18n-aria="site.lang.title">
-      <span class="sb-lang-globe" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
-      <span class="sb-lang-text" data-i18n="site.lang.title">Language</span>
-      <div class="sb-lang-seg" id="sbLangSeg" dir="ltr">
-        <span class="sb-lang-thumb" aria-hidden="true"></span>
-        <button type="button" class="sb-lang-opt" data-l="ar" onclick="VI.setLang('ar')" lang="ar">عربي</button>
-        <button type="button" class="sb-lang-opt" data-l="en" onclick="VI.setLang('en')" lang="en">EN</button>
-      </div>
-    </div>
-    <div class="sidebar-head">
-      <h3 data-i18n="sb.chapters">Chapters</h3>
-      <button class="add-chapter-btn admin-only" onclick="openAddChapterModal()" data-i18n="sb.add">+ Add</button>
-    </div>
     <div class="sidebar-inner" id="sidebarInner">
-      <!-- HOME / COVER button -->
-      <button class="home-btn active" id="homeBtn" onclick="goHome()">
-        <div class="home-icon"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
-        <div class="home-label" data-i18n="sb.cover">Cover</div>
-      </button>
-      <div id="chapterList"></div>
+
+      <!-- SECTION 1: CHAPTERS -->
+      <section class="sb-section" id="secChapters" data-sec="chapters">
+        <div class="sidebar-head">
+          <button type="button" class="sb-sec-toggle" aria-expanded="true" aria-controls="secChaptersBody" onclick="toggleSbSection('chapters')" title="Show / hide section" data-i18n-title="sb.toggle">
+            <svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><h3 data-i18n="sb.chapters">Chapters</h3>
+          </button>
+          <button class="add-chapter-btn admin-only" onclick="openAddChapterModal()" data-i18n="sb.add">+ Add</button>
+        </div>
+        <div class="sb-sec-body" id="secChaptersBody"><div class="sb-sec-inner">
+          <!-- HOME / COVER button -->
+          <button class="home-btn active" id="homeBtn" onclick="goHome()">
+            <div class="home-icon"><svg class="sk" viewBox="0 0 64 64" aria-hidden="true"><use href="#skullIcon"/></svg></div>
+            <div class="home-label" data-i18n="sb.cover">Cover</div>
+          </button>
+          <div id="chapterList"></div>
+        </div></div>
+      </section>
+
+      <!-- SECTION 2: SETTINGS (language + back) -->
+      <section class="sb-section" id="secSettings" data-sec="settings">
+        <div class="sidebar-head">
+          <button type="button" class="sb-sec-toggle" aria-expanded="true" aria-controls="secSettingsBody" onclick="toggleSbSection('settings')" title="Show / hide section" data-i18n-title="sb.toggle">
+            <svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><h3 data-i18n="sb.settings">Settings</h3>
+          </button>
+        </div>
+        <div class="sb-sec-body" id="secSettingsBody"><div class="sb-sec-inner">
+          <div class="sb-lang" id="sbLang" role="group" aria-label="Website language" data-i18n-aria="site.lang.title">
+            <span class="sb-lang-globe" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+            <span class="sb-lang-text" data-i18n="site.lang.title">Language</span>
+            <div class="sb-lang-seg" id="sbLangSeg" dir="ltr">
+              <span class="sb-lang-thumb" aria-hidden="true"></span>
+              <button type="button" class="sb-lang-opt" data-l="en" onclick="VI.setLang('en')" lang="en">English</button>
+              <button type="button" class="sb-lang-opt" data-l="ar" onclick="VI.setLang('ar')" lang="ar">عربي</button>
+            </div>
+          </div>
+          <button class="sidebar-back-btn" onclick="window.location.href='/courses'" title="Back to Course Page" data-i18n-title="sb.back" aria-label="Back to Course Page" data-i18n-aria="sb.back"><span aria-hidden="true" class="back-arrow">←</span> <span data-i18n="sb.back">Back to Course Page</span></button>
+        </div></div>
+      </section>
+
     </div>
   </div>
 
@@ -6185,5 +6239,22 @@ document.addEventListener('keydown', e => {
 </script>
 
 </div><!-- end #appShell -->
+<script>
+/* collapsible sidebar sections (state remembered) */
+(function(){
+  var KEY='brandA_viewer_sb_collapsed';
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}')||{}; }catch(e){ return {}; } }
+  function save(o){ try{ localStorage.setItem(KEY,JSON.stringify(o)); }catch(e){} }
+  function paint(sec,collapsed){
+    var el=document.getElementById(sec==='chapters'?'secChapters':'secSettings'); if(!el) return;
+    el.classList.toggle('collapsed',collapsed);
+    var b=el.querySelector('.sb-sec-toggle'); if(b) b.setAttribute('aria-expanded',collapsed?'false':'true');
+  }
+  window.toggleSbSection=function(sec){
+    var st=load(); st[sec]=!st[sec]; save(st); paint(sec,!!st[sec]);
+  };
+  var st=load(); paint('chapters',!!st.chapters); paint('settings',!!st.settings);
+})();
+</script>
 </body>
 </html>
