@@ -57,16 +57,20 @@ export default function VoiceStudio() {
   const [errs, setErrs] = useState({});
   const [filter, setFilter] = useState({ group: 'all', lang: 'all', q: '', missing: false });
   const [form, setForm] = useState({ id: '', lang: 'en', style: 'calm', text: '' });
+  const [dir, setDir] = useState(null);       // folder handle (public/voice/clips) for direct saving
+  const [prog, setProg] = useState(null);       // { done, total } while a batch runs
   const stop = useRef(false);
+  const canPickDir = typeof window !== 'undefined' && 'showDirectoryPicker' in window;
 
   useEffect(() => { localStorage.setItem(LS, JSON.stringify({ server, apiKey })); }, [server, apiKey]);
-  useEffect(() => { fetch('/voice/clips/manifest.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).then(setManifest).catch(() => setManifest({})); }, []);
+  const loadManifest = () => fetch('/voice/clips/manifest.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).then(setManifest).catch(() => setManifest({}));
+  useEffect(() => { loadManifest(); }, []);
 
   if (!ready) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (!ADMIN_EMAILS.includes((user.email || '').toLowerCase())) return <Navigate to="/" replace />;
 
-  const base = server.trim().replace(/\/+$/, '');
+  const base = (server.match(/https?:\/\/[^\s'"\[\],]+/)?.[0] || '').replace(/\/+$/, '');
   const hdr = { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1', ...(apiKey ? { 'x-api-key': apiKey } : {}) };
   const items = [...BASE, ...custom];
   const rows = items.flatMap((it) => LANGS.filter((l) => it.text[l]).map((l) => ({ it, lang: l, key: keyOf(it.id, l) })));
@@ -81,24 +85,44 @@ export default function VoiceStudio() {
 
   const test = async () => {
     setHealth('checking…');
-    try { const r = await fetch(`${base}/health`, { headers: hdr }); const j = await r.json(); setHealth(r.ok ? `online (${j.device})` : `error ${r.status}`); }
+    try { const r = await fetch(`${base}/health`, { headers: hdr }); const j = await r.json(); setHealth(r.ok ? `online (${j.device})` : r.status === 401 ? 'online, but wrong API key' : `error ${r.status}`); }
     catch { setHealth('cannot reach server (is Colab running? URL right? ALLOW_ORIGINS?)'); }
   };
 
-  const generate = async (r) => {
+  // Returns { ok, fatal }. Retries timeouts / 5xx (free tunnels hiccup); a wrong key or unreachable server is fatal for a batch.
+  const generate = async (r, tries = 3) => {
     setBusy((b) => ({ ...b, [r.key]: 1 })); setErrs((e) => ({ ...e, [r.key]: '' }));
-    try {
-      const res = await fetch(`${base}/speak`, { method: 'POST', headers: hdr, body: JSON.stringify({ text: textOf(r), lang: r.lang, style: styleOf(r) }) });
-      if (!res.ok) throw new Error(res.status === 401 ? 'Wrong API key' : `Server error ${res.status}: ${(await res.text()).slice(0, 120)}`);
-      const blob = await res.blob();
-      setGens((g) => { if (g[r.key]) URL.revokeObjectURL(g[r.key].url); return { ...g, [r.key]: { url: URL.createObjectURL(blob), blob, status: 'new', text: textOf(r) } }; });
-    } catch (e) { setErrs((x) => ({ ...x, [r.key]: e.message || 'Failed' })); }
+    let err = null, fatal = false;
+    for (let n = 1; n <= tries; n++) {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 150000);
+      try {
+        const res = await fetch(`${base}/speak`, { method: 'POST', headers: hdr, body: JSON.stringify({ text: textOf(r), lang: r.lang, style: styleOf(r) }), signal: ctl.signal });
+        if (res.status === 401) { fatal = true; throw new Error('Wrong API key'); }
+        if (!res.ok) throw new Error(`Server error ${res.status}: ${(await res.text()).slice(0, 120)}`);
+        const blob = await res.blob();
+        if (/html|json|text/.test(blob.type) || blob.size < 800) throw new Error('Server did not return audio');
+        setGens((g) => { if (g[r.key]) URL.revokeObjectURL(g[r.key].url); return { ...g, [r.key]: { url: URL.createObjectURL(blob), blob, status: 'new', text: textOf(r) } }; });
+        err = null; break;
+      } catch (e) {
+        err = e.name === 'AbortError' ? new Error('Timed out after 150 s') : e instanceof TypeError ? new Error('Cannot reach server (tunnel down, or CORS: start the server with ALLOW_ORIGINS)') : e;
+        if (fatal) break;
+        if (e instanceof TypeError && n >= 2) { fatal = true; break; }
+      } finally { clearTimeout(timer); }
+    }
+    if (err) setErrs((x) => ({ ...x, [r.key]: err.message || 'Failed' }));
     setBusy((b) => ({ ...b, [r.key]: 0 }));
+    return { ok: !err, fatal };
   };
 
   const generateAll = async (list) => {
-    stop.current = false;
-    for (const r of list) { if (stop.current) break; await generate(r); }
+    stop.current = false; setProg({ done: 0, total: list.length });
+    for (let i = 0; i < list.length; i++) {
+      if (stop.current) break;
+      const res = await generate(list[i]);
+      setProg({ done: i + 1, total: list.length });
+      if (res.fatal) break;
+    }
+    setProg(null);
   };
 
   const addCustom = () => {
@@ -112,6 +136,17 @@ export default function VoiceStudio() {
   };
 
   const setStatus = (key, status) => setGens((g) => ({ ...g, [key]: { ...g[key], status } }));
+  const pickDir = async () => { try { setDir(await window.showDirectoryPicker({ mode: 'readwrite' })); } catch { /* cancelled */ } };
+  const saveOne = async (r, g) => {
+    try {
+      const w = await (await dir.getFileHandle(fileOf(r.it.id, r.lang), { create: true })).createWritable();
+      await w.write(g.blob); await w.close();
+      setGens((x) => ({ ...x, [r.key]: { ...x[r.key], saved: true } }));
+      setTimeout(loadManifest, 1500);                       // dev server rebuilds manifest.json when a file appears
+    } catch (e) { setErrs((x) => ({ ...x, [r.key]: `Could not save to folder: ${e.message}` })); }
+  };
+  const approve = async (r) => { const g = gens[r.key]; if (!g) return; setStatus(r.key, 'approved'); if (dir) await saveOne(r, g); };
+  const approveAllNew = async () => { for (const r of rows) if (gens[r.key]?.status === 'new') await approve(r); };
   const zipOf = async (only) => {
     const files = [];
     for (const r of rows) { const g = gens[r.key]; if (g && (only ? g.status === 'approved' : g.status !== 'rejected')) files.push({ name: fileOf(r.it.id, r.lang), data: new Uint8Array(await g.blob.arrayBuffer()) }); }
@@ -133,6 +168,8 @@ export default function VoiceStudio() {
   const newCount = Object.values(gens).filter((g) => g.status !== 'rejected').length;
   const approvedCount = Object.values(gens).filter((g) => g.status === 'approved').length;
   const editCount = Object.keys(edits).length;
+  const missing = rows.filter((r) => manifest && !siteUrl(r.it, r.lang) && (!gens[r.key] || gens[r.key].status === 'rejected'));
+  const pendingCount = Object.values(gens).filter((g) => g.status === 'new').length;
 
   return (
     <div className="vs">
@@ -149,7 +186,7 @@ export default function VoiceStudio() {
           <button className="pri" onClick={test} disabled={!base}>Test</button>
           {health && <span className={health.startsWith('online') ? 'vs-badge g' : 'vs-err'}>{health}</span>}
         </div>
-        <p className="vs-muted" style={{ margin: '8px 0 0' }}>Colab gives a new URL every session — paste it here. Generated clips live in this tab only: download them before closing.</p>
+        <p className="vs-muted" style={{ margin: '8px 0 0' }}>Colab gives a new URL every session — paste it here (the API key is the API_KEY the server was started with). Generated clips live in this tab only: save them to the folder (below) or download the ZIP before closing.</p>
       </div>
 
       <div className="vs-card">
@@ -172,13 +209,22 @@ export default function VoiceStudio() {
           <label><input type="checkbox" checked={filter.missing} onChange={(e) => setFilter({ ...filter, missing: e.target.checked })} /> only missing on site</label>
         </div>
         <div className="vs-row" style={{ marginBottom: 6 }}>
-          <button className="pri" disabled={!base} onClick={() => generateAll(shown.filter((r) => !gens[r.key] && !busy[r.key]))}>Generate all shown (not yet generated)</button>
-          <button onClick={() => { stop.current = true; }}>Stop</button>
+          <button className="pri" disabled={!base || !!prog || !missing.length} onClick={() => generateAll(missing)}>Generate all missing on site ({missing.length})</button>
+          <button disabled={!base || !!prog} onClick={() => generateAll(shown.filter((r) => !gens[r.key] && !busy[r.key]))}>Generate all shown (not yet generated)</button>
+          <button onClick={() => { stop.current = true; }} disabled={!prog}>Stop</button>
+          {prog && <span className="vs-badge y">{prog.done}/{prog.total}</span>}
           <button disabled={!approvedCount} onClick={() => zipOf(true)}>ZIP approved ({approvedCount})</button>
           <button disabled={!newCount} onClick={() => zipOf(false)}>ZIP all new ({newCount})</button>
           <button disabled={!editCount} onClick={downloadBrain}>brain.json with edits ({editCount})</button>
         </div>
-        <p className="vs-muted" style={{ margin: '0 0 6px' }}>Put the downloaded mp3s in <code>public/voice/clips</code> (the manifest rebuilds on <code>npm run dev / build</code>), and replace <code>src/skull/brain.json</code> if you edited texts.</p>
+        <div className="vs-row" style={{ marginBottom: 6 }}>
+          {canPickDir
+            ? <button onClick={pickDir}>{dir ? `📁 Saving to “${dir.name}”` : '📁 Pick public/voice/clips folder'}</button>
+            : <span className="vs-muted">Direct folder saving needs Chrome / Edge (use the ZIP here).</span>}
+          <button disabled={!pendingCount} onClick={approveAllNew}>{dir ? `Approve + save all new (${pendingCount})` : `Approve all new (${pendingCount})`}</button>
+          {dir && dir.name !== 'clips' && <span className="vs-err">Folder is “{dir.name}” — pick the one named “clips”.</span>}
+        </div>
+        <p className="vs-muted" style={{ margin: '0 0 6px' }}>With a folder picked, Approve writes the mp3 straight into it. Otherwise put the downloaded mp3s in <code>public/voice/clips</code> (the manifest rebuilds on <code>npm run dev / build</code>). Replace <code>src/skull/brain.json</code> if you edited texts.</p>
 
         {shown.length === 0 && <p className="vs-muted">No clips match.</p>}
         {shown.map((r) => {
@@ -189,6 +235,7 @@ export default function VoiceStudio() {
                 <b>{r.it.label}</b><span className="vs-muted">{r.key}</span><span className="vs-badge">{r.lang.toUpperCase()}</span><span className="vs-badge">{r.it.group}</span>
                 <span className={`vs-badge ${cur ? 'g' : 'y'}`}>{cur ? 'on site' : 'missing'}</span>
                 {g && <span className={`vs-badge ${g.status === 'approved' ? 'g' : g.status === 'rejected' ? 'r' : ''}`}>{g.status}</span>}
+                {g?.saved && <span className="vs-badge g">saved to folder</span>}
                 {g && g.text !== textOf(r) && <span className="vs-badge y">text changed since generation</span>}
               </div>
               <textarea dir={r.lang === 'ar' ? 'rtl' : 'ltr'} maxLength={500} value={textOf(r)} onChange={(e) => setEdits({ ...edits, [r.key]: e.target.value })} />
@@ -197,7 +244,7 @@ export default function VoiceStudio() {
                 <button className="pri" disabled={!base || busy[r.key]} onClick={() => generate(r)}>{busy[r.key] ? 'Generating…' : g ? 'Regenerate' : 'Generate'}</button>
                 {edited && <button onClick={() => setEdits(({ [r.key]: _, ...rest }) => rest)}>Reset text</button>}
                 {g && <>
-                  <button className="ok" onClick={() => setStatus(r.key, 'approved')}>Approve</button>
+                  <button className="ok" onClick={() => approve(r)}>{dir ? 'Approve + save' : 'Approve'}</button>
                   <button className="bad" onClick={() => setStatus(r.key, 'rejected')}>Reject</button>
                   <button onClick={() => save(g.blob, fileOf(r.it.id, r.lang))}>Download</button>
                 </>}
