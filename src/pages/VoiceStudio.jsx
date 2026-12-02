@@ -40,6 +40,35 @@ function makeZip(files) {
   e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
   return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' });
 }
+// ---- long speech: split text into short pieces, join generated pieces into one WAV --------------
+function splitText(text, lang) {
+  const max = lang === 'ar' ? 150 : 200;                      // XTTS is happiest under ~166 (ar) / ~250 (en) characters
+  const sents = text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?؟…])\s+/).filter(Boolean);
+  const out = [];
+  for (const t of sents) {
+    const last = out[out.length - 1];
+    if (last && (last + ' ' + t).length <= max) out[out.length - 1] = last + ' ' + t; else out.push(t);
+  }
+  return out;
+}
+async function joinAudio(blobs, gapMs) {
+  const SR = 24000, ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR });
+  const parts = [];
+  for (const b of blobs) {
+    const buf = await ctx.decodeAudioData(await b.arrayBuffer());
+    const mono = new Float32Array(buf.length);
+    for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) mono[i] += d[i] / buf.numberOfChannels; }
+    parts.push(mono);
+  }
+  ctx.close();
+  const gap = Math.round((SR * gapMs) / 1000), total = parts.reduce((n, a) => n + a.length, 0) + gap * (parts.length - 1);
+  const pcm = new Int16Array(total); let o = 0;
+  parts.forEach((a, k) => { for (let i = 0; i < a.length; i++) pcm[o++] = Math.max(-1, Math.min(1, a[i])) * 32767; if (k < parts.length - 1) o += gap; });
+  const h = new DataView(new ArrayBuffer(44)), w = (i, str) => [...str].forEach((ch, j) => h.setUint8(i + j, ch.charCodeAt(0)));
+  w(0, 'RIFF'); h.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+  h.setUint32(24, SR, true); h.setUint32(28, SR * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, pcm.length * 2, true);
+  return new Blob([h.buffer, pcm.buffer], { type: 'audio/wav' });
+}
 const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 
 export default function VoiceStudio() {
@@ -59,6 +88,10 @@ export default function VoiceStudio() {
   const [form, setForm] = useState({ id: '', lang: 'en', style: 'calm', text: '' });
   const [dir, setDir] = useState(null);       // folder handle (public/voice/clips) for direct saving
   const [prog, setProg] = useState(null);       // { done, total } while a batch runs
+  const [sp, setSp] = useState({ id: '', lang: 'en', style: 'calm', gap: 350, text: '' });
+  const [chunks, setChunks] = useState([]);      // [{ text, blob?, url?, busy?, err? }]
+  const [joined, setJoined] = useState(null);    // { blob, url, saved? }
+  const [spMsg, setSpMsg] = useState('');
   const stop = useRef(false);
   const canPickDir = typeof window !== 'undefined' && 'showDirectoryPicker' in window;
 
@@ -153,6 +186,46 @@ export default function VoiceStudio() {
     if (!files.length) return alert('Nothing to download yet.');
     save(makeZip(files), 'skull-clips.zip');
   };
+  // ---- speech builder ----
+  const speakBlob = async (text, lang, style, tries = 3) => {
+    let err;
+    for (let n = 1; n <= tries; n++) {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 150000);
+      try {
+        const res = await fetch(`${base}/speak`, { method: 'POST', headers: hdr, body: JSON.stringify({ text, lang, style }), signal: ctl.signal });
+        if (res.status === 401) throw new Error('Wrong API key');
+        if (!res.ok) throw new Error(`Server error ${res.status}`);
+        const blob = await res.blob();
+        if (/html|json|text/.test(blob.type) || blob.size < 800) throw new Error('Server did not return audio');
+        return blob;
+      } catch (e) { err = e.name === 'AbortError' ? new Error('Timed out') : e instanceof TypeError ? new Error('Cannot reach server') : e; if (err.message === 'Wrong API key') break; }
+      finally { clearTimeout(timer); }
+    }
+    throw err;
+  };
+  const patchChunk = (i, patch) => setChunks((c) => c.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+  const prepareSpeech = () => { setChunks(splitText(sp.text, sp.lang).map((text) => ({ text }))); setJoined(null); setSpMsg(''); };
+  const genChunk = async (i, list = chunks) => {
+    patchChunk(i, { busy: true, err: '' });
+    try { const blob = await speakBlob(list[i].text, sp.lang, sp.style); patchChunk(i, { blob, url: URL.createObjectURL(blob), busy: false }); setJoined(null); return true; }
+    catch (e) { patchChunk(i, { busy: false, err: e.message }); return false; }
+  };
+  const genAllChunks = async () => {
+    stop.current = false; const list = chunks;
+    for (let i = 0; i < list.length; i++) { if (stop.current) break; if (list[i].blob) continue; if (!(await genChunk(i, list))) break; }
+  };
+  const joinSpeech = async () => {
+    setSpMsg('Joining…');
+    try { const blob = await joinAudio(chunks.map((c) => c.blob), sp.gap); setJoined({ blob, url: URL.createObjectURL(blob) }); setSpMsg(''); }
+    catch (e) { setSpMsg(`Could not join: ${e.message}`); }
+  };
+  const speechName = () => `${sp.id.trim().replace(/[^a-zA-Z0-9_-]/g, '_') || 'speech'}.${sp.lang}.wav`;
+  const saveSpeech = async () => {
+    if (!dir) return save(joined.blob, speechName());
+    try { const w = await (await dir.getFileHandle(speechName(), { create: true })).createWritable(); await w.write(joined.blob); await w.close(); setJoined((j) => ({ ...j, saved: true })); setTimeout(loadManifest, 1500); }
+    catch (e) { setSpMsg(`Could not save to folder: ${e.message}`); }
+  };
+
   const downloadBrain = () => {
     const b = JSON.parse(JSON.stringify(brain));
     const apply = (o, l, t) => { o.speak = { en: o.en, ar: o.ar, ...(o.speak || {}), [l]: t }; };
@@ -199,6 +272,42 @@ export default function VoiceStudio() {
         </div>
         <textarea maxLength={500} dir={form.lang === 'ar' ? 'rtl' : 'ltr'} placeholder="What should Mr. Skull say?" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
         <div className="vs-row" style={{ marginTop: 8 }}><button className="pri" disabled={!base || !form.id.trim() || !form.text.trim()} onClick={addCustom}>Generate</button></div>
+      </div>
+
+      <div className="vs-card">
+        <h2>Speech builder — one long clip from small clips</h2>
+        <p className="vs-muted" style={{ margin: '0 0 8px' }}>Write the whole speech. It is cut into short pieces (so the voice stays clean), each piece is generated, you fix any bad piece, then all pieces are joined into one file.</p>
+        <div className="vs-row" style={{ marginBottom: 8 }}>
+          <input placeholder="clip id (e.g. skull_speech)" value={sp.id} onChange={(e) => setSp({ ...sp, id: e.target.value })} />
+          <select value={sp.lang} onChange={(e) => setSp({ ...sp, lang: e.target.value })}><option value="en">English</option><option value="ar">Arabic</option></select>
+          <select value={sp.style} onChange={(e) => setSp({ ...sp, style: e.target.value })}>{STYLES.map((x) => <option key={x}>{x}</option>)}</select>
+          <label className="vs-muted">pause between pieces <input type="number" min="0" max="2000" step="50" style={{ width: 70 }} value={sp.gap} onChange={(e) => setSp({ ...sp, gap: +e.target.value || 0 })} /> ms</label>
+        </div>
+        <textarea style={{ minHeight: 120 }} dir={sp.lang === 'ar' ? 'rtl' : 'ltr'} placeholder="Paste the full speech here…" value={sp.text} onChange={(e) => setSp({ ...sp, text: e.target.value })} />
+        <div className="vs-row" style={{ marginTop: 8 }}>
+          <button disabled={!sp.text.trim()} onClick={prepareSpeech}>1. Split into pieces</button>
+          <button className="pri" disabled={!base || !chunks.length} onClick={genAllChunks}>2. Generate all pieces</button>
+          <button onClick={() => { stop.current = true; }}>Stop</button>
+          <button className="pri" disabled={!chunks.length || chunks.some((c) => !c.blob)} onClick={joinSpeech}>3. Join into one clip</button>
+          {spMsg && <span className="vs-muted">{spMsg}</span>}
+        </div>
+        {chunks.map((c, i) => (
+          <div className="vs-item" key={i}>
+            <div className="vs-head"><b>Piece {i + 1}/{chunks.length}</b><span className="vs-muted">{c.text.length} chars</span>{c.blob && <span className="vs-badge g">ready</span>}</div>
+            <textarea dir={sp.lang === 'ar' ? 'rtl' : 'ltr'} value={c.text} onChange={(e) => { if (c.url) URL.revokeObjectURL(c.url); patchChunk(i, { text: e.target.value, blob: null, url: null }); setJoined(null); }} />
+            <div className="vs-row" style={{ marginTop: 6 }}>
+              <button disabled={!base || c.busy} onClick={() => genChunk(i)}>{c.busy ? 'Generating…' : c.blob ? 'Regenerate' : 'Generate'}</button>
+              {c.url && <audio controls src={c.url} />}
+              {c.err && <span className="vs-err">{c.err}</span>}
+            </div>
+          </div>
+        ))}
+        {joined && (
+          <div className="vs-item">
+            <div className="vs-head"><b>Joined clip</b><span className="vs-muted">{speechName()}</span>{joined.saved && <span className="vs-badge g">saved to folder</span>}</div>
+            <div className="vs-row"><audio controls src={joined.url} /><button className="ok" onClick={saveSpeech}>{dir ? 'Save to folder' : 'Download'}</button></div>
+          </div>
+        )}
       </div>
 
       <div className="vs-card">
