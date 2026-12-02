@@ -45,62 +45,6 @@
    "ar": "تسجيل الدخول"
   }
  ],
- "pages": {
-  "/": {
-   "id": "page_home",
-   "en": "This is the home page. Here you will find How To Rebirth, a structured book with PDF chapters and video lessons, in Arabic and English. Scroll down to see how ordering works in three steps. When you are ready, open the courses page.",
-   "ar": "هذه هي الصفحة الرئيسية. هنا تجد كتاب How To Rebirth، بفصول PDF ودروس فيديو، بالعربية والإنجليزية. انزل لترى خطوات الطلب الثلاث. وعندما تكون جاهزًا، افتح صفحة الدورات.",
-   "speak": {
-    "en": "This is the home page. Here you will find How To Rebirth, a structured book with PDF chapters and video lessons, in Arabic and English. Scroll down to see how ordering works in three steps. When you are ready, open the courses page.",
-    "ar": "هَذِهِ هِيَ الصَّفْحَةُ الرَّئِيسِيَّة. هُنَا تَجِدُ كِتَابَ هَاوْ تُو رِيبِيرْث، بِفُصُولِ بِي دِي إِف وَدُرُوسِ فِيدِيُو، بِالْعَرَبِيَّةِ وَالْإِنْجِلِيزِيَّة. اِنْزِلْ لِتَرَى خُطُوَاتِ الطَّلَبِ الثَّلَاث. وَعِنْدَمَا تَكُونُ جَاهِزًا، اِفْتَحْ صَفْحَةَ الدَّوْرَات."
-   }
-  },
-  "/courses": {
-   "id": "page_courses",
-   "en": "This is the courses page. Here is How To Rebirth, with its full chapter breakdown, its ratings, and the button to add it to your cart. You can see which chapters are locked, and unlock them all at once.",
-   "ar": "هذه صفحة الدورات. هنا كتاب How To Rebirth، مع تفصيل كامل للفصول والتقييمات وزر الإضافة إلى السلة. تستطيع رؤية الفصول المقفلة، وفتحها جميعًا دفعة واحدة.",
-   "speak": {
-    "en": "This is the courses page. Here is How To Rebirth, with its full chapter breakdown, its ratings, and the button to add it to your cart. You can see which chapters are locked, and unlock them all at once.",
-    "ar": "هَذِهِ صَفْحَةُ الدَّوْرَات. هُنَا كِتَابُ هَاوْ تُو رِيبِيرْث، مَعَ تَفْصِيلٍ كَامِلٍ لِلْفُصُولِ وَالتَّقْيِيمَات، وَزِرِّ الْإِضَافَةِ إِلَى السَّلَّة. تَسْتَطِيعُ رُؤْيَةَ الْفُصُولِ الْمُقْفَلَة، وَفَتْحَهَا جَمِيعًا دُفْعَةً وَاحِدَة."
-   }
-  },
-  "/checkout": {
-   "id": "page_checkout",
-   "en": "This is checkout. Choose Vodafone Cash or Binance USDT, send the exact total, take a screenshot of the transfer, and confirm your order. Access opens once your payment is confirmed.",
-   "ar": "هذه صفحة إتمام الشراء. اختر فودافون كاش أو باينانس، أرسل المبلغ المطلوب بالضبط، والتقط صورة لتأكيد التحويل، ثم أكّد طلبك. يُفتح الوصول بعد تأكيد الدفع.",
-   "speak": {
-    "en": "This is checkout. Choose Vodafone Cash or Binance USDT, send the exact total, take a screenshot of the transfer, and confirm your order. Access opens once your payment is confirmed.",
-    "ar": "هَذِهِ صَفْحَةُ إِتْمَامِ الشِّرَاء. اِخْتَرْ فُودَافُون كَاش أَوْ بَايْنَانْس. أَرْسِلِ الْمَبْلَغَ الْمَطْلُوبَ بِالضَّبْط، وَاِلْتَقِطْ صُورَةً لِتَأْكِيدِ التَّحْوِيل، ثُمَّ أَكِّدْ طَلَبَك. يُفْتَحُ الْوُصُولُ بَعْدَ تَأْكِيدِ الدَّفْع."
-   }
-  },
-  "/login": {
-   "id": "page_login",
-   "en": "This is the sign-in page. Continue with Google, or use your email and password. New here? Choose Register to create an account.",
-   "ar": "هذه صفحة تسجيل الدخول. تابع بحساب جوجل، أو استخدم بريدك وكلمة المرور. جديد هنا؟ اختر إنشاء حساب.",
-   "speak": {
-    "en": "This is the sign-in page. Continue with Google, or use your email and password. New here? Choose Register to create an account.",
-    "ar": "هَذِهِ صَفْحَةُ تَسْجِيلِ الدُّخُول. تَابِعْ بِحِسَابِ جُوجِل، أَوِ اِسْتَخْدِمْ بَرِيدَكَ وَكَلِمَةَ الْمُرُور. جَدِيدٌ هُنَا؟ اِخْتَرْ إِنْشَاءَ حِسَاب."
-   }
-  },
-  "/privacy": {
-   "id": "page_privacy",
-   "en": "This is the privacy page. It explains how your data is handled.",
-   "ar": "هذه صفحة الخصوصية. تشرح كيف يتم التعامل مع بياناتك.",
-   "speak": {
-    "en": "This is the privacy page. It explains how your data is handled.",
-    "ar": "هَذِهِ صَفْحَةُ الْخُصُوصِيَّة. تَشْرَحُ كَيْفَ يَتِمُّ التَّعَامُلُ مَعَ بَيَانَاتِك."
-   }
-  },
-  "*": {
-   "id": "page_other",
-   "en": "You are in a page I do not know well yet. I can still take you to the courses, the checkout, or back home.",
-   "ar": "أنت في صفحة لا أعرفها جيدًا بعد. لكنني أستطيع أخذك إلى الدورات أو إتمام الشراء أو الرئيسية.",
-   "speak": {
-    "en": "You are in a page I do not know well yet. I can still take you to the courses, the checkout, or back home.",
-    "ar": "أَنْتَ فِي صَفْحَةٍ لَا أَعْرِفُهَا جَيِّدًا بَعْد. لَكِنَّنِي أَسْتَطِيعُ أَخْذَكَ إِلَى الدَّوْرَاتِ أَوْ إِتْمَامِ الشِّرَاءِ أَوِ الرَّئِيسِيَّة."
-   }
-  }
- },
  "chips_order": [
   "hi",
   "how_are_you",
@@ -109,15 +53,6 @@
   "name",
   "who"
  ],
- "fallback": {
-  "id": "fallback",
-  "en": "I did not understand that yet. Try asking about the book, the payment, or tell me where to go.",
-  "ar": "لم أفهم ذلك بعد. جرّب أن تسأل عن الكتاب أو الدفع، أو قل لي إلى أين تريد الذهاب.",
-  "speak": {
-   "en": "I did not understand that yet. Try asking about the book, the payment, or tell me where to go.",
-   "ar": "لَمْ أَفْهَمْ ذَلِكَ بَعْد. جَرِّبْ أَنْ تَسْأَلَ عَنِ الْكِتَابِ أَوِ الدَّفْع، أَوْ قُلْ لِي إِلَى أَيْنَ تُرِيدُ الذَّهَاب."
-  }
- },
  "intents": [
   {
    "id": "hi",
