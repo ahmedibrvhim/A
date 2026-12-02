@@ -10,6 +10,7 @@ export const translations = {
     'nav.menu': 'Menu',
     'nav.language': 'Language',
     'nav.admin': 'Admin',
+    'nav.voice': 'Voice Studio',
 
 
     'home.eyebrow': 'Digital course',
@@ -304,6 +305,7 @@ export const translations = {
     'nav.menu': 'القائمة',
     'nav.language': 'اللغة',
     'nav.admin': 'الإدارة',
+    'nav.voice': 'استوديو الصوت',
 
 
     'home.eyebrow': 'دورة رقمية',

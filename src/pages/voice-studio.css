@@ -1,4 +1,4 @@
-.vs{min-height:100vh;background:#0e0f13;color:#e8e8ee;font:15px/1.5 system-ui,sans-serif;padding:20px;max-width:1100px;margin:0 auto}
+.vs{min-height:100vh;background:#0e0f13;color:#e8e8ee;font:15px/1.5 system-ui,sans-serif;padding:90px 20px 20px;max-width:1100px;margin:0 auto}
 .vs h1{margin:0;font-size:22px}.vs h2{font-size:16px;margin:0 0 10px}
 .vs-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
 .vs-card{background:#181a21;border:1px solid #2a2d38;border-radius:12px;padding:14px;margin-bottom:14px}
