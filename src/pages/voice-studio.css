@@ -1,0 +1,17 @@
+.vs{min-height:100vh;background:#0e0f13;color:#e8e8ee;font:15px/1.5 system-ui,sans-serif;padding:20px;max-width:1100px;margin:0 auto}
+.vs h1{margin:0;font-size:22px}.vs h2{font-size:16px;margin:0 0 10px}
+.vs-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.vs-card{background:#181a21;border:1px solid #2a2d38;border-radius:12px;padding:14px;margin-bottom:14px}
+.vs-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.vs input,.vs select,.vs textarea{background:#0e0f13;color:#e8e8ee;border:1px solid #333847;border-radius:8px;padding:8px;font:inherit}
+.vs textarea{width:100%;min-height:64px;resize:vertical;box-sizing:border-box}
+.vs input.grow{flex:1;min-width:200px}
+.vs button{background:#2b2f3d;color:#e8e8ee;border:1px solid #3a3f52;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+.vs button:hover:not(:disabled){background:#383d50}.vs button:disabled{opacity:.45;cursor:default}
+.vs button.pri{background:#6c5ce7;border-color:#6c5ce7}.vs button.ok{background:#1f6f43}.vs button.bad{background:#7a2b2b}
+.vs-badge{font-size:12px;padding:2px 8px;border-radius:99px;background:#2b2f3d}
+.vs-badge.g{background:#1f6f43}.vs-badge.r{background:#7a2b2b}.vs-badge.y{background:#7a6a1f}
+.vs-item{border-top:1px solid #2a2d38;padding:12px 0}.vs-item:first-child{border-top:0}
+.vs-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.vs-audio{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}.vs-audio small{display:block;color:#9a9db0}
+.vs audio{height:34px;max-width:100%}.vs-err{color:#ff8b8b}.vs-muted{color:#9a9db0;font-size:13px}

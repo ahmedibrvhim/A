@@ -7,11 +7,23 @@ import Checkout from './pages/Checkout.jsx';
 import Admin from './pages/Admin.jsx';
 import Privacy from './pages/Privacy.jsx';
 import NotFound from './pages/NotFound.jsx';
+import VoiceStudio from './pages/VoiceStudio.jsx';
+import { useAuth } from './context/AuthContext.jsx';
+import { ADMIN_EMAILS } from './firebase.js';
+
+// The admin account sees ONLY the Voice Studio: every other page sends it there.
+function SiteGate() {
+  const { user, ready } = useAuth();
+  if (!ready) return null;
+  if (user && ADMIN_EMAILS.includes((user.email || '').toLowerCase())) return <Navigate to="/voice-studio" replace />;
+  return <Layout />;
+}
 
 export default function App() {
   return (
     <Routes>
-      <Route element={<Layout />}>
+      <Route path="voice-studio" element={<VoiceStudio />} />
+      <Route element={<SiteGate />}>
         <Route index element={<Home />} />
         <Route path="courses" element={<Courses />} />
         <Route path="login" element={<Login />} />
