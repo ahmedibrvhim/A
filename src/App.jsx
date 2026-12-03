@@ -8,14 +8,11 @@ import Admin from './pages/Admin.jsx';
 import Privacy from './pages/Privacy.jsx';
 import NotFound from './pages/NotFound.jsx';
 import VoiceStudio from './pages/VoiceStudio.jsx';
-import SkullStage from './pages/SkullStage.jsx';
 
 
 export default function App() {
   return (
     <Routes>
-      {/* full-screen recording stage: no navbar, admin only */}
-      <Route path="skull-stage" element={<SkullStage />} />
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="courses" element={<Courses />} />
