@@ -23,7 +23,7 @@ const DEFAULT_SCRIPT = [
 ].join('\n');
 const DEFAULTS = {
   clip: 'tiktok-intro', title: 'LOOKSMAXING', mark: 'HOW TO REBIRTH',
-  captions: true, embers: true, shake: true, safe: false,
+  captions: true, embers: true, safe: false,
   offset: 0, delay: 2, capScale: 100, script: DEFAULT_SCRIPT,
 };
 const loadSettings = () => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(LS) || '{}') }; } catch { return { ...DEFAULTS }; } };
@@ -283,7 +283,7 @@ function Stage() {
 
         <StageSkull
           ref={skull}
-          shake={cfg.shake}
+          shake={false}
           onTap={tap}
           onFrame={(t, d) => { const lv = skull.current ? skull.current.getLevel() : 0; if (frameRef.current) frameRef.current.style.setProperty('--lvl', lv.toFixed(3)); onFrame(t, d); }}
           onEnded={finish}
@@ -361,7 +361,6 @@ function Stage() {
             <div className="ss-checks">
               <label><input type="checkbox" checked={cfg.captions} onChange={e => set('captions', e.target.checked)} /> Captions</label>
               <label><input type="checkbox" checked={cfg.embers} onChange={e => set('embers', e.target.checked)} /> Embers</label>
-              <label><input type="checkbox" checked={cfg.shake} onChange={e => set('shake', e.target.checked)} /> Shake</label>
               <label><input type="checkbox" checked={cfg.safe} onChange={e => set('safe', e.target.checked)} /> TikTok safe zone</label>
             </div>
             <label className="ss-sl"><span>Caption size <b>{cfg.capScale}%</b></span><input type="range" min="70" max="130" step="5" value={cfg.capScale} onChange={e => set('capScale', +e.target.value)} /></label>
