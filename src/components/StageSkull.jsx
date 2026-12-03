@@ -195,10 +195,6 @@ const StageSkull = forwardRef(function StageSkull({ onFrame, onEnded, onTap, sha
       slow += (rms - slow) * 0.07;
       const now = performance.now();
       if (rms - slow > 0.06 && now - lastHit > 420) { lastHit = now; pulse(); }
-      if (cb.current.shake && wrapRef.current) {
-        const s = jaw * jaw * 2.6;
-        wrapRef.current.style.transform = s > 0.05 ? `translate3d(${((Math.random() - 0.5) * s).toFixed(2)}px,${((Math.random() - 0.5) * s).toFixed(2)}px,0)` : '';
-      }
       cb.current.onFrame && cb.current.onFrame(a.currentTime, a.duration);
       rafRef.current = requestAnimationFrame(tick);
     };
