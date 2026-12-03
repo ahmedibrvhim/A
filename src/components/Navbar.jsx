@@ -86,6 +86,7 @@ export default function Navbar() {
       <NavLink to="/checkout">{t('nav.checkout')}</NavLink>
       {isAdmin && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
       {isAdmin && <NavLink to="/voice-studio">{t('nav.voice')}</NavLink>}
+      {isAdmin && <NavLink to="/skull-stage">{t('nav.stage')}</NavLink>}
     </>
   );
 

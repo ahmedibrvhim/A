@@ -11,6 +11,7 @@ export const translations = {
     'nav.language': 'Language',
     'nav.admin': 'Admin',
     'nav.voice': 'Voice Studio',
+    'nav.stage': 'Skull Stage',
 
 
     'home.eyebrow': 'Digital course',
@@ -306,6 +307,7 @@ export const translations = {
     'nav.language': 'اللغة',
     'nav.admin': 'الإدارة',
     'nav.voice': 'استوديو الصوت',
+    'nav.stage': 'ستيج الجمجمة',
 
 
     'home.eyebrow': 'دورة رقمية',
