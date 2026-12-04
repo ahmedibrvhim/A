@@ -9,10 +9,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 */
 const END = /[.!?؟…]+["'”’)]*$/;
 const SOFT = /[,;:،؛\-–—]+["'”’)]*$/;
-const MAX_WORDS = 4, MAX_CHARS = 22;
+const MAX_WORDS = 6, MAX_CHARS = 34;                 // one caption = a short block of up to ~6 words (wraps into 2-3 lines)
+const clean = (w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');   // no dots, commas or quotes on screen
 
 function build(text) {
-  const words = (text || '').split(/\s+/).filter(Boolean);
+  const words = (text || '').split(/\s+/).filter((w) => clean(w));
+  const shown = words.map(clean);
   const chunks = [];                              // [{ from, to }]  word index range of each caption line
   let from = 0, chars = 0;
   words.forEach((w, i) => {
@@ -25,7 +27,7 @@ function build(text) {
   // cumulative "time weight" of every word: its letters + a pause after punctuation
   const ends = []; let total = 0;
   words.forEach((w) => { total += Math.max(2, w.length) + (END.test(w) ? 6 : SOFT.test(w) ? 3 : 0); ends.push(total); });
-  return { words, chunks, ends, total };
+  return { words, shown, chunks, ends, total };
 }
 
 export default function SpeechText({ text, playing, getAudio }) {
@@ -56,7 +58,7 @@ export default function SpeechText({ text, playing, getAudio }) {
   return (
     <div className="sp-cap talking" aria-live="off">
       <p key={ci} className="sp-line">
-        {data.words.slice(c.from, c.to + 1).map((w, k) => {
+        {data.shown.slice(c.from, c.to + 1).map((w, k) => {
           const i = c.from + k;
           return <span key={i} className={'sp-w' + (i < at ? ' said' : i === at ? ' now' : ' next')}>{w}</span>;
         })}

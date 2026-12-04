@@ -44,6 +44,12 @@ function Speeches() {
     setPlaying(id);
     if (failed) toast(t('speeches.failed'), 'error');
   };
+  // the page itself never scrolls (nothing can slide under the top bar while he talks)
+  useEffect(() => {
+    const h = document.documentElement, b = document.body, ph = h.style.overflow, pb = b.style.overflow;
+    h.style.overflow = 'hidden'; b.style.overflow = 'hidden';
+    return () => { h.style.overflow = ph; b.style.overflow = pb; };
+  }, []);
   const getAudio = () => skull.current && skull.current.audio && skull.current.audio();
 
   return (
@@ -51,8 +57,8 @@ function Speeches() {
       <section className={'sp-stage' + (playing ? ' talking' : '')} ref={stage}>
         <FireBackdrop levelFrom={stage} />
         <div className="sp-stage-in">
-          <SkullSpeaker ref={skull} stageOnly fireRing onPlayingChange={onPlayingChange} />
-          {!playing && <p className="sp-hint">{t('speeches.hint')}</p>}
+          <SkullSpeaker ref={skull} stageOnly onPlayingChange={onPlayingChange} />
+          <p className="sp-hint" style={{ visibility: playing ? 'hidden' : 'visible' }}>{t('speeches.hint')}</p>
         </div>
         <SpeechText text={playing ? texts.get(playing) : ''} playing={!!playing} getAudio={getAudio} />
       </section>
