@@ -30,11 +30,18 @@
 .sp-bubble { position: relative; margin-top: 12px; max-width: 100%; padding: 16px 20px; border-radius: 20px; border: 1px solid rgba(255,130,50,.6);
   background: linear-gradient(180deg, rgba(34,12,4,.9), rgba(12,4,2,.9)); box-shadow: 0 0 30px rgba(255,80,10,.3), 0 12px 30px rgba(0,0,0,.55); animation: spChunk .25s ease-out both; }
 .sp-bubble::before { content: ''; position: absolute; top: -8px; left: 50%; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg); background: #22090a; border-top: 1px solid rgba(255,130,50,.6); border-left: 1px solid rgba(255,130,50,.6); }
-.sp-line { margin: 0; text-align: center; text-wrap: balance; line-height: 1.6; font-weight: 800; font-size: clamp(21px, 5.4vw, 32px); animation: spChunk .2s ease-out both; }
-.sp-w { display: inline-block; padding: 0 .24em; margin: 0 .02em; border-radius: .4em; color: rgba(255,255,255,.45); transition: color .1s, background .1s, transform .1s, box-shadow .1s; }
+.sp-line { margin: 0; text-align: center; text-wrap: balance; line-height: 1.5; font-weight: 800; font-size: clamp(21px, 5.4vw, 32px); }
+.sp-line + .sp-line { margin-top: 6px; }
+.sp-prev { font-size: calc(clamp(21px, 5.4vw, 32px) * .62); opacity: .5; animation: spFade .3s ease-out both; }
+.sp-w { display: inline-block; padding: 0 .24em; margin: 0 .02em; border-radius: .4em; color: #fff; }
+.sp-w.wait { visibility: hidden; }                       /* not said yet: takes its place (the phrase never jumps) but is not shown */
 .sp-w.said { color: #fff; }
-.sp-w.now { color: #1b0700; background: linear-gradient(180deg, #ffd36a, #ff962a); transform: scale(1.07); box-shadow: 0 0 16px rgba(255,150,40,.75); }
+.sp-w.now { color: #1b0700; background: linear-gradient(180deg, #ffd36a, #ff962a); box-shadow: 0 0 16px rgba(255,150,40,.75); animation: spWord .16s ease-out both; }
+.sp-w.said { animation: spSettle .25s ease-out both; }
+@keyframes spWord { from { opacity: 0; transform: translateY(8px) scale(.9); } to { opacity: 1; transform: scale(1.07); } }
+@keyframes spSettle { from { transform: scale(1.07); } to { transform: none; } }
+@keyframes spFade { from { opacity: 0; } to { opacity: .5; } }
 @keyframes spChunk { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .sp-stage::before, .sp .skull.is-speaking .skull-frame, .sp-hint, .sp-line, .sp-bubble { animation: none; }
+  .sp-stage::before, .sp .skull.is-speaking .skull-frame, .sp-hint, .sp-w, .sp-prev, .sp-bubble { animation: none; }
 }

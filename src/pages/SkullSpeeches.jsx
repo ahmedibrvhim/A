@@ -7,7 +7,7 @@ import { ADMIN_EMAILS } from '../firebase.js';
 import { allSpeeches, loadManifest } from '../skull/engine.js';
 import SkullSpeaker from '../components/SkullSpeaker.jsx';
 import FireBackdrop from '../components/FireBackdrop.jsx';
-import SpeechText from '../components/SpeechText.jsx';
+import SpeechText, { prefetchScans } from '../components/SpeechText.jsx';
 import './skull-speeches.css';
 
 /* Admin only: the skull on a full-screen burning stage. Press the skull -> the same options sheet as the home page. */
@@ -38,6 +38,12 @@ function Speeches() {
   const texts = useMemo(() => {                          // id -> what he says (for the captions)
     const { welcome, list } = allSpeeches(manifest, lang);
     return new Map([[welcome.id, welcome.answer], ...list.map((i) => [i.id, i.answer])]);
+  }, [manifest, lang]);
+
+  useEffect(() => {                                      // scan every clip in the background so the captions are in sync from the first word
+    if (!manifest) return undefined;
+    const { welcome, list } = allSpeeches(manifest, lang);
+    return prefetchScans([welcome.url, ...list.map((i) => i.url)]);
   }, [manifest, lang]);
 
   const onPlayingChange = (id, failed) => {
