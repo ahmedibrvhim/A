@@ -852,3 +852,14 @@ html, body { overflow-anchor: none; }
 .skull-admin-bar span { flex: 1; min-width: 0; }
 .skull-admin-bar button { flex: none; font: inherit; font-size: 11px; padding: 5px 9px; background: transparent; color: var(--text); border: 1px solid #5c0c0c; cursor: pointer; }
 .skull-admin-bar button:hover { border-color: #dc143c; background: rgba(139,0,0,.22); }
+
+/* Admin has extra menu links: keep the top bar on one line on mid-size screens */
+.nav.is-admin .nav-links a, .nav.is-admin .link-btn { white-space: nowrap; }
+@media (min-width: 861px) and (max-width: 1360px) {
+  .nav.is-admin .nav-inner { gap: 10px; }
+  .nav.is-admin .logo-mark, .nav.is-admin .logo-tag, .nav.is-admin .user-name, .nav.is-admin .cart-btn > span:not(.badge), .nav.is-admin .lang-toggle span { display: none; }
+  .nav.is-admin .nav-links { margin: 0; gap: 0; }
+  .nav.is-admin .nav-links a { margin-inline: 4px; letter-spacing: 1px; padding-inline: 2px; }
+  .nav.is-admin .nav-actions { gap: 6px; }
+}
+@media (min-width: 1361px) { .nav.is-admin .nav-inner { gap: 16px; } .nav.is-admin .nav-links a { margin-inline: 7px; } }

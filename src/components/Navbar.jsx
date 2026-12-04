@@ -76,7 +76,8 @@ export default function Navbar() {
   }, [menu]);
 
   const name = user ? (user.displayName || (user.email || '').split('@')[0]) : '';
-  const isAdmin = liveUser && ADMIN_EMAILS.includes((liveUser.email || '').toLowerCase());
+  // same instant hint as the user pill, so admin links don't pop in late (display only: each admin page checks the real sign-in)
+  const isAdmin = !!user && ADMIN_EMAILS.includes((user.email || '').toLowerCase());
   const logout = async () => { await signOut(); nav('/login'); };
 
   const links = (
@@ -84,6 +85,7 @@ export default function Navbar() {
       <NavLink to="/" end>{t('nav.home')}</NavLink>
       <NavLink to="/courses">{t('nav.courses')}</NavLink>
       <NavLink to="/checkout">{t('nav.checkout')}</NavLink>
+      {isAdmin && <NavLink to="/skull-speeches">{t('nav.speeches')}</NavLink>}
       {isAdmin && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
       {isAdmin && <NavLink to="/voice-studio">{t('nav.voice')}</NavLink>}
     </>
@@ -101,7 +103,7 @@ export default function Navbar() {
 
   return (
     <>
-    <header className="nav">
+    <header className={`nav ${isAdmin ? 'is-admin' : ''}`}>
       <div className="container nav-inner">
         <Logo />
         <nav className="nav-links" aria-label="Primary">{links}</nav>

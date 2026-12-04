@@ -67,6 +67,19 @@ export function availableIntents(manifest, lang) {
   return out;
 }
 
+// Every speech written in brain.json (plus the welcome intro), recorded or not. url = null when there is no clip yet.
+export function allSpeeches(manifest, lang) {
+  const playable = new Map(availableIntents(manifest || {}, lang).map(i => [i.id, i]));
+  const order = [...(brain.chips_order || []), ...brain.intents.map(i => i.id)];
+  const byId = new Map(brain.intents.map(i => [i.id, i]));
+  const list = [...new Set(order)].map(id => byId.get(id)).filter(Boolean).map(it => ({
+    id: it.id, group: it.group || 'Other', adminOnly: !!it.adminOnly, mood: moodOf(it),
+    chip: it.chip[lang], answer: it.answer[lang], url: playable.get(it.id)?.url || null,
+  }));
+  const w = welcomeFor(manifest, lang);
+  return { welcome: { id: 'welcome', mood: w?.mood || brain.welcome.mood || 'menace', answer: brain.welcome.text[lang], url: w?.url || null }, list };
+}
+
 // Do regular users see this reply? `show` = { id: true|false } saved by the admin; no entry = default (hidden only if adminOnly).
 export const shownToUsers = (item, show) => {
   const v = show && show[item.id];

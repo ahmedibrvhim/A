@@ -1,0 +1,34 @@
+/* Skull speeches (admin) */
+.sp-spin { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #3b0a0a; border-top-color: #dc143c; animation: spSpin .8s linear infinite; }
+@keyframes spSpin { to { transform: rotate(360deg); } }
+
+.sp-stage { position: relative; overflow: hidden; isolation: isolate; scroll-margin-top: var(--nav-h); background: radial-gradient(70% 55% at 50% 100%, rgba(170,30,0,.5), transparent 70%), #000; border-bottom: 1px solid #8b0000; }
+.fire-canvas { position: absolute; z-index: -1; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, 760px); height: 100%; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.sp-stage-in { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 34px 20px 28px; }
+.sp-title { margin: 0 0 6px; font-family: var(--font-display); font-size: clamp(1.5rem, 5vw, 2.4rem); color: #fff; text-shadow: 0 0 24px rgba(220,20,60,.8); }
+.sp-sub { margin: 0 0 10px; color: #d8c9c9; font-size: 13px; text-shadow: 0 1px 4px #000; }
+.sp .skull { align-items: center; margin-bottom: 14px; gap: 0; }
+.sp .skull-frame { box-shadow: 0 0 40px rgba(255,80,10,.65), 0 0 90px rgba(180,20,0,.45); }
+.sp .skull-hit:disabled { opacity: 1; }
+.sp-now { width: 100%; max-width: 620px; max-height: 170px; overflow-y: auto; padding: 12px 16px; background: rgba(0,0,0,.74); border: 1px solid #5c0c0c; }
+.sp-now strong { display: block; margin-bottom: 6px; color: #ff6a55; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
+.sp-now p { margin: 0; line-height: 1.7; font-size: 14px; color: #eee; white-space: pre-line; }
+
+.sp-body { padding-top: 24px; padding-bottom: 56px; }
+.sp-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sp-tabs button, .sp-btn { font: inherit; font-size: 12px; padding: 8px 14px; background: transparent; color: var(--text); border: 1px solid #5c0c0c; cursor: pointer; }
+.sp-tabs button.on, .sp-btn.play { background: #8b0000; border-color: #dc143c; color: #fff; }
+.sp-btn.off { color: var(--muted); border-style: dashed; }
+.sp-btn:disabled { cursor: default; opacity: .6; }
+.sp-count { text-align: center; color: var(--muted); font-size: 13px; margin: 14px 0; }
+.sp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.sp-card { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 16px; background: #080808; border: 1px solid #2a0808; min-width: 0; }
+.sp-card.sel { border-color: #8b0000; }
+.sp-card.live { border-color: #ff5a2a; box-shadow: 0 0 22px rgba(255,70,10,.35); }
+.sp-text { display: flex; flex-direction: column; gap: 8px; padding: 0; background: none; border: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.sp-name { font-weight: 700; color: #fff; }
+.sp-answer { color: var(--muted); font-size: 13px; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.sp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sp-norec { font-size: 12px; color: #f2b13d; margin-inline-end: auto; }
+[dir='rtl'] .sp-now strong { letter-spacing: 0; }

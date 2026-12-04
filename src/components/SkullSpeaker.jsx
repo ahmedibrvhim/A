@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLang } from '../i18n/LangContext.jsx';
 import { loadManifest, availableIntents, welcomeFor, prompts, groupInfo, shownToUsers } from '../skull/engine.js';
@@ -126,7 +126,12 @@ function analyseClip(url, ctx) {
   return p;
 }
 
-export default function SkullSpeaker() {
+/*
+  Home page: <SkullSpeaker />.
+  Admin speeches page: <SkullSpeaker stageOnly ref={r} onPlayingChange={fn} /> -> only the animated skull;
+  the page starts clips with r.current.play(item) (call it directly from the tap) and the skull itself silences.
+*/
+function SkullSpeaker({ stageOnly = false, onPlayingChange }, apiRef) {
   const { t, lang } = useLang();
   const { user } = useAuth();
   const isAdmin = !!user && ADMIN_EMAILS.includes((user.email || '').toLowerCase());
@@ -402,12 +407,25 @@ export default function SkullSpeaker() {
     if (p && p.catch) p.catch(fail);
   }
 
+  // leaving the page while he talks: silence him and free the audio engine
+  useEffect(() => () => {
+    stop();
+    if (ctxRef.current && ctxRef.current.close) ctxRef.current.close().catch(() => {});
+    ctxRef.current = null;
+  }, [stop]);
+
+  useImperativeHandle(apiRef, () => ({
+    play: (it) => play(it.url, { mood: it.mood, onDone: () => onPlayingChange?.(null), onFail: () => onPlayingChange?.(null, it) }),
+    stop: () => { stop(); onPlayingChange?.(null); },
+  }));
+
   const openMenu = () => setMenuOpen(true);
 
   const openPicker = () => { setCat(null); setClosing(false); setPickerOpen(true); };
 
   // One press = one step:  activate (welcome voice, once per session)  ->  silence (while he speaks)  ->  options (when he is quiet).
   function toggle() {
+    if (stageOnly) { stop(); onPlayingChange?.(null); return; }
     if (speaking) { stop(); openMenu(); return; }       // press 2: silence only (the next press opens the questions)
     setNoVoice(false);
     setPickerOpen(false); setCat(null);
@@ -442,7 +460,7 @@ export default function SkullSpeaker() {
           type="button"
           className="skull-frame skull-hit"
           onClick={toggle}
-          disabled={!manifest || !visLoaded}
+          disabled={stageOnly ? !speaking : (!manifest || !visLoaded)}
           aria-label={speaking ? t('home.skull.stop') : t('home.skull.talk')}
         >
           <img src="/skull-base.png" alt="" className="skull-layer" draggable="false" />
@@ -450,6 +468,7 @@ export default function SkullSpeaker() {
           <canvas ref={canvasRef} width="512" height="512" className="skull-layer" />
         </button>
       </div>
+      {!stageOnly && (<>
       <div className="skull-panel" aria-live="polite">
         {speaking && (
           <p className="skull-status"><span className="skull-eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>{t('home.skull.tapstop')}</p>
@@ -469,6 +488,7 @@ export default function SkullSpeaker() {
         <input type="text" className="skull-ask-input" placeholder={t('home.skull.ask.ph')} disabled tabIndex={-1} aria-label={t('home.skull.ask.ph')} />
         <span className="skull-ask-badge">{t('home.skull.ask.soon')}</span>
       </div>
+      </>)}
       {pickerOpen && !speaking && createPortal(
         <div className={'skull-sheet-bg' + (closing ? ' out' : '')} ref={bgRef} onClick={closePicker}>
           <div className="skull-sheet" role="dialog" aria-modal="true" aria-label={t('home.skull.choose')} onClick={(e) => e.stopPropagation()}>
@@ -528,3 +548,5 @@ export default function SkullSpeaker() {
     </div>
   );
 }
+
+export default forwardRef(SkullSpeaker);

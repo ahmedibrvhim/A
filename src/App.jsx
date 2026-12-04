@@ -8,6 +8,7 @@ import Admin from './pages/Admin.jsx';
 import Privacy from './pages/Privacy.jsx';
 import NotFound from './pages/NotFound.jsx';
 import VoiceStudio from './pages/VoiceStudio.jsx';
+import SkullSpeeches from './pages/SkullSpeeches.jsx';
 
 
 export default function App() {
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="checkout" element={<Checkout />} />
         <Route path="admin" element={<Admin />} />
         <Route path="voice-studio" element={<VoiceStudio />} />
+        <Route path="skull-speeches" element={<SkullSpeeches />} />
         <Route path="privacy" element={<Privacy />} />
         {/* old URLs */}
         <Route path="shop" element={<Navigate to="/courses" replace />} />
