@@ -1,3 +1,4 @@
+import FireRing from './FireRing.jsx';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLang } from '../i18n/LangContext.jsx';
@@ -131,7 +132,7 @@ function analyseClip(url, ctx) {
   Admin speeches page: <SkullSpeaker stageOnly ref={r} onPlayingChange={fn} /> -> only the animated skull;
   the page starts clips with r.current.play(item) (call it directly from the tap) and the skull itself silences.
 */
-function SkullSpeaker({ stageOnly = false, onPlayingChange }, apiRef) {
+function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, apiRef) {
   const { t, lang } = useLang();
   const { user } = useAuth();
   const isAdmin = !!user && ADMIN_EMAILS.includes((user.email || '').toLowerCase());
@@ -417,6 +418,7 @@ function SkullSpeaker({ stageOnly = false, onPlayingChange }, apiRef) {
   useImperativeHandle(apiRef, () => ({
     play: (it) => play(it.url, { mood: it.mood, onDone: () => onPlayingChange?.(null), onFail: () => onPlayingChange?.(null, it) }),
     stop: () => { stop(); onPlayingChange?.(null); },
+    audio: () => audioRef.current,          // lets the speeches page sync its text with the voice
   }));
 
   const openMenu = () => setMenuOpen(true);
@@ -453,6 +455,7 @@ function SkullSpeaker({ stageOnly = false, onPlayingChange }, apiRef) {
   return (
     <div className={'skull' + (speaking ? ' is-speaking' : '')} ref={rootRef}>
       <div className="skull-stage" ref={stageRef}>
+        {fireRing && <FireRing active={speaking} stageRef={stageRef} />}
         <span className="skull-ring" aria-hidden="true" />
         <span className="skull-wave" aria-hidden="true" />
         <span className="skull-wave w2" aria-hidden="true" />

@@ -8,6 +8,7 @@ import { allSpeeches, groupInfo, loadManifest, shownToUsers } from '../skull/eng
 import { useSkullVisibility } from '../hooks/useSkullVisibility.js';
 import SkullSpeaker from '../components/SkullSpeaker.jsx';
 import FireBackdrop from '../components/FireBackdrop.jsx';
+import SpeechText from '../components/SpeechText.jsx';
 import './skull-speeches.css';
 
 /* Admin only: every skull speech on one page, with the skull on a burning stage. */
@@ -49,6 +50,7 @@ function Speeches() {
     setPlaying(id);
     if (failed) toast(t('speeches.failed'), 'error');
   };
+  const getAudio = () => skull.current && skull.current.audio && skull.current.audio();
   const toggle = (it) => {
     setSelected(it.id);
     if (playing === it.id) { skull.current.stop(); return; }
@@ -59,16 +61,11 @@ function Speeches() {
 
   return (
     <div className="sp">
-      <section className="sp-stage" ref={stage}>
+      <section className={'sp-stage' + (playing ? ' talking' : '')} ref={stage}>
         <FireBackdrop levelFrom={stage} />
         <div className="sp-stage-in">
-          <h1 className="sp-title">{t('speeches.title')}</h1>
-          <p className="sp-sub">{t('speeches.sub')}</p>
-          <SkullSpeaker ref={skull} stageOnly onPlayingChange={onPlayingChange} />
-          <div className="sp-now" aria-live="polite">
-            <strong>{current.chip}</strong>
-            <p>{current.answer}</p>
-          </div>
+          <SkullSpeaker ref={skull} stageOnly fireRing onPlayingChange={onPlayingChange} />
+          <SpeechText label={current.chip} text={current.answer} playing={playing === current.id} getAudio={getAudio} />
         </div>
       </section>
 

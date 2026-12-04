@@ -3,17 +3,15 @@
 @keyframes spSpin { to { transform: rotate(360deg); } }
 
 .sp-stage { position: relative; overflow: hidden; isolation: isolate; scroll-margin-top: var(--nav-h); background: radial-gradient(70% 55% at 50% 100%, rgba(170,30,0,.5), transparent 70%), #000; border-bottom: 1px solid #8b0000; }
-.fire-canvas { position: absolute; z-index: -1; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, 760px); height: 100%; pointer-events: none;
+.sp-stage::before { content: ''; position: absolute; inset: auto 0 0 0; height: 70%; z-index: -2; pointer-events: none; background: radial-gradient(60% 80% at 50% 100%, rgba(255,90,10,.55), rgba(170,30,0,.25) 55%, transparent 75%); transform-origin: 50% 100%; animation: spGlow 2.6s ease-in-out infinite; }
+.sp-stage.talking::before { animation-duration: .9s; }
+@keyframes spGlow { 0%,100% { opacity: .55; transform: scaleY(.9); } 35% { opacity: .95; transform: scaleY(1.08); } 60% { opacity: .7; transform: scaleY(.97); } }
+.fire-canvas { position: absolute; z-index: -1; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, 980px); height: 100%; pointer-events: none;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
-.sp-stage-in { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 34px 20px 28px; }
-.sp-title { margin: 0 0 6px; font-family: var(--font-display); font-size: clamp(1.5rem, 5vw, 2.4rem); color: #fff; text-shadow: 0 0 24px rgba(220,20,60,.8); }
-.sp-sub { margin: 0 0 10px; color: #d8c9c9; font-size: 13px; text-shadow: 0 1px 4px #000; }
+.sp-stage-in { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 44px 20px 30px; }
 .sp .skull { align-items: center; margin-bottom: 14px; gap: 0; }
 .sp .skull-frame { box-shadow: 0 0 40px rgba(255,80,10,.65), 0 0 90px rgba(180,20,0,.45); }
 .sp .skull-hit:disabled { opacity: 1; }
-.sp-now { width: 100%; max-width: 620px; max-height: 170px; overflow-y: auto; padding: 12px 16px; background: rgba(0,0,0,.74); border: 1px solid #5c0c0c; }
-.sp-now strong { display: block; margin-bottom: 6px; color: #ff6a55; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
-.sp-now p { margin: 0; line-height: 1.7; font-size: 14px; color: #eee; white-space: pre-line; }
 
 .sp-body { padding-top: 24px; padding-bottom: 56px; }
 .sp-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -32,3 +30,30 @@
 .sp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sp-norec { font-size: 12px; color: #f2b13d; margin-inline-end: auto; }
 [dir='rtl'] .sp-now strong { letter-spacing: 0; }
+
+/* Fire ring: flames around the skull while he talks */
+.fire-ring { position: absolute; left: 50%; top: 50%; width: 170%; height: 170%; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; z-index: 0; }
+.sp .skull-frame { position: relative; z-index: 1; }
+.sp .skull-ring { z-index: 2; background: conic-gradient(from 0deg, rgba(255,120,0,0) 0deg, #ff9a1f 60deg, rgba(255,60,0,0) 140deg, rgba(255,60,0,0) 180deg, #ffd24a 240deg, rgba(255,90,0,0) 340deg); filter: drop-shadow(0 0 6px rgba(255,120,20,.9)); }
+.sp .skull-wave { z-index: 2; border-color: rgba(255,130,30,.8); }
+.sp .skull.is-speaking .skull-frame { animation: spFlame .45s ease-in-out infinite alternate; }
+@keyframes spFlame { from { box-shadow: 0 0 36px rgba(255,90,10,.75), 0 0 80px rgba(220,40,0,.5); } to { box-shadow: 0 0 56px rgba(255,170,40,.9), 0 0 130px rgba(255,70,0,.65); } }
+
+/* Text under the skull */
+.sp-now { position: relative; width: 100%; max-width: 620px; max-height: 190px; overflow-y: auto; padding: 14px 18px; background: rgba(0,0,0,.74); border: 1px solid #5c0c0c; scrollbar-width: thin; scrollbar-color: #8b0000 transparent; transition: border-color .4s, box-shadow .4s; animation: spRise .5s ease-out both; }
+.sp-now.talking { border-color: #ff5a2a; box-shadow: 0 0 26px rgba(255,80,10,.4), inset 0 0 22px rgba(255,60,0,.12); }
+.sp-now strong { display: block; margin-bottom: 8px; color: #ff6a55; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; animation: spRise .45s ease-out both; }
+.sp-now.talking strong { animation: spRise .45s ease-out both, spPulse 1.1s ease-in-out infinite; }
+.sp-now p { margin: 0; line-height: 1.8; font-size: 15px; color: #eee; white-space: pre-line; }
+.sp-w { display: inline-block; white-space: pre-wrap; animation: spWord .5s ease-out both; animation-delay: var(--d, 0ms); transition: color .25s, opacity .3s, text-shadow .3s; }
+.sp-w.next { opacity: .32; color: #b99; }
+.sp-w.said { color: #ffd9b0; text-shadow: 0 0 8px rgba(255,100,20,.45); }
+.sp-w.now { color: #fff; text-shadow: 0 0 6px #ffb347, 0 0 16px #ff5a1a, 0 0 28px #ff3000; animation: spWord .5s ease-out both, spNow .35s ease-out; }
+@keyframes spRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes spWord { from { opacity: 0; transform: translateY(8px) scale(.96); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes spNow { 0% { transform: scale(1.35) translateY(-2px); } 100% { transform: scale(1); } }
+@keyframes spPulse { 0%,100% { opacity: 1; } 50% { opacity: .6; } }
+[dir='rtl'] .sp-now strong { letter-spacing: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .sp-stage::before, .sp .skull.is-speaking .skull-frame, .sp-now, .sp-now strong, .sp-w, .sp-w.now { animation: none; }
+}
