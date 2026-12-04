@@ -40,7 +40,7 @@ const Play = () => (
   <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>
 );
 
-// Face presets. The brow/eye-socket poses are PRE-MADE FRAMES (public/skull-brows.png, like the jaw), not a live warp,
+// Face presets. The brow/eye-socket poses are PRE-MADE FRAMES (public/skull-brows.webp, like the jaw), not a live warp,
 // so nothing is ever cut or shifted out of place. row = which pose strip, hold = how strongly the pose is held while he speaks (0..1),
 // k = how much the phrase emphasis adds on top. Keep these low: small movements look alive, big ones look like over-acting.
 const MOODS = {
@@ -132,7 +132,7 @@ export default function SkullSpeaker() {
     const img = new Image();
     let ready = false;
     img.onload = () => { ready = true; };
-    img.src = '/skull-brows.png';
+    img.src = '/skull-brows.webp';
 
     // Demo: open the site with ?demo=angry (or menace / sad / surprised / stern) -> the eyes hold that mood without any voice clip
     let demo = null; try { demo = new URLSearchParams(window.location.search).get('demo'); } catch { /* ignore */ }
