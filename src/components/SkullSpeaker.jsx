@@ -44,12 +44,12 @@ const Play = () => (
 // so nothing is ever cut or shifted out of place. row = which pose strip, hold = how strongly the pose is held while he speaks (0..1),
 // k = how much the phrase emphasis adds on top. Keep these low: small movements look alive, big ones look like over-acting.
 const MOODS = {
-  calm:      { row: 0, hold: 0,    k: 0.30 },
-  stern:     { row: 0, hold: 0.45, k: 0.40 },
-  angry:     { row: 1, hold: 0.50, k: 0.40 },
-  menace:    { row: 2, hold: 0.55, k: 0.25 },
-  sad:       { row: 3, hold: 0.45, k: 0.25 },
-  surprised: { row: 4, hold: 0.50, k: 0.25 },
+  calm:      { row: 0, hold: 0.20, k: 0.60 },
+  stern:     { row: 0, hold: 0.60, k: 0.40 },
+  angry:     { row: 1, hold: 0.65, k: 0.35 },
+  menace:    { row: 2, hold: 0.70, k: 0.25 },
+  sad:       { row: 3, hold: 0.60, k: 0.25 },
+  surprised: { row: 4, hold: 0.60, k: 0.30 },
 };
 // Sheet layout: one row per pose, 3 strengths per row (weak -> full). Strength 0 = nothing drawn (the plain skull shows).
 const BROW_LV = 3, BX = 145, BY = 203, BW = 240, BH = 120;
