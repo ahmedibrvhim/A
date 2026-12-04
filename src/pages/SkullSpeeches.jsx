@@ -58,9 +58,11 @@ function Speeches() {
         <FireBackdrop levelFrom={stage} />
         <div className="sp-stage-in">
           <SkullSpeaker ref={skull} stageOnly onPlayingChange={onPlayingChange} />
-          <p className="sp-hint" style={{ visibility: playing ? 'hidden' : 'visible' }}>{t('speeches.hint')}</p>
+          <div className="sp-slot">
+            {!playing && <p className="sp-hint">{t('speeches.hint')}</p>}
+            <SpeechText text={playing ? texts.get(playing) : ''} playing={!!playing} getAudio={getAudio} />
+          </div>
         </div>
-        <SpeechText text={playing ? texts.get(playing) : ''} playing={!!playing} getAudio={getAudio} />
       </section>
     </div>
   );

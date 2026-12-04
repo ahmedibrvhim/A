@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 
 /*
-  TikTok-style captions: a short block of words (up to ~6) on screen, the word being spoken glows, the block changes as he goes on.
-  Nothing is shown while he is silent; dots, commas and quotes are never shown.
+  Captions shown as a speech bubble right under the skull, as if he is saying them: a short block of words (up to ~6),
+  the word being spoken lights up like a highlighter, the block changes as he goes on. Nothing shows while he is silent;
+  dots, commas and quotes are never shown.
 
-  Sync: the clip is decoded once and scanned for where he really speaks (20 ms steps). Words are spread over the
-  SPEAKING time only (silence at the start, the end and the pauses between phrases takes no word), so the glow follows
-  the voice instead of a plain "position in the file". Until the scan is ready (or if it fails) a rough
-  time-ratio is used.
+  Sync: the clip is decoded once and scanned (20 ms steps) for where he really speaks and where he pauses.
+  1) words are spread over his SPEAKING time only (silence takes no word);
+  2) every real pause is matched to the nearest full stop / comma of the text, so the words are re-aligned at each phrase
+     (errors can't build up over a long speech).
+  Until the scan is ready (or if it fails) a rough time-ratio is used.
 */
 const END = /[.!?؟…]+["'”’)]*$/;
 const SOFT = /[,;:،؛\-–—]+["'”’)]*$/;
@@ -32,7 +34,9 @@ function build(text) {
     ltotal += len; lends.push(ltotal);                                           // letters only (used with the voice scan)
     total += len + (END.test(w) ? 6 : SOFT.test(w) ? 3 : 0); ends.push(total);  // + pauses (used without the scan)
   });
-  return { words, shown, chunks, ends, total, lends, ltotal };
+  const bounds = [];                                           // punctuation boundaries: after word i, letter position lp
+  words.forEach((w, i) => { if (i < words.length - 1 && (END.test(w) || SOFT.test(w))) bounds.push({ lp: lends[i] }); });
+  return { words, shown, chunks, ends, total, lends, ltotal, bounds };
 }
 
 // ---- where is he really speaking? ----
@@ -52,19 +56,41 @@ function scan(url) {
     const sorted = [...e].sort((a, b) => a - b), loud = sorted[Math.floor(n * 0.9)] || 0;
     const th = Math.max(0.006, loud * 0.12);
     const v = new Uint8Array(n); for (let f = 0; f < n; f++) v[f] = e[f] > th ? 1 : 0;
-    const bridge = Math.round(0.14 / HOP);                    // gaps shorter than this are just between syllables: still speaking
+    const bridge = Math.round(0.14 / HOP), pause = Math.round(0.16 / HOP);   // < 0.14 s: between syllables, still speaking
+    const runs = [];
     for (let f = 0; f < n;) {
       if (v[f]) { f++; continue; }
       let g = f; while (g < n && !v[g]) g++;
-      if (f > 0 && g < n && g - f <= bridge) for (let k = f; k < g; k++) v[k] = 1;
+      if (f > 0 && g < n) { if (g - f <= bridge) for (let k = f; k < g; k++) v[k] = 1; else if (g - f >= pause) runs.push(f); }
       f = g;
     }
     const cum = new Float32Array(n + 1);
     for (let f = 0; f < n; f++) cum[f + 1] = cum[f] + (v[f] ? HOP : 0);
-    return cum[n] > 0.3 ? { n, cum, total: cum[n] } : null;
+    if (cum[n] <= 0.3) return null;
+    return { n, cum, total: cum[n], gaps: runs.map((f) => cum[f]) };      // gaps = speaking-time at which each real pause starts
   }).catch(() => null);
   scans.set(url, p);
   return p;
+}
+
+// speaking-time -> letter position, with an anchor at every pause that matches a punctuation mark of the text
+function anchorsFor(env, data) {
+  const A = [[0, 0]];
+  let j0 = 0;
+  for (const gv of env.gaps) {
+    const fr = gv / env.total;
+    let best = -1, bd = 1;
+    for (let j = j0; j < data.bounds.length; j++) { const d = Math.abs(data.bounds[j].lp / data.ltotal - fr); if (d < bd) { bd = d; best = j; } }
+    if (best >= 0 && bd < 0.12) { A.push([gv, data.bounds[best].lp]); j0 = best + 1; }
+  }
+  A.push([env.total, data.ltotal]);
+  return A;
+}
+function mapPos(A, vt) {
+  let k = 0;
+  while (k < A.length - 2 && vt >= A[k + 1][0]) k++;
+  const [x0, y0] = A[k], [x1, y1] = A[k + 1], w = x1 - x0;
+  return w > 0 ? y0 + (y1 - y0) * Math.min(1, Math.max(0, (vt - x0) / w)) : y1;
 }
 
 export default function SpeechText({ text, playing, getAudio }) {
@@ -76,7 +102,8 @@ export default function SpeechText({ text, playing, getAudio }) {
     let raf = 0, prev = -2, env = null, on = true;
     const { ends, total, lends, ltotal, words } = data;
     const a0 = getAudio?.(), url = a0 && (a0.currentSrc || a0.src);
-    if (url) scan(url).then((m) => { if (on) env = m; });
+    let A = null;
+    if (url) scan(url).then((m) => { if (on && m) { env = m; A = anchorsFor(m, data); } });
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const a = getAudio?.();
@@ -85,7 +112,7 @@ export default function SpeechText({ text, playing, getAudio }) {
         if (env) {
           const fp = Math.min(env.n, Math.max(0, (a.currentTime + 0.03) / HOP)), k = Math.floor(fp);
           const voiced = env.cum[k] + (env.cum[Math.min(env.n, k + 1)] - env.cum[k]) * (fp - k);
-          const pos = Math.min(0.999, voiced / env.total) * ltotal;
+          const pos = Math.min(ltotal * 0.999, mapPos(A, voiced));
           while (i < words.length - 1 && lends[i] < pos) i += 1;
         } else {
           const pos = Math.min(0.999, Math.max(0, a.currentTime / a.duration)) * total;
@@ -98,11 +125,11 @@ export default function SpeechText({ text, playing, getAudio }) {
     return () => { on = false; cancelAnimationFrame(raf); };
   }, [playing, data, getAudio]);
 
-  if (!playing || at < 0 || !data.words.length) return <div className="sp-cap" aria-hidden="true" />;
+  if (!playing || at < 0 || !data.words.length) return null;
   const ci = Math.max(0, data.chunks.findIndex((c) => at >= c.from && at <= c.to));
   const c = data.chunks[ci];
   return (
-    <div className="sp-cap talking" aria-live="off">
+    <div className="sp-bubble" aria-live="off">
       <p key={ci} className="sp-line">
         {data.shown.slice(c.from, c.to + 1).map((w, k) => {
           const i = c.from + k;
