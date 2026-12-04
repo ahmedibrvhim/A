@@ -40,6 +40,17 @@ const Play = () => (
   <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>
 );
 
+// Face presets. k = how strongly the voice drives the brows; add = fixed pose held while he speaks.
+// drop = brows lower, tilt = + angry / - sad (inner brows), squint = sockets narrow, wide = sockets open.
+const MOODS = {
+  calm:      { k: 1,   add: { drop: 0,    tilt: 0,     squint: 0,    wide: 0 } },
+  stern:     { k: 1,   add: { drop: 0.20, tilt: 0.06,  squint: 0.15, wide: 0 } },
+  angry:     { k: 1.2, add: { drop: 0.55, tilt: 0.20,  squint: 0.40, wide: 0 } },
+  menace:    { k: 0.6, add: { drop: 0.35, tilt: 0.14,  squint: 0.60, wide: 0 } },
+  sad:       { k: 0.5, add: { drop: 0.10, tilt: -0.16, squint: 0.10, wide: 0 } },
+  surprised: { k: 0.6, add: { drop: -0.25, tilt: 0,    squint: 0,    wide: 0.65 } },
+};
+
 export default function SkullSpeaker() {
   const { t, lang } = useLang();
   const { user } = useAuth();
@@ -62,6 +73,7 @@ export default function SkullSpeaker() {
   const canvasRef = useRef(null);
   const eyesRef = useRef(null);          // eye-socket expression layer
   const speakingRef = useRef(false);
+  const moodRef = useRef('calm');         // facial mood of the reply being played
   const levelRef = useRef(0);            // current mouth openness 0..1
   const rawRef = useRef(0);              // raw voice loudness (not clipped like the jaw) -> drives the eye expressions
   const sheetRef = useRef(null);
@@ -170,12 +182,15 @@ export default function SkullSpeaker() {
 
       // --- map to a gentle expression ---
       const calm = 1 - 0.95 * quiet;
-      const target = {
-        drop:   active * calm * (0.18 + 0.38 * push),
-        tilt:   active * calm * (0.05 + 0.09 * push),
-        squint: active * calm * (0.15 + 0.28 * push),
-        wide:   active * 0.28 * peak,
+      const M = MOODS[moodRef.current] || MOODS.calm;
+      const base = {
+        drop:   calm * (0.18 + 0.38 * push),
+        tilt:   calm * (0.05 + 0.09 * push),
+        squint: calm * (0.15 + 0.28 * push),
+        wide:   0.28 * peak,
       };
+      const target = {};
+      for (const key in base) target[key] = active * clamp(base[key] * M.k + M.add[key], -1, 1.2);
       const k = 1 - Math.exp(-dt * 3.5);                           // slow, smooth follow
       let delta = 0, moving = false;
       for (const key in cur) {
@@ -275,8 +290,9 @@ export default function SkullSpeaker() {
   }, [pickerOpen]);
 
   // ---- play one clip, lip-sync from volume ----
-  function play(url, { onDone, onFail } = {}) {
+  function play(url, { onDone, onFail, mood } = {}) {
     stop();
+    moodRef.current = mood || 'calm';
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!ctxRef.current) ctxRef.current = new AC();
     const ctx = ctxRef.current;
@@ -330,13 +346,13 @@ export default function SkullSpeaker() {
     markActivated();                                    // remembered until the browser/tab is closed
     const w = welcomeFor(manifest, lang);
     if (!w) { openMenu(); return; }
-    play(w.url, { onDone: openMenu, onFail: openMenu });
+    play(w.url, { mood: w.mood, onDone: openMenu, onFail: openMenu });
   }
 
   function ask(it) {
     setNoVoice(false);
     setPickerOpen(false); setCat(null);
-    play(it.url, { onDone: openMenu, onFail: () => { openMenu(); setNoVoice(true); } });
+    play(it.url, { mood: it.mood, onDone: openMenu, onFail: () => { openMenu(); setNoVoice(true); } });
   }
 
   const openGroup = groups.find(g => g.id === cat);

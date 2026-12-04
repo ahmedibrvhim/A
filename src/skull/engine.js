@@ -17,6 +17,11 @@ export function loadManifest(force = false) {
   return manifestPromise;
 }
 
+// Facial mood per reply. Set "mood" on an intent in brain.json to choose it
+// (calm | stern | angry | menace | sad | surprised). No "mood" -> taken from its "style".
+const MOOD_BY_STYLE = { calm: 'calm', confident: 'stern', emphasis: 'angry' };
+const moodOf = (o) => (o && (o.mood || MOOD_BY_STYLE[o.style])) || 'calm';
+
 export const prompts = (lang) => ({
   prompt: brain.options_prompt[lang],
   listening: brain.listening[lang],
@@ -33,7 +38,7 @@ export function groupInfo(id, lang) {
 // Welcome intro: { url, text } or null when the file is not there.
 export function welcomeFor(manifest, lang) {
   const url = manifest && manifest.welcome && manifest.welcome[lang];
-  return url ? { url, text: brain.welcome.text[lang] } : null;
+  return url ? { url, text: brain.welcome.text[lang], mood: moodOf(brain.welcome) } : null;
 }
 
 // Intents that have a clip in this language, in the order of brain.chips_order.
@@ -48,7 +53,7 @@ export function availableIntents(manifest, lang) {
     if (!it || seen.has(id) || !have.has(id)) continue;
     seen.add(id);
     const ext = (manifest.ext && manifest.ext[`${id}.${lang}`]) || 'mp3';
-    out.push({ id, group: it.group, adminOnly: !!it.adminOnly, chip: it.chip[lang], answer: it.answer[lang], url: `${CLIPS}${id}.${lang}.${ext}` });
+    out.push({ id, group: it.group, adminOnly: !!it.adminOnly, mood: moodOf(it), chip: it.chip[lang], answer: it.answer[lang], url: `${CLIPS}${id}.${lang}.${ext}` });
   }
   return out;
 }
