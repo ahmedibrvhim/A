@@ -40,16 +40,19 @@ const Play = () => (
   <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>
 );
 
-// Face presets. k = how strongly the voice drives the brows; add = fixed pose held while he speaks.
-// drop = brows lower, tilt = + angry / - sad (inner brows), squint = sockets narrow, wide = sockets open.
+// Face presets. The brow/eye-socket poses are PRE-MADE FRAMES (public/skull-brows.png, like the jaw), not a live warp,
+// so nothing is ever cut or shifted out of place. row = which pose strip, hold = how strongly the pose is held while he speaks (0..1),
+// k = how much the phrase emphasis adds on top. Keep these low: small movements look alive, big ones look like over-acting.
 const MOODS = {
-  calm:      { k: 1,   add: { drop: 0,    tilt: 0,     squint: 0,    wide: 0 } },
-  stern:     { k: 1,   add: { drop: 0.35, tilt: 0.10,  squint: 0.25, wide: 0 } },
-  angry:     { k: 1.2, add: { drop: 0.80, tilt: 0.28,  squint: 0.55, wide: 0 } },
-  menace:    { k: 0.6, add: { drop: 0.55, tilt: 0.18,  squint: 0.80, wide: 0 } },
-  sad:       { k: 0.5, add: { drop: 0.20, tilt: -0.24, squint: 0.15, wide: 0 } },
-  surprised: { k: 0.6, add: { drop: -0.40, tilt: 0,    squint: 0,    wide: 0.90 } },
+  calm:      { row: 0, hold: 0,    k: 0.30 },
+  stern:     { row: 0, hold: 0.45, k: 0.40 },
+  angry:     { row: 1, hold: 0.50, k: 0.40 },
+  menace:    { row: 2, hold: 0.55, k: 0.25 },
+  sad:       { row: 3, hold: 0.45, k: 0.25 },
+  surprised: { row: 4, hold: 0.50, k: 0.25 },
 };
+// Sheet layout: one row per pose, 3 strengths per row (weak -> full). Strength 0 = nothing drawn (the plain skull shows).
+const BROW_LV = 3, BX = 145, BY = 203, BW = 240, BH = 120;
 
 export default function SkullSpeaker() {
   const { t, lang } = useLang();
@@ -126,46 +129,31 @@ export default function SkullSpeaker() {
     const canvas = eyesRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const tmp = document.createElement('canvas');
-    tmp.width = 160; tmp.height = 100;
-    const tctx = tmp.getContext('2d');
     const img = new Image();
     let ready = false;
     img.onload = () => { ready = true; };
-    img.src = '/skull-base.png';
+    img.src = '/skull-brows.png';
 
     // Demo: open the site with ?demo=angry (or menace / sad / surprised / stern) -> the eyes hold that mood without any voice clip
     let demo = null; try { demo = new URLSearchParams(window.location.search).get('demo'); } catch { /* ignore */ }
     if (demo && MOODS[demo]) { moodRef.current = demo; speakingRef.current = true; rawRef.current = 0.14; }
-    const EYES = [{ cx: 207, cy: 265, sgn: 1 }, { cx: 322, cy: 263, sgn: -1 }];
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    const cur = { drop: 0, tilt: 0, squint: 0, wide: 0 };
-    const shown = { drop: -1, tilt: -1, squint: -1, wide: -1 };
-    let raf = 0, last = 0, lastDraw = 0, running = false, drawn = false;
+    let lvl = 0, shownLvl = -1, shownMood = '';
+    let raf = 0, last = 0, lastDraw = 0, running = false;
     let med = 0, long = 0, active = 0;   // analysis state
 
-    const drawEye = (cx, cy, sgn, e) => {
-      const sy = 1 - e.squint * 0.3 + e.wide * 0.22, sx = 1 + e.wide * 0.1;
-      tctx.globalCompositeOperation = 'source-over';
-      tctx.clearRect(0, 0, 160, 100);
-      tctx.save();
-      tctx.translate(80, 50 + e.drop * 9 - e.wide * 6);
-      tctx.rotate(sgn * e.tilt);
-      tctx.scale(sx, sy);
-      tctx.translate(-cx, -cy);
-      tctx.drawImage(img, cx - 90, cy - 60, 180, 120, cx - 90, cy - 60, 180, 120);   // only a small patch
-      tctx.restore();
-      // soft elliptical edge so the moved patch blends into the untouched skull
-      tctx.globalCompositeOperation = 'destination-in';
-      tctx.save();
-      tctx.translate(80, 47);
-      tctx.scale(66, 40);
-      const g = tctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      tctx.fillStyle = g;
-      tctx.beginPath(); tctx.arc(0, 0, 1, 0, Math.PI * 2); tctx.fill();
-      tctx.restore();
-      ctx.drawImage(tmp, cx - 80, cy - 50);
+    // Draw the pose for strength 0..1: blend the two nearest pre-made frames (smooth, no jumps).
+    const paint = (row, v) => {
+      ctx.clearRect(0, 0, 512, 512);
+      const pos = clamp(v, 0, 1) * BROW_LV, i0 = Math.floor(pos), f = pos - i0;
+      const put = (i, a) => {
+        if (i < 1 || i > BROW_LV || a <= 0.003) return;
+        ctx.globalAlpha = a;
+        ctx.drawImage(img, (i - 1) * BW, row * BH, BW, BH, BX, BY, BW, BH);
+      };
+      put(i0, 1);
+      put(i0 + 1, f);
+      ctx.globalAlpha = 1;
     };
 
     const loop = (now) => {
@@ -177,40 +165,21 @@ export default function SkullSpeaker() {
 
       // --- analyse the voice (slow, phrase level) ---
       const e = talking ? rawRef.current / 0.2 : 0;               // typical speech about 0.7
-      med  += (e - med)  * (1 - Math.exp(-dt / 0.45));
+      med  += (e - med)  * (1 - Math.exp(-dt / 0.5));
       long += (e - long) * (1 - Math.exp(-dt / 2.5));
-      active += ((talking ? 1 : 0) - active) * (1 - Math.exp(-dt / 0.7));
-      const push  = clamp((med - long) / 0.2, 0, 1);               // this phrase is stronger than the recent average
+      active += ((talking ? 1 : 0) - active) * (1 - Math.exp(-dt / 0.8));
+      const push  = clamp((med - long) / 0.25, 0, 1);              // this phrase is stronger than the recent average
       const quiet = clamp(1 - med / 0.7, 0, 1);                     // pause between phrases
-      const peak  = clamp((med - 0.95) / 0.25, 0, 1);              // rare very loud moment
+      const calmF = 1 - 0.9 * quiet;
 
-      // --- map to a gentle expression ---
-      const calm = 1 - 0.95 * quiet;
       const M = MOODS[moodRef.current] || MOODS.calm;
-      const base = {
-        drop:   calm * (0.18 + 0.38 * push),
-        tilt:   calm * (0.05 + 0.09 * push),
-        squint: calm * (0.15 + 0.28 * push),
-        wide:   0.28 * peak,
-      };
-      const target = {};
-      for (const key in base) target[key] = active * clamp(base[key] * M.k + M.add[key], -1, 1.2);
-      const k = 1 - Math.exp(-dt * 3.5);                           // slow, smooth follow
-      let delta = 0, moving = false;
-      for (const key in cur) {
-        cur[key] += (target[key] - cur[key]) * k;
-        delta = Math.max(delta, Math.abs(cur[key] - shown[key]));
-        if (Math.abs(cur[key]) > 0.004 || Math.abs(target[key] - cur[key]) > 0.004) moving = true;
-      }
-      if (ready && moving && delta > 0.012) {                      // redraw only when the pose really changed
-        ctx.clearRect(0, 0, 512, 512);
-        for (const eye of EYES) drawEye(eye.cx, eye.cy, eye.sgn, cur);
-        for (const key in cur) shown[key] = cur[key];
-        drawn = true;
-      } else if (!moving && drawn) {
-        ctx.clearRect(0, 0, 512, 512);
-        drawn = false;
-        for (const key in shown) shown[key] = -1;
+      const target = active * clamp(M.hold * (0.6 + 0.4 * calmF) + M.k * push * calmF, 0, 1);
+      lvl += (target - lvl) * (1 - Math.exp(-dt * 2.5));           // slow, smooth follow
+      const moving = lvl > 0.004 || Math.abs(target - lvl) > 0.004;
+      if (ready && (moving || shownLvl > 0) && (Math.abs(lvl - shownLvl) > 0.01 || shownMood !== moodRef.current)) {
+        if (lvl <= 0.004) { ctx.clearRect(0, 0, 512, 512); lvl = 0; shownLvl = 0; }
+        else { paint(M.row, lvl); shownLvl = lvl; }
+        shownMood = moodRef.current;
       }
       if (!talking && !moving) { running = false; cancelAnimationFrame(raf); }   // fully idle: stop the loop
     };
