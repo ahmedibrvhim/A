@@ -4,8 +4,7 @@ import { analyseSamples, alignPauses, buildWords, fallbackWordAt, mapPos, voiced
 /*
   Captions under the skull, WORD by WORD, as if he is typing what he says:
   - a word appears the moment he says it (words he has not said yet are not shown), the word being said is lit;
-  - words are grouped in short phrases (they end at a full stop / comma, never more than 5 words); the phrase before stays
-    above, dimmed, so the eye keeps the thread; when a new phrase starts the old one is replaced;
+  - words are grouped in short phrases (they end at a full stop / comma, never more than 5 words); a new phrase replaces the old one;
   - sync: the clip is scanned for where he really speaks and pauses, and every real pause is matched to its comma / full stop
     (see skull/captionSync.js). Clips are scanned in the background as soon as the page knows them (prefetchScans), so
     pressing play never waits. Until a scan exists, a plain time ratio is used.
@@ -66,14 +65,13 @@ export default function SpeechText({ text, playing, getAudio }) {
 
   if (!playing || at < 0 || !data.words.length) return null;
   const pi = Math.max(0, data.phrases.findIndex((p) => at >= p.from && at <= p.to));
-  const cur = data.phrases[pi], before = data.phrases[pi - 1];
+  const cur = data.phrases[pi];
   const line = (p, cls) => data.shown.slice(p.from, p.to + 1).map((w, k) => {
     const i = p.from + k;
     return <span key={i} className={'sp-w ' + cls(i)}>{w}</span>;
   });
   return (
     <div className="sp-bubble" aria-live="off">
-      {before && <p key={'b' + (pi - 1)} className="sp-line sp-prev">{line(before, () => 'said')}</p>}
       <p key={'c' + pi} className="sp-line sp-cur">{line(cur, (i) => (i < at ? 'said' : i === at ? 'now' : 'wait'))}</p>
     </div>
   );
