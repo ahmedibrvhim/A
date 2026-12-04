@@ -51,8 +51,9 @@ const MOODS = {
   sad:       { row: 3, hold: 0.60, k: 0.25 },
   surprised: { row: 4, hold: 0.60, k: 0.30 },
 };
-// Sheet layout: one row per pose, 3 strengths per row (weak -> full). Strength 0 = nothing drawn (the plain skull shows).
-const BROW_LV = 3, BX = 145, BY = 203, BW = 240, BH = 120;
+// Sheet layout: one row per pose, 9 strengths per row (weak -> full; each step is a motion-interpolated frame, so the brows really
+// travel instead of cross-fading). Strength 0 = nothing drawn (the plain skull shows).
+const BROW_LV = 9, BX = 145, BY = 203, BW = 240, BH = 120;
 
 
 // ---- smart brows: clip analysis ----
@@ -154,8 +155,8 @@ export default function SkullSpeaker() {
   const frameRef = useRef({ k: 0, t: 0 });
   const planRef = useRef(null);          // analysed brow plan of the clip being played (null = live analysis)
 
-  // Mouth is drawn from 6 pre-made frames (0 = closed ... 5 = wide open), switched about 16 times a second.
-  const FRAMES = 6, FX = 170, FY = 376, FW = 200, FH = 136;
+  // Mouth is drawn from 11 pre-made frames (0 = closed ... 10 = wide open; every other one is motion-interpolated), switched up to ~25 times a second.
+  const FRAMES = 11, FX = 170, FY = 376, FW = 200, FH = 136;
   const drawFrame = (k) => {
     const c = canvasRef.current, img = sheetRef.current;
     if (!c || !img || !img.complete) return;
@@ -171,7 +172,7 @@ export default function SkullSpeaker() {
     const k = Math.max(0, Math.min(FRAMES - 1, Math.round(v * (FRAMES - 1))));
     const f = frameRef.current;
     if (k === f.k) return;
-    if (!force && now - f.t < 60) return;
+    if (!force && now - f.t < 40) return;
     f.k = k; f.t = now;
     drawFrame(k);
   };
@@ -179,7 +180,7 @@ export default function SkullSpeaker() {
   useEffect(() => {
     const img = new Image();
     img.onload = () => drawFrame(0);
-    img.src = '/skull-mouth.png';
+    img.src = '/skull-mouth.png?v=2';
     sheetRef.current = img;
   }, []);
 
@@ -204,7 +205,7 @@ export default function SkullSpeaker() {
     const img = new Image();
     let ready = false;
     img.onload = () => { ready = true; };
-    img.src = '/skull-brows.webp';
+    img.src = '/skull-brows.webp?v=2';
 
     // Demo: open the site with ?demo=angry (or menace / sad / surprised / stern) -> the eyes hold that mood without any voice clip
     let demo = null; try { demo = new URLSearchParams(window.location.search).get('demo'); } catch { /* ignore */ }
