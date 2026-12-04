@@ -427,7 +427,11 @@ function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, 
 
   // One press = one step:  activate (welcome voice, once per session)  ->  silence (while he speaks)  ->  options (when he is quiet).
   function toggle() {
-    if (stageOnly) { stop(); onPlayingChange?.(null); return; }
+    if (stageOnly) {                                    // speeches page: silence, or open the same options sheet as the home page
+      if (speaking) { stop(); onPlayingChange?.(null); return; }
+      if (items.length || welcomeFor(manifest, lang)) openPicker();
+      return;
+    }
     if (speaking) { stop(); openMenu(); return; }       // press 2: silence only (the next press opens the questions)
     setNoVoice(false);
     setPickerOpen(false); setCat(null);
@@ -442,6 +446,11 @@ function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, 
   function ask(it) {
     setNoVoice(false);
     setPickerOpen(false); setCat(null);
+    if (stageOnly) {                                    // speeches page: tell the page which speech starts (it shows its captions)
+      onPlayingChange?.(it.id);
+      play(it.url, { mood: it.mood, onDone: () => onPlayingChange?.(null), onFail: () => onPlayingChange?.(null, it) });
+      return;
+    }
     play(it.url, { mood: it.mood, onDone: openMenu, onFail: () => { openMenu(); setNoVoice(true); } });
   }
 
@@ -463,7 +472,7 @@ function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, 
           type="button"
           className="skull-frame skull-hit"
           onClick={toggle}
-          disabled={stageOnly ? !speaking : (!manifest || !visLoaded)}
+          disabled={!manifest || !visLoaded}
           aria-label={speaking ? t('home.skull.stop') : t('home.skull.talk')}
         >
           <img src="/skull-base.png" alt="" className="skull-layer" draggable="false" />
@@ -506,6 +515,11 @@ function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, 
               </button>
             </div>
             <div className="skull-sheet-body" key={cat || 'cats'}>
+              {!openGroup && stageOnly && welcomeFor(manifest, lang) && (
+                <button type="button" className="skull-row" onClick={() => { const w = welcomeFor(manifest, lang); ask({ id: 'welcome', url: w.url, mood: w.mood }); }}>
+                  <Play /><span className="skull-row-l">{t('speeches.welcome')}</span>
+                </button>
+              )}
               {!openGroup ? groups.map(g => (
                 <button key={g.id} type="button" className="skull-row" onClick={() => setCat(g.id)}>
                   <span className="skull-row-l">{g.label}</span>

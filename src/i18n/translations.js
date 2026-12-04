@@ -24,6 +24,7 @@ export const translations = {
     'speeches.failed': 'Could not play this clip',
     'speeches.saveerr': 'Could not save. Try again.',
     'speeches.all': 'All',
+    'speeches.hint': 'Press the skull to choose a speech',
 
 
     'home.eyebrow': 'Digital course',
@@ -338,6 +339,7 @@ export const translations = {
     'speeches.failed': 'تعذّر تشغيل المقطع',
     'speeches.saveerr': 'تعذّر الحفظ. حاول مرة أخرى.',
     'speeches.all': 'الكل',
+    'speeches.hint': 'اضغط على الجمجمة لاختيار خطاب',
 
 
     'home.eyebrow': 'دورة رقمية',
