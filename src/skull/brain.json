@@ -1,5 +1,5 @@
 {
-  "_readme": "Mr. Skull's brain. 'groups' = the category buttons (order = display order, bilingual labels). Each intent = one comm button and belongs to one group. 'answer' = text shown; 'speak' = text sent to the voice notebook (Arabic with light tashkeel). A button appears only when its clip exists in public/voice/clips. To add a reply: add an intent here, run the notebook (it records only what is missing), unzip into the project, run npm run voice:check. ADMIN-ONLY REPLIES: add \"adminOnly\": true to an intent (e.g. group \"Admin\"). It is hidden from users by default; the admin sees it in the picker with an eye button to show/hide it for users (saved in Firestore appState/skullClips). Long speeches are fine: the notebook splits them into short pieces and joins them into one file in the same voice.",
+  "_readme": "Mr. Skull's brain. 'groups' = the category buttons (order = display order, bilingual labels). Each intent = one comm button and belongs to one group. 'answer' = text shown; 'speak' = text sent to the voice notebook (Arabic with light tashkeel). A button appears only when its clip exists in public/voice/clips. To add a reply: add an intent here, run the notebook (it records only what is missing), unzip into the project, run npm run voice:check. ADMIN-ONLY REPLIES: add \"adminOnly\": true to an intent (e.g. group \"Admin\"). It is hidden from users by default; the admin sees it in the picker with an eye button to show/hide it for users (saved in Firestore appState/skullClips). Long speeches are fine: the notebook splits them into short pieces and joins them into one file in the same voice. A 'speak' value may be a LIST of short parts: the notebook records each part on its own (best take per part) and joins them into one file; 'gap_ms' sets the pause between parts.",
   "options_prompt": {
     "en": "What would you like, mortal?",
     "ar": "ماذا تريد أيها الفاني؟"
@@ -791,6 +791,41 @@
         "en": "If Google sign in fails, you may be inside an app's built-in browser. Open the site in Chrome or Safari, or use your email and password.",
         "ar": "إِذَا فَشَلَ الدُّخُولُ بِجُوجِل، فَقَدْ تَكُونُ دَاخِلَ مُتَصَفِّحِ تَطْبِيق. اِفْتَحِ الْمَوْقِعَ فِي كْرُوم أَوْ سَفَارِي، أَوِ اِسْتَخْدِمْ بَرِيدَكَ وَكَلِمَةَ الْمُرُور."
       },
+      "style": "calm"
+    },
+    {
+      "id": "admin_speech",
+      "group": "Admin",
+      "adminOnly": true,
+      "chip": {
+        "en": "Portal welcome speech",
+        "ar": "خطاب البوابة"
+      },
+      "keywords": {
+        "en": [],
+        "ar": []
+      },
+      "answer": {
+        "en": "Greetings, mortals. Welcome to my portal. I will be your guide throughout this journey, birthing you into the new world you're about to discover. Be warned: this journey will be tough on your new skin, so proceed with caution. I shall see you soon, mortals.",
+        "ar": "تحية، أيها الفانون. مرحبا بكم في بوابتي. سأكون دليلكم طوال هذه الرحلة، وأعيد ولادتكم في العالم الجديد الذي أنتم على وشك اكتشافه. انتبهوا: هذه الرحلة ستكون قاسية على جلدكم الجديد، فتقدموا بحذر. سأراكم قريبا، أيها الفانون."
+      },
+      "speak": {
+        "en": [
+          "Greetings, mortals.",
+          "Welcome to my portal.",
+          "I will be your guide throughout this journey, birthing you into the new world you're about to discover.",
+          "Be warned: this journey will be tough on your new skin, so proceed with caution.",
+          "I shall see you soon, mortals."
+        ],
+        "ar": [
+          "تَحِيَّةً، أَيُّهَا الْفَانُونَ.",
+          "مَرْحَبًا بِكُمْ فِي بَوَّابَتِي.",
+          "سَأَكُونُ دَلِيلَكُمْ طَوَالَ هَذِهِ الرِّحْلَةِ، وَأُعِيدُ وِلَادَتَكُمْ فِي الْعَالَمِ الْجَدِيدِ الَّذِي أَنْتُمْ عَلَى وَشَكِ اكْتِشَافِهِ.",
+          "اِنْتَبِهُوا: هَذِهِ الرِّحْلَةُ سَتَكُونُ قَاسِيَةً عَلَى جِلْدِكُمُ الْجَدِيدِ، فَتَقَدَّمُوا بِحَذَرٍ.",
+          "سَأَرَاكُمْ قَرِيبًا، أَيُّهَا الْفَانُونَ."
+        ]
+      },
+      "gap_ms": 420,
       "style": "calm"
     }
   ],
