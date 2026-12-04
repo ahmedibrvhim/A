@@ -806,12 +806,12 @@
         "ar": []
       },
       "answer": {
-        "en": "Greetings, mortals. Welcome to my portal. I will be your guide throughout this journey, birthing you into the new world you're about to discover. Be warned: this journey will be tough on your new skin, so proceed with caution. I shall see you soon, mortals.",
+        "en": "Greetings, mortal. i have been waiting for you .Welcome to my portal. I will be your guide throughout this journey, birthing you into the new world you're about to discover. Be warned: this journey will be tough on your new skin, so proceed with caution. I shall see you soon, mortals.",
         "ar": "تحية، أيها الفانون. مرحبا بكم في بوابتي. سأكون دليلكم طوال هذه الرحلة، وأعيد ولادتكم في العالم الجديد الذي أنتم على وشك اكتشافه. انتبهوا: هذه الرحلة ستكون قاسية على جلدكم الجديد، فتقدموا بحذر. سأراكم قريبا، أيها الفانون."
       },
       "speak": {
         "en": [
-          "Greetings, mortals.",
+          "Greetings, mortal.","i have been waiting for you .",
           "Welcome to my portal.",
           "I will be your guide throughout this journey, birthing you into the new world you're about to discover.",
           "Be warned: this journey will be tough on your new skin, so proceed with caution.",
