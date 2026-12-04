@@ -54,6 +54,77 @@ const MOODS = {
 // Sheet layout: one row per pose, 3 strengths per row (weak -> full). Strength 0 = nothing drawn (the plain skull shows).
 const BROW_LV = 3, BX = 145, BY = 203, BW = 240, BH = 120;
 
+
+// ---- smart brows: clip analysis ----
+// Each voice clip is decoded once and scanned (50 frames/second) for what a face would react to:
+//   hold = is he actually speaking (pauses relax the brows)   push = accented word (energy onset + pitch above his usual)
+//   rise = pitch climbing (questions, rhetorical lift) -> a quick "surprised" lift of the brows
+// Results are cached per clip. Because the whole clip is known in advance, the brows can start moving slightly BEFORE the sound.
+const HOP = 0.02, LEAD = 0.07;
+const planCache = new Map();
+const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function smoothArr(a, sec) {                       // one-pole smoothing (forward + backward = no lag)
+  const k = 1 - Math.exp(-HOP / sec), out = new Float32Array(a.length);
+  let y = a[0] || 0; for (let i = 0; i < a.length; i++) { y += (a[i] - y) * k; out[i] = y; }
+  y = out[out.length - 1] || 0; for (let i = out.length - 1; i >= 0; i--) { y += (out[i] - y) * k; out[i] = y; }
+  return out;
+}
+function analyseBuffer(buf) {
+  const sr = buf.sampleRate, ch = buf.getChannelData(0);
+  const dec = Math.max(1, Math.round(sr / 11025)), fs = sr / dec;     // work at ~11 kHz: plenty for voice pitch
+  const x = new Float32Array(Math.floor(ch.length / dec));
+  for (let i = 0; i < x.length; i++) { let a = 0; for (let d = 0; d < dec; d++) a += ch[i * dec + d]; x[i] = a / dec; }
+  const hop = Math.round(HOP * fs), win = 640, n = Math.max(2, Math.floor((x.length - win) / hop));
+  const lagMin = Math.floor(fs / 400), lagMax = Math.min(Math.floor(fs / 70), win - 1);
+  const e = new Float32Array(n), st = new Float32Array(n), voiced = new Uint8Array(n);
+  const hz = [];
+  for (let f = 0; f < n; f++) {
+    const o = f * hop; let sum = 0;
+    for (let i = 0; i < win; i++) sum += x[o + i] * x[o + i];
+    e[f] = Math.sqrt(sum / win);
+    if (e[f] < 0.012) continue;
+    let best = 0, bl = 0, prev = 0;
+    for (let lag = lagMin; lag <= lagMax; lag++) {
+      let c = 0, a2 = 0; const m = win - lag;
+      for (let i = 0; i < m; i += 2) { c += x[o + i] * x[o + i + lag]; a2 += x[o + i + lag] * x[o + i + lag]; }
+      const r = c / Math.sqrt((sum * m / win) * a2 + 1e-9);
+      if (r > best && r >= prev) { best = r; bl = lag; }
+      prev = r;
+    }
+    if (best > 0.45 && bl) { voiced[f] = 1; st[f] = 12 * Math.log2(fs / bl / 110); hz.push(st[f]); }
+  }
+  const sorted = [...hz].sort((a, b) => a - b);
+  const med = sorted.length ? sorted[sorted.length >> 1] : 0;
+  const sp = Math.max(1.5, sorted.length ? (sorted[Math.floor(sorted.length * 0.9)] - sorted[Math.floor(sorted.length * 0.1)]) : 4);
+  const sortedE = [...e].sort((a, b) => a - b), ref = Math.max(0.02, sortedE[Math.floor(n * 0.92)]);
+  const en = new Float32Array(n); for (let f = 0; f < n; f++) en[f] = cl(e[f] / ref, 0, 1.4);
+  // pitch contour: fill unvoiced gaps by holding the last value, then smooth
+  const pc = new Float32Array(n); let last = med;
+  for (let f = 0; f < n; f++) { if (voiced[f]) last = st[f]; pc[f] = last - med; }
+  const pcs = smoothArr(pc, 0.08);
+  const fast = smoothArr(en, 0.05), slow = smoothArr(en, 0.6);
+  const hold = new Float32Array(n), push = new Float32Array(n), rise = new Float32Array(n);
+  const lagF = Math.round(0.3 / HOP);
+  for (let f = 0; f < n; f++) {
+    hold[f] = cl(fast[f] / 0.35, 0, 1);
+    const onset = cl((fast[f] - slow[f]) / 0.3, 0, 1);
+    const high = voiced[f] ? cl((pcs[f] - 0.25 * sp) / (0.5 * sp), 0, 1) : 0;
+    push[f] = cl(0.7 * onset + 0.6 * high, 0, 1) * hold[f];
+    const slope = f >= lagF ? pcs[f] - pcs[f - lagF] : 0;
+    rise[f] = voiced[f] ? cl((slope - 0.25 * sp) / (0.5 * sp), 0, 1) : 0;
+  }
+  return { n, hop: HOP, hold: smoothArr(hold, 0.12), push: smoothArr(push, 0.06), rise: smoothArr(rise, 0.1) };
+}
+function analyseClip(url, ctx) {
+  if (planCache.has(url)) return planCache.get(url);
+  const p = fetch(url).then(r => r.arrayBuffer())
+    .then(ab => new Promise((res, rej) => { const q = ctx.decodeAudioData(ab, res, rej); if (q && q.then) q.then(res, rej); }))
+    .then(analyseBuffer)
+    .catch(() => null);                                       // anything fails -> the live analysis below takes over
+  planCache.set(url, p);
+  return p;
+}
+
 export default function SkullSpeaker() {
   const { t, lang } = useLang();
   const { user } = useAuth();
@@ -81,6 +152,7 @@ export default function SkullSpeaker() {
   const rawRef = useRef(0);              // raw voice loudness (not clipped like the jaw) -> drives the eye expressions
   const sheetRef = useRef(null);
   const frameRef = useRef({ k: 0, t: 0 });
+  const planRef = useRef(null);          // analysed brow plan of the clip being played (null = live analysis)
 
   // Mouth is drawn from 6 pre-made frames (0 = closed ... 5 = wide open), switched about 16 times a second.
   const FRAMES = 6, FX = 170, FY = 376, FW = 200, FH = 136;
@@ -138,15 +210,17 @@ export default function SkullSpeaker() {
     let demo = null; try { demo = new URLSearchParams(window.location.search).get('demo'); } catch { /* ignore */ }
     if (demo && MOODS[demo]) { moodRef.current = demo; speakingRef.current = true; rawRef.current = 0.14; }
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    let lvl = 0, shownLvl = -1, shownMood = '';
+    let lvl = 0, alt = 0, shownLvl = -1, shownAlt = -1, shownMood = '';
     let raf = 0, last = 0, lastDraw = 0, running = false;
-    let med = 0, long = 0, active = 0;   // analysis state
+    let med = 0, long = 0, active = 0;   // live-analysis state (used only until the clip analysis is ready)
 
     // Draw the pose for strength 0..1: blend the two nearest pre-made frames (smooth, no jumps).
-    const paint = (row, v) => {
-      ctx.clearRect(0, 0, 512, 512);
+    // Draw the pose for strength 0..1: blend the two nearest pre-made frames (smooth, no jumps).
+    const paint = (row, v, w = 1, clear = true) => {
+      if (clear) ctx.clearRect(0, 0, 512, 512);
       const pos = clamp(v, 0, 1) * BROW_LV, i0 = Math.floor(pos), f = pos - i0;
       const put = (i, a) => {
+        a *= w;
         if (i < 1 || i > BROW_LV || a <= 0.003) return;
         ctx.globalAlpha = a;
         ctx.drawImage(img, (i - 1) * BW, row * BH, BW, BH, BX, BY, BW, BH);
@@ -159,26 +233,44 @@ export default function SkullSpeaker() {
     const loop = (now) => {
       if (document.hidden) { running = false; return; }          // tab in background: stop completely
       raf = requestAnimationFrame(loop);
-      if (now - lastDraw < 33) return;                           // ~30 fps is plenty for slow brow movement
+      if (now - lastDraw < 33) return;                           // ~30 fps is plenty for brow movement
       const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now; lastDraw = now;
       const talking = speakingRef.current;
-
-      // --- analyse the voice (slow, phrase level) ---
-      const e = talking ? rawRef.current / 0.2 : 0;               // typical speech about 0.7
-      med  += (e - med)  * (1 - Math.exp(-dt / 0.5));
-      long += (e - long) * (1 - Math.exp(-dt / 2.5));
       active += ((talking ? 1 : 0) - active) * (1 - Math.exp(-dt / 0.8));
-      const push  = clamp((med - long) / 0.25, 0, 1);              // this phrase is stronger than the recent average
-      const quiet = clamp(1 - med / 0.7, 0, 1);                     // pause between phrases
-      const calmF = 1 - 0.9 * quiet;
+
+      // --- where is the voice right now? ---
+      let push, calmF, rise = 0, attack = 2.5;
+      const plan = planRef.current, au = audioRef.current;
+      if (plan && au && talking) {
+        // smart mode: read the pre-analysed clip a few ms ahead of the sound
+        const fp = clamp((au.currentTime + LEAD) / plan.hop, 0, plan.n - 1), i = Math.floor(fp), j = Math.min(plan.n - 1, i + 1), fr = fp - i;
+        const g = (a) => a[i] + (a[j] - a[i]) * fr;
+        push = g(plan.push) * 1.25; rise = g(plan.rise); calmF = 0.1 + 0.9 * g(plan.hold); attack = 6;
+      } else {
+        // live fallback: slow loudness analysis
+        const e = talking ? rawRef.current / 0.2 : 0;             // typical speech about 0.7
+        med  += (e - med)  * (1 - Math.exp(-dt / 0.5));
+        long += (e - long) * (1 - Math.exp(-dt / 2.5));
+        push = clamp((med - long) / 0.25, 0, 1);
+        calmF = 1 - 0.9 * clamp(1 - med / 0.7, 0, 1);
+      }
 
       const M = MOODS[moodRef.current] || MOODS.calm;
       const target = active * clamp(M.hold * (0.6 + 0.4 * calmF) + M.k * push * calmF, 0, 1);
-      lvl += (target - lvl) * (1 - Math.exp(-dt * 2.5));           // slow, smooth follow
-      const moving = lvl > 0.004 || Math.abs(target - lvl) > 0.004;
-      if (ready && (moving || shownLvl > 0) && (Math.abs(lvl - shownLvl) > 0.01 || shownMood !== moodRef.current)) {
-        if (lvl <= 0.004) { ctx.clearRect(0, 0, 512, 512); lvl = 0; shownLvl = 0; }
-        else { paint(M.row, lvl); shownLvl = lvl; }
+      lvl += (target - lvl) * (1 - Math.exp(-dt * (target > lvl ? attack : 2.5)));
+      // rising pitch (question / lift) -> brief surprised-lift layered over the mood pose
+      const altT = moodRef.current === 'surprised' ? 0 : active * clamp(rise * calmF, 0, 1) * 0.9;
+      alt += (altT - alt) * (1 - Math.exp(-dt * (altT > alt ? 7 : 3)));
+
+      const moving = lvl > 0.004 || alt > 0.004 || Math.abs(target - lvl) > 0.004;
+      if (ready && (moving || shownLvl > 0 || shownAlt > 0) &&
+          (Math.abs(lvl - shownLvl) > 0.01 || Math.abs(alt - shownAlt) > 0.02 || shownMood !== moodRef.current)) {
+        if (lvl <= 0.004 && alt <= 0.004) { ctx.clearRect(0, 0, 512, 512); lvl = 0; alt = 0; shownLvl = 0; shownAlt = 0; }
+        else {
+          paint(M.row, lvl);
+          if (alt > 0.02) paint(4, 0.35 + 0.55 * alt, Math.min(1, alt * 1.4), false);
+          shownLvl = lvl; shownAlt = alt;
+        }
         shownMood = moodRef.current;
       }
       if (!talking && !moving) { running = false; cancelAnimationFrame(raf); }   // fully idle: stop the loop
@@ -198,7 +290,7 @@ export default function SkullSpeaker() {
   const stop = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
     if (audioRef.current) { audioRef.current.onended = null; audioRef.current.onerror = null; audioRef.current.pause(); audioRef.current = null; }
-    rawRef.current = 0;
+    rawRef.current = 0; planRef.current = null;
     if (stageRef.current) stageRef.current.style.setProperty('--lvl', '0');
     setJaw(0, true);
     setSpeaking(false);
@@ -297,6 +389,8 @@ export default function SkullSpeaker() {
       if (stageRef.current) stageRef.current.style.setProperty('--lvl', jaw.toFixed(2));
       rafRef.current = requestAnimationFrame(tick);
     };
+
+    analyseClip(url, ctx).then(plan => { if (plan && audioRef.current === audio) planRef.current = plan; });   // smart brows kick in as soon as the clip is analysed
 
     const fail = () => { if (audioRef.current !== audio) return; stop(); onFail && onFail(); };
     audio.onended = () => { stop(); onDone && onDone(); };
