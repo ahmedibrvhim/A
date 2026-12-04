@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLang } from '../i18n/LangContext.jsx';
-import { loadManifest, availableIntents, welcomeFor, prompts, groupInfo } from '../skull/engine.js';
+import { loadManifest, availableIntents, welcomeFor, prompts, groupInfo, shownToUsers } from '../skull/engine.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { ADMIN_EMAILS } from '../firebase.js';
+import { useSkullVisibility } from '../hooks/useSkullVisibility.js';
 
 /*
   Talking skull.
@@ -27,12 +30,21 @@ const Down = () => (
 const Back = () => (
   <svg className="skull-flip skull-back-ic" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M7 1L3 5l4 4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
 );
+const Eye = ({ off }) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
+    {off && <path d="M3 3l18 18" />}
+  </svg>
+);
 const Play = () => (
   <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>
 );
 
 export default function SkullSpeaker() {
   const { t, lang } = useLang();
+  const { user } = useAuth();
+  const isAdmin = !!user && ADMIN_EMAILS.includes((user.email || '').toLowerCase());
+  const { show, loaded: visLoaded, setShown } = useSkullVisibility();
   const [speaking, setSpeaking] = useState(false);
   const [manifest, setManifest] = useState(null);
   const [menuOpen, setMenuOpen] = useState(wasActivated);   // already activated earlier in this session -> go straight to the picker
@@ -209,7 +221,13 @@ export default function SkullSpeaker() {
     loadManifest().then(m => { if (on) setManifest(m); });
     return () => { on = false; };
   }, []);
-  const items = useMemo(() => (manifest ? availableIntents(manifest, lang) : []), [manifest, lang]);
+  // every reply that has a clip, flagged with whether regular users can see it; users get only the visible ones, the admin gets all
+  const items = useMemo(() => {
+    if (!manifest) return [];
+    return availableIntents(manifest, lang)
+      .map(it => ({ ...it, shown: shownToUsers(it, show) }))
+      .filter(it => isAdmin || it.shown);
+  }, [manifest, lang, show, isAdmin]);
   // replies grouped by category (labels and order come from brain.json -> groups)
   const groups = useMemo(() => {
     const map = new Map();
@@ -338,7 +356,7 @@ export default function SkullSpeaker() {
           type="button"
           className="skull-frame skull-hit"
           onClick={toggle}
-          disabled={!manifest}
+          disabled={!manifest || !visLoaded}
           aria-label={speaking ? t('home.skull.stop') : t('home.skull.talk')}
         >
           <img src="/skull-base.png" alt="" className="skull-layer" draggable="false" />
@@ -385,11 +403,37 @@ export default function SkullSpeaker() {
                   <span className="skull-cat-n">{g.list.length}</span>
                   <Chev />
                 </button>
-              )) : openGroup.list.map(it => (
-                <button key={it.id} type="button" className="skull-q" onClick={() => ask(it)}>
-                  <Play /><span>{it.chip}</span>
-                </button>
-              ))}
+              )) : (
+                <>
+                  {isAdmin && (
+                    <div className="skull-admin-bar">
+                      <span>{t('home.skull.adminbar')}</span>
+                      <button type="button" onClick={() => setShown(openGroup.list.map(x => x.id), true)}>{t('home.skull.showall')}</button>
+                      <button type="button" onClick={() => setShown(openGroup.list.map(x => x.id), false)}>{t('home.skull.hideall')}</button>
+                    </div>
+                  )}
+                  {openGroup.list.map(it => (
+                    <div key={it.id} className={'skull-qrow' + (isAdmin && !it.shown ? ' is-hidden' : '')}>
+                      <button type="button" className="skull-q" onClick={() => ask(it)}>
+                        <Play /><span>{it.chip}</span>
+                        {isAdmin && !it.shown && <em className="skull-admin-tag">{t('home.skull.adminonly')}</em>}
+                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          className={'skull-eye' + (it.shown ? ' on' : '')}
+                          onClick={() => setShown(it.id, !it.shown)}
+                          aria-pressed={it.shown}
+                          title={it.shown ? t('home.skull.hide') : t('home.skull.show')}
+                          aria-label={it.shown ? t('home.skull.hide') : t('home.skull.show')}
+                        >
+                          <Eye off={!it.shown} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </>
+              )}
             </div>
           </div>
         </div>,

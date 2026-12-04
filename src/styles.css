@@ -835,3 +835,20 @@ html, body { overflow-anchor: none; }
 [dir='rtl'] .skull-ask-badge { letter-spacing: 0; text-transform: none; font-size: 12px; }
 
 .skull-sub { margin: 0; max-width: 300px; color: var(--muted); font-size: 12.5px; line-height: 1.5; letter-spacing: .3px; }
+
+
+/* ── Skull picker: admin controls (eye = show/hide a reply for users) ── */
+.skull-qrow { display: flex; align-items: stretch; border-bottom: 1px solid #1d0707; }
+.skull-qrow:last-child { border-bottom: 0; }
+.skull-qrow .skull-q { flex: 1; min-width: 0; border-bottom: 0; }
+.skull-qrow.is-hidden .skull-q { opacity: .55; }
+.skull-admin-tag { margin-inline-start: auto; flex: none; font-style: normal; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; padding: 2px 7px; border: 1px solid #5c0c0c; color: #dc143c; }
+[dir='rtl'] .skull-admin-tag { letter-spacing: 0; text-transform: none; font-size: 11px; }
+.skull-eye { flex: none; width: 52px; display: grid; place-items: center; background: none; border: 0; border-inline-start: 1px solid #1d0707; color: #6b4a4a; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color .2s, background .2s; }
+.skull-eye.on { color: #dc143c; }
+.skull-eye:hover { background: rgba(139,0,0,.22); color: #fff; }
+.skull-eye:focus-visible { outline: 2px solid #dc143c; outline-offset: -2px; }
+.skull-admin-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #3b0a0a; background: rgba(139,0,0,.12); font-size: 11px; color: #c9a3a3; }
+.skull-admin-bar span { flex: 1; min-width: 0; }
+.skull-admin-bar button { flex: none; font: inherit; font-size: 11px; padding: 5px 9px; background: transparent; color: var(--text); border: 1px solid #5c0c0c; cursor: pointer; }
+.skull-admin-bar button:hover { border-color: #dc143c; background: rgba(139,0,0,.22); }

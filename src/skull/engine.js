@@ -48,10 +48,16 @@ export function availableIntents(manifest, lang) {
     if (!it || seen.has(id) || !have.has(id)) continue;
     seen.add(id);
     const ext = (manifest.ext && manifest.ext[`${id}.${lang}`]) || 'mp3';
-    out.push({ id, group: it.group, chip: it.chip[lang], answer: it.answer[lang], url: `${CLIPS}${id}.${lang}.${ext}` });
+    out.push({ id, group: it.group, adminOnly: !!it.adminOnly, chip: it.chip[lang], answer: it.answer[lang], url: `${CLIPS}${id}.${lang}.${ext}` });
   }
   return out;
 }
+
+// Do regular users see this reply? `show` = { id: true|false } saved by the admin; no entry = default (hidden only if adminOnly).
+export const shownToUsers = (item, show) => {
+  const v = show && show[item.id];
+  return typeof v === 'boolean' ? v : !item.adminOnly;
+};
 
 // Typed / spoken text -> intent id (uses the keywords in brain.json). Ready for a search box or mic input.
 const norm = (s) => String(s).toLowerCase()
