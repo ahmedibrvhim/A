@@ -116,6 +116,8 @@ export default function SkullSpeaker() {
   // pose actually changed, and copies only a small patch around each eye.
   const wakeRef = useRef(null);
   useEffect(() => {
+    let demo = null; try { demo = new URLSearchParams(window.location.search).get('demo'); } catch { /* ignore */ }
+    if (demo && MOODS[demo]) return;                      // demo mode keeps the eyes posed
     speakingRef.current = speaking;
     if (speaking && wakeRef.current) wakeRef.current();
   }, [speaking]);
@@ -123,7 +125,6 @@ export default function SkullSpeaker() {
   useEffect(() => {
     const canvas = eyesRef.current;
     if (!canvas) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ctx = canvas.getContext('2d');
     const tmp = document.createElement('canvas');
     tmp.width = 160; tmp.height = 100;
@@ -133,6 +134,9 @@ export default function SkullSpeaker() {
     img.onload = () => { ready = true; };
     img.src = '/skull-base.png';
 
+    // Demo: open the site with ?demo=angry (or menace / sad / surprised / stern) -> the eyes hold that mood without any voice clip
+    let demo = null; try { demo = new URLSearchParams(window.location.search).get('demo'); } catch { /* ignore */ }
+    if (demo && MOODS[demo]) { moodRef.current = demo; speakingRef.current = true; rawRef.current = 0.14; }
     const EYES = [{ cx: 207, cy: 265, sgn: 1 }, { cx: 322, cy: 263, sgn: -1 }];
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const cur = { drop: 0, tilt: 0, squint: 0, wide: 0 };
@@ -145,7 +149,7 @@ export default function SkullSpeaker() {
       tctx.globalCompositeOperation = 'source-over';
       tctx.clearRect(0, 0, 160, 100);
       tctx.save();
-      tctx.translate(80, 50 + e.drop * 5 - e.wide * 3);
+      tctx.translate(80, 50 + e.drop * 9 - e.wide * 6);
       tctx.rotate(sgn * e.tilt);
       tctx.scale(sx, sy);
       tctx.translate(-cx, -cy);
@@ -216,6 +220,7 @@ export default function SkullSpeaker() {
       raf = requestAnimationFrame(loop);
     };
     wakeRef.current = wake;
+    if (demo && MOODS[demo]) wake();
     const onVis = () => { if (!document.hidden && speakingRef.current) wake(); };
     document.addEventListener('visibilitychange', onVis);
     return () => { cancelAnimationFrame(raf); running = false; wakeRef.current = null; document.removeEventListener('visibilitychange', onVis); };
