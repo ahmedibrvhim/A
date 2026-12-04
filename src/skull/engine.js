@@ -20,7 +20,16 @@ export function loadManifest(force = false) {
 // Facial mood per reply. Set "mood" on an intent in brain.json to choose it
 // (calm | stern | angry | menace | sad | surprised). No "mood" -> taken from its "style".
 const MOOD_BY_STYLE = { calm: 'calm', confident: 'stern', emphasis: 'angry' };
-const moodOf = (o) => (o && (o.mood || MOOD_BY_STYLE[o.style])) || 'calm';
+// Default mood per reply id (edit freely). Priority: "mood" in brain.json > this list > style.
+const MOOD_BY_ID = {
+  hi: 'stern', how_are_you: 'menace', age: 'angry', thanks: 'calm', name: 'stern', who: 'menace',
+  what_is_book: 'stern', chapters: 'calm', languages: 'calm', how_to_buy: 'stern', start_order: 'calm',
+  need_account: 'stern', price: 'surprised', after_order: 'calm', one_order: 'stern', pay_methods: 'stern',
+  pay_vodafone: 'calm', pay_binance: 'calm', pay_giftcard: 'calm', payment_confirm: 'stern',
+  login_how: 'calm', register: 'calm', password_rules: 'angry', forgot_password: 'sad', google_problem: 'sad',
+  admin_speech: 'calm',
+};
+const moodOf = (o) => (o && (o.mood || MOOD_BY_ID[o.id] || MOOD_BY_STYLE[o.style])) || 'calm';
 
 export const prompts = (lang) => ({
   prompt: brain.options_prompt[lang],
@@ -38,7 +47,7 @@ export function groupInfo(id, lang) {
 // Welcome intro: { url, text } or null when the file is not there.
 export function welcomeFor(manifest, lang) {
   const url = manifest && manifest.welcome && manifest.welcome[lang];
-  return url ? { url, text: brain.welcome.text[lang], mood: moodOf(brain.welcome) } : null;
+  return url ? { url, text: brain.welcome.text[lang], mood: brain.welcome.mood || 'menace' } : null;
 }
 
 // Intents that have a clip in this language, in the order of brain.chips_order.

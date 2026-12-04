@@ -44,11 +44,11 @@ const Play = () => (
 // drop = brows lower, tilt = + angry / - sad (inner brows), squint = sockets narrow, wide = sockets open.
 const MOODS = {
   calm:      { k: 1,   add: { drop: 0,    tilt: 0,     squint: 0,    wide: 0 } },
-  stern:     { k: 1,   add: { drop: 0.20, tilt: 0.06,  squint: 0.15, wide: 0 } },
-  angry:     { k: 1.2, add: { drop: 0.55, tilt: 0.20,  squint: 0.40, wide: 0 } },
-  menace:    { k: 0.6, add: { drop: 0.35, tilt: 0.14,  squint: 0.60, wide: 0 } },
-  sad:       { k: 0.5, add: { drop: 0.10, tilt: -0.16, squint: 0.10, wide: 0 } },
-  surprised: { k: 0.6, add: { drop: -0.25, tilt: 0,    squint: 0,    wide: 0.65 } },
+  stern:     { k: 1,   add: { drop: 0.35, tilt: 0.10,  squint: 0.25, wide: 0 } },
+  angry:     { k: 1.2, add: { drop: 0.80, tilt: 0.28,  squint: 0.55, wide: 0 } },
+  menace:    { k: 0.6, add: { drop: 0.55, tilt: 0.18,  squint: 0.80, wide: 0 } },
+  sad:       { k: 0.5, add: { drop: 0.20, tilt: -0.24, squint: 0.15, wide: 0 } },
+  surprised: { k: 0.6, add: { drop: -0.40, tilt: 0,    squint: 0,    wide: 0.90 } },
 };
 
 export default function SkullSpeaker() {
@@ -292,7 +292,8 @@ export default function SkullSpeaker() {
   // ---- play one clip, lip-sync from volume ----
   function play(url, { onDone, onFail, mood } = {}) {
     stop();
-    moodRef.current = mood || 'calm';
+    let forced = null; try { forced = new URLSearchParams(window.location.search).get('mood'); } catch { /* ignore */ }
+    moodRef.current = (forced && MOODS[forced] && forced) || mood || 'calm';   // ?mood=angry in the address forces a mood (testing)
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!ctxRef.current) ctxRef.current = new AC();
     const ctx = ctxRef.current;
