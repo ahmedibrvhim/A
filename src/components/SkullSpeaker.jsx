@@ -49,12 +49,12 @@ const Play = () => (
 //   asym  = how much one brow leads the other on an accent (they alternate sides, so it never looks mechanical)
 const B = (r, t = 0, q = 0, f = 0) => ({ r, t, q, f });
 const MOODS = {
-  calm:      { L: B(0.10, 0.05),           R: B(0.10, 0.05),           push: 1.0,  asym: 0.45 },
-  stern:     { L: B(-0.30, -0.25, 0.35),   R: B(-0.30, -0.25, 0.35),   push: -0.6, asym: 0.25 },
-  angry:     { L: B(-0.55, -1.0, 0.55),    R: B(-0.55, -1.0, 0.55),    push: -0.8, asym: 0.20 },
-  menace:    { L: B(-0.45, -0.55, 0.7),    R: B(0.55, -0.25, 0.1, 0.2), push: -0.5, asym: 0.30 },   // one brow cocked
-  sad:       { L: B(0.15, 1.0),            R: B(0.15, 1.0),            push: 0.7,  asym: 0.20 },
-  surprised: { L: B(1.0, 0, 0, 0.8),       R: B(1.0, 0, 0, 0.8),       push: 0.5,  asym: 0.30 },
+  calm:      { L: B(0.10, 0.05),           R: B(0.10, 0.05),           push: 1.0,  asym: 0.18 },
+  stern:     { L: B(-0.30, -0.25, 0.35),   R: B(-0.30, -0.25, 0.35),   push: -0.6, asym: 0.12 },
+  angry:     { L: B(-0.55, -1.0, 0.55),    R: B(-0.55, -1.0, 0.55),    push: -0.8, asym: 0.10 },
+  menace:    { L: B(-0.45, -0.70, 0.60),   R: B(-0.28, -0.55, 0.45),   push: -0.5, asym: 0.15 },   // both pressed down, one a little more (sinister, never one brow frozen)
+  sad:       { L: B(0.15, 1.0),            R: B(0.15, 1.0),            push: 0.7,  asym: 0.10 },
+  surprised: { L: B(1.0, 0, 0, 0.8),       R: B(1.0, 0, 0, 0.8),       push: 0.5,  asym: 0.12 },
 };
 const MOUTH_LEAD = 0.03;      // the jaw starts a few ms before the sound, like a real speaker
 
@@ -253,7 +253,7 @@ function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, 
       const lift = moodRef.current === 'surprised' ? 0 : active * clamp(rise * calmF, 0, 1);   // rising pitch (question) -> surprised lift
       const side = (P, sgn) => {
         const bias = 1 + M.asym * flip * sgn;                    // the leading brow moves more
-        const drift = 0.07 * active * Math.sin(clock * (1.1 + 0.2 * sgn) + (sgn > 0 ? 1.7 : 0));   // tiny idle life
+        const drift = 0.04 * active * Math.sin(clock * (1.1 + 0.1 * sgn) + (sgn > 0 ? 0.6 : 0));   // tiny idle life
         return {
           r: P.r * hold + acc * 0.8 * bias * M.push + 0.9 * lift + drift,
           t: P.t * hold + acc * 0.25 * (M.push < 0 ? -0.8 : 0.4),

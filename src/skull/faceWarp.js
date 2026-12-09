@@ -36,10 +36,14 @@ export function createMouth() {
   const wy = new Float32Array(H);
   for (let y = 0; y < H; y++) wy[y] = smooth((y - 4) / 24);
 
-  const ready = loadImage('/skull-mouth2.webp?v=3').then((img) => {
+  const useSheet = (img) => {
     try { sheet = pixels(img, 0, 0, SW, (N / COLS) * H).data; } catch (e) { simg = img; console.warn('skull mouth: pixel access blocked, drawing without the vowel squeeze', e); }
     return true;
-  }).catch(() => loadImage('/skull-mouth.png?v=2').then((img) => { legacy = img; console.warn('skull mouth: skull-mouth2.webp missing, using the old strip'); return true; }).catch(() => false));
+  };
+  const ready = loadImage('/skull-mouth3.webp?v=4').then(useSheet)
+    .catch(() => loadImage('/skull-mouth2.webp?v=3').then(useSheet))
+    .catch(() => loadImage('/skull-mouth.png?v=2').then((img) => { legacy = img; console.warn('skull mouth: new sheets missing, using the old strip'); return true; }))
+    .catch(() => false);
 
   // open 0..1 (jaw), width ~0.6 .. 1.15 (1 = normal). Returns false when nothing could be drawn yet (sheet still loading).
   function draw(ctx, open, width) {
@@ -98,8 +102,10 @@ export function createBrows() {
     arch[x] = 0.6 + 0.4 * Math.sin(Math.PI * Math.min(1, ux));
     side[x] = x < 120 ? 0 : 1;
   }
-  const wy = new Float32Array(H);
-  for (let y = 0; y < H; y++) { const v = (y - 52) / 26; wy[y] = Math.exp(-v * v); }
+  // each brow has its own band: the left socket sits lower (and mostly under the hair), so it is centred lower and moved a bit more
+  const YC = [64, 58], SIG = [27, 28], GAIN = [1.15, 1.0];
+  const wyS = [new Float32Array(H), new Float32Array(H)];
+  for (let sd = 0; sd < 2; sd++) for (let y = 0; y < H; y++) { const v = (y - YC[sd]) / SIG[sd]; wyS[sd][y] = Math.exp(-v * v) * GAIN[sd]; }
 
   const ready = loadImage('/skull-base.png').then((img) => { neutral = pixels(img, X, Y, W, H).data; out.data.set(neutral); return true; }).catch(() => false);
 
@@ -111,11 +117,9 @@ export function createBrows() {
     if (!big(L) && !big(R)) return false;
     const d = out.data;
     for (let y = 0; y < H; y++) {
-      const w = wy[y];
-      if (w < 0.004) { const s = y * W * 4; d.set(neutral.subarray(s, s + W * 4), s); continue; }
-      const yc = y - 55;
+      if (wyS[0][y] < 0.004 && wyS[1][y] < 0.004) { const s = y * W * 4; d.set(neutral.subarray(s, s + W * 4), s); continue; }
       for (let x = 0; x < W; x++) {
-        const p = P[side[x]], wx = win[x];
+        const sd = side[x], p = P[sd], w = wyS[sd][y], wx = win[x], yc = y - YC[sd];
         const dy = w * wx * (-(p.r * 14 * arch[x] + p.t * 13 * (inner[x] - outer[x])) + (p.q * 0.16 - p.f * 0.10) * yc);
         let sy = y - dy; if (sy < 0) sy = 0; else if (sy > H - 1.001) sy = H - 1.001;
         const y0 = sy | 0, f = sy - y0, p0 = (y0 * W + x) * 4, p1 = p0 + W * 4, o = (y * W + x) * 4;
