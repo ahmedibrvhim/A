@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const VOICE_DIR = path.join(ROOT, 'public/voice');
 export const CLIPS_DIR = path.join(VOICE_DIR, 'clips');
-const EXTS = ['mp3', 'ogg', 'm4a', 'wav'];
+const EXTS = ['mp3', 'ogg', 'm4a', 'wav', 'opus', 'aac', 'webm', 'mp4', 'flac'];
 const LANGS = ['en', 'ar'];
 const WELCOME = { en: 'welcEn', ar: 'welcAr' };
 
@@ -30,9 +30,12 @@ export function buildManifest() {
       manifest.ext[`${id}.${lang}`] = ext;
     }
     // welcome clip: accepted in clips/ (where yours are) or one level up in voice/
+    // (upper/lower case in the file name does not matter: welcAr.MP3, WelcAr.mp3 ... all work, the real name is used in the link)
     for (const [dir, url] of [[CLIPS_DIR, '/voice/clips/'], [VOICE_DIR, '/voice/']]) {
-      const ext = EXTS.find(e => fs.existsSync(path.join(dir, `${WELCOME[lang]}.${e}`)));
-      if (ext) { manifest.welcome[lang] = `${url}${WELCOME[lang]}.${ext}`; break; }
+      const here = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+      let hit = null;
+      for (const e of EXTS) { hit = here.find(f => f.toLowerCase() === `${WELCOME[lang]}.${e}`.toLowerCase()); if (hit) break; }
+      if (hit) { manifest.welcome[lang] = `${url}${hit}`; break; }
     }
   }
   return manifest;

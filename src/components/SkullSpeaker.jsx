@@ -446,10 +446,15 @@ function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, 
     if (speaking) { stop(); openMenu(); return; }       // press 2: silence only (the next press opens the questions)
     setNoVoice(false);
     setPickerOpen(false); setCat(null);
-    if (!items.length) { setMenuOpen(false); setNoVoice(true); return; }
+    const w = welcomeFor(manifest, lang);
+    if (!items.length) {
+      if (!w) { setMenuOpen(false); setNoVoice(true); return; }
+      markActivated();                                  // only the welcome clip exists so far: every press plays it (press again while he speaks to silence him)
+      play(w.url, { mood: w.mood, onFail: () => setNoVoice(true) });
+      return;
+    }
     if (menuOpen) { openPicker(); return; }             // already welcomed in this session -> straight to the questions
     markActivated();                                    // remembered until the browser/tab is closed
-    const w = welcomeFor(manifest, lang);
     if (!w) { openMenu(); return; }
     play(w.url, { mood: w.mood, onDone: openMenu, onFail: openMenu });
   }
