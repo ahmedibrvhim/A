@@ -6,6 +6,8 @@ import { loadManifest, availableIntents, welcomeFor, prompts, groupInfo, shownTo
 import { useAuth } from '../context/AuthContext.jsx';
 import { ADMIN_EMAILS } from '../firebase.js';
 import { useSkullVisibility } from '../hooks/useSkullVisibility.js';
+import { createMouth, createBrows, MOUTH } from '../skull/faceWarp.js';
+import { analyseVisemes } from '../skull/visemes.js';
 
 /*
   Talking skull.
@@ -41,20 +43,20 @@ const Play = () => (
   <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>
 );
 
-// Face presets. The brow/eye-socket poses are PRE-MADE FRAMES (public/skull-brows.webp, like the jaw), not a live warp,
-// so nothing is ever cut or shifted out of place. row = which pose strip, hold = how strongly the pose is held while he speaks (0..1),
-// k = how much the phrase emphasis adds on top. Keep these low: small movements look alive, big ones look like over-acting.
+// Face presets. The brows are bent live from the neutral skull (see skull/faceWarp.js), each brow on its own, so they can travel
+// a long way and move independently (one raised, one pressed down...). Each brow = { r raise, t inner end up(+)/down(-), q squint, f flare }.
+//   L / R = the pose held while he speaks, scaled by how actively he talks   push = what an accented word does (1 = raise, -1 = press down)
+//   asym  = how much one brow leads the other on an accent (they alternate sides, so it never looks mechanical)
+const B = (r, t = 0, q = 0, f = 0) => ({ r, t, q, f });
 const MOODS = {
-  calm:      { row: 0, hold: 0.20, k: 0.60 },
-  stern:     { row: 0, hold: 0.60, k: 0.40 },
-  angry:     { row: 1, hold: 0.65, k: 0.35 },
-  menace:    { row: 2, hold: 0.70, k: 0.25 },
-  sad:       { row: 3, hold: 0.60, k: 0.25 },
-  surprised: { row: 4, hold: 0.60, k: 0.30 },
+  calm:      { L: B(0.10, 0.05),           R: B(0.10, 0.05),           push: 1.0,  asym: 0.45 },
+  stern:     { L: B(-0.30, -0.25, 0.35),   R: B(-0.30, -0.25, 0.35),   push: -0.6, asym: 0.25 },
+  angry:     { L: B(-0.55, -1.0, 0.55),    R: B(-0.55, -1.0, 0.55),    push: -0.8, asym: 0.20 },
+  menace:    { L: B(-0.45, -0.55, 0.7),    R: B(0.55, -0.25, 0.1, 0.2), push: -0.5, asym: 0.30 },   // one brow cocked
+  sad:       { L: B(0.15, 1.0),            R: B(0.15, 1.0),            push: 0.7,  asym: 0.20 },
+  surprised: { L: B(1.0, 0, 0, 0.8),       R: B(1.0, 0, 0, 0.8),       push: 0.5,  asym: 0.30 },
 };
-// Sheet layout: one row per pose, 9 strengths per row (weak -> full; each step is a motion-interpolated frame, so the brows really
-// travel instead of cross-fading). Strength 0 = nothing drawn (the plain skull shows).
-const BROW_LV = 9, BX = 145, BY = 203, BW = 240, BH = 120;
+const MOUTH_LEAD = 0.03;      // the jaw starts a few ms before the sound, like a real speaker
 
 
 // ---- smart brows: clip analysis ----
@@ -115,7 +117,8 @@ function analyseBuffer(buf) {
     const slope = f >= lagF ? pcs[f] - pcs[f - lagF] : 0;
     rise[f] = voiced[f] ? cl((slope - 0.25 * sp) / (0.5 * sp), 0, 1) : 0;
   }
-  return { n, hop: HOP, hold: smoothArr(hold, 0.12), push: smoothArr(push, 0.06), rise: smoothArr(rise, 0.1) };
+  let mouth = null; try { mouth = analyseVisemes(ch, sr); } catch { /* the jaw then follows the volume only */ }
+  return { n, hop: HOP, hold: smoothArr(hold, 0.12), push: smoothArr(push, 0.06), rise: smoothArr(rise, 0.1), mouth };
 }
 function analyseClip(url, ctx) {
   if (planCache.has(url)) return planCache.get(url);
@@ -157,37 +160,31 @@ function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, 
   const moodRef = useRef('calm');         // facial mood of the reply being played
   const levelRef = useRef(0);            // current mouth openness 0..1
   const rawRef = useRef(0);              // raw voice loudness (not clipped like the jaw) -> drives the eye expressions
-  const sheetRef = useRef(null);
   const frameRef = useRef({ k: 0, t: 0 });
   const planRef = useRef(null);          // analysed brow plan of the clip being played (null = live analysis)
 
-  // Mouth is drawn from 11 pre-made frames (0 = closed ... 10 = wide open; every other one is motion-interpolated), switched up to ~25 times a second.
-  const FRAMES = 11, FX = 170, FY = 376, FW = 200, FH = 136;
-  const drawFrame = (k) => {
-    const c = canvasRef.current, img = sheetRef.current;
-    if (!c || !img || !img.complete) return;
-    const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, 512, 512);
-    ctx.drawImage(img, k * FW, 0, FW, FH, FX, FY, FW, FH);
-  };
-  // v = 0..1 mouth openness. force=true skips the speed limit (used for closing).
-  const setJaw = (v, force) => {
+// Mouth: 32 pre-made jaw frames (public/skull-mouth2.webp) + a live sideways squeeze/stretch for the vowel shape (skull/faceWarp.js).
+  // open 0..1 = how far the jaw drops, width ~0.6..1.15 = narrow/rounded (O, U) ... wide (E, I). Redrawn up to ~30 times a second, only when it changed.
+  const mouthRef = useRef(null);
+  const shownRef = useRef({ k: -1, w: 1, t: 0 });
+  const setMouth = (v, w = 1, force) => {
     levelRef.current = v;
     if (!audioRef.current) rawRef.current = v * 0.2;   // backup voice: use the simulated jaw as loudness
-    const now = performance.now();
-    const k = Math.max(0, Math.min(FRAMES - 1, Math.round(v * (FRAMES - 1))));
-    const f = frameRef.current;
-    if (k === f.k) return;
-    if (!force && now - f.t < 40) return;
-    f.k = k; f.t = now;
-    drawFrame(k);
+    const m = mouthRef.current, c = canvasRef.current;
+    if (!m || !c) return;
+    const k = Math.round(v * (MOUTH.N - 1)), s = shownRef.current, now = performance.now();
+    if (k === s.k && Math.abs(w - s.w) < 0.012) return;
+    if (!force && now - s.t < 33) return;
+    s.k = k; s.w = w; s.t = now;
+    m.draw(c.getContext('2d'), v, w);
   };
 
   useEffect(() => {
-    const img = new Image();
-    img.onload = () => drawFrame(0);
-    img.src = '/skull-mouth.png?v=2';
-    sheetRef.current = img;
+    const m = createMouth();
+    mouthRef.current = m;
+    shownRef.current = { k: -1, w: 1, t: 0 };
+    m.ready.then((ok) => { if (ok && mouthRef.current === m) setMouth(0, 1, true); });
+    return () => { mouthRef.current = null; };
   }, []);
 
 
@@ -208,51 +205,37 @@ function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, 
     const canvas = eyesRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const img = new Image();
+    const brows = createBrows();
     let ready = false;
-    img.onload = () => { ready = true; };
-    img.src = '/skull-brows.webp?v=2';
+    brows.ready.then((ok) => { ready = ok; });
 
     // Demo: open the site with ?demo=angry (or menace / sad / surprised / stern) -> the eyes hold that mood without any voice clip
     let demo = null; try { demo = new URLSearchParams(window.location.search).get('demo'); } catch { /* ignore */ }
     if (demo && MOODS[demo]) { moodRef.current = demo; speakingRef.current = true; rawRef.current = 0.14; }
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    let lvl = 0, alt = 0, shownLvl = -1, shownAlt = -1, shownMood = '';
-    let raf = 0, last = 0, lastDraw = 0, running = false;
-    let med = 0, long = 0, active = 0;   // live-analysis state (used only until the clip analysis is ready)
-
-    // Draw the pose for strength 0..1: blend the two nearest pre-made frames (smooth, no jumps).
-    // Draw the pose for strength 0..1: blend the two nearest pre-made frames (smooth, no jumps).
-    const paint = (row, v, w = 1, clear = true) => {
-      if (clear) ctx.clearRect(0, 0, 512, 512);
-      const pos = clamp(v, 0, 1) * BROW_LV, i0 = Math.floor(pos), f = pos - i0;
-      const put = (i, a) => {
-        a *= w;
-        if (i < 1 || i > BROW_LV || a <= 0.003) return;
-        ctx.globalAlpha = a;
-        ctx.drawImage(img, (i - 1) * BW, row * BH, BW, BH, BX, BY, BW, BH);
-      };
-      put(i0, 1);
-      put(i0 + 1, f);
-      ctx.globalAlpha = 1;
-    };
+    const KEYS = ['r', 't', 'q', 'f'];
+    const cur = { L: { r: 0, t: 0, q: 0, f: 0 }, R: { r: 0, t: 0, q: 0, f: 0 } };
+    const shown = { L: { r: 9, t: 9, q: 9, f: 9 }, R: { r: 9, t: 9, q: 9, f: 9 } };
+    let raf = 0, last = 0, lastDraw = 0, running = false, drawn = false;
+    let active = 0, flip = 1, pushPrev = 0, clock = 0;
+    let med = 0, long = 0;   // live-analysis state (used only until the clip analysis is ready)
 
     const loop = (now) => {
       if (document.hidden) { running = false; return; }          // tab in background: stop completely
       raf = requestAnimationFrame(loop);
       if (now - lastDraw < 33) return;                           // ~30 fps is plenty for brow movement
-      const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now; lastDraw = now;
+      const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now; lastDraw = now; clock += dt;
       const talking = speakingRef.current;
-      active += ((talking ? 1 : 0) - active) * (1 - Math.exp(-dt / 0.8));
+      active += ((talking ? 1 : 0) - active) * (1 - Math.exp(-dt / 0.6));
 
       // --- where is the voice right now? ---
-      let push, calmF, rise = 0, attack = 2.5;
+      let push, calmF, rise = 0;
       const plan = planRef.current, au = audioRef.current;
       if (plan && au && talking) {
         // smart mode: read the pre-analysed clip a few ms ahead of the sound
         const fp = clamp((au.currentTime + LEAD) / plan.hop, 0, plan.n - 1), i = Math.floor(fp), j = Math.min(plan.n - 1, i + 1), fr = fp - i;
         const g = (a) => a[i] + (a[j] - a[i]) * fr;
-        push = g(plan.push) * 1.25; rise = g(plan.rise); calmF = 0.1 + 0.9 * g(plan.hold); attack = 6;
+        push = g(plan.push) * 1.25; rise = g(plan.rise); calmF = 0.1 + 0.9 * g(plan.hold);
       } else {
         // live fallback: slow loudness analysis
         const e = talking ? rawRef.current / 0.2 : 0;             // typical speech about 0.7
@@ -261,24 +244,41 @@ function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, 
         push = clamp((med - long) / 0.25, 0, 1);
         calmF = 1 - 0.9 * clamp(1 - med / 0.7, 0, 1);
       }
+      push = clamp(push, 0, 1);
+      if (push > 0.35 && pushPrev <= 0.35) flip = -flip;           // each new accent leads with the other brow
+      pushPrev = push;
 
       const M = MOODS[moodRef.current] || MOODS.calm;
-      const target = active * clamp(M.hold * (0.6 + 0.4 * calmF) + M.k * push * calmF, 0, 1);
-      lvl += (target - lvl) * (1 - Math.exp(-dt * (target > lvl ? attack : 2.5)));
-      // rising pitch (question / lift) -> brief surprised-lift layered over the mood pose
-      const altT = moodRef.current === 'surprised' ? 0 : active * clamp(rise * calmF, 0, 1) * 0.9;
-      alt += (altT - alt) * (1 - Math.exp(-dt * (altT > alt ? 7 : 3)));
-
-      const moving = lvl > 0.004 || alt > 0.004 || Math.abs(target - lvl) > 0.004;
-      if (ready && (moving || shownLvl > 0 || shownAlt > 0) &&
-          (Math.abs(lvl - shownLvl) > 0.01 || Math.abs(alt - shownAlt) > 0.02 || shownMood !== moodRef.current)) {
-        if (lvl <= 0.004 && alt <= 0.004) { ctx.clearRect(0, 0, 512, 512); lvl = 0; alt = 0; shownLvl = 0; shownAlt = 0; }
-        else {
-          paint(M.row, lvl);
-          if (alt > 0.02) paint(4, 0.35 + 0.55 * alt, Math.min(1, alt * 1.4), false);
-          shownLvl = lvl; shownAlt = alt;
+      const hold = active * (0.55 + 0.45 * calmF);               // how strongly the mood pose is held right now
+      const acc = active * push * calmF;                         // accent strength
+      const lift = moodRef.current === 'surprised' ? 0 : active * clamp(rise * calmF, 0, 1);   // rising pitch (question) -> surprised lift
+      const side = (P, sgn) => {
+        const bias = 1 + M.asym * flip * sgn;                    // the leading brow moves more
+        const drift = 0.07 * active * Math.sin(clock * (1.1 + 0.2 * sgn) + (sgn > 0 ? 1.7 : 0));   // tiny idle life
+        return {
+          r: P.r * hold + acc * 0.8 * bias * M.push + 0.9 * lift + drift,
+          t: P.t * hold + acc * 0.25 * (M.push < 0 ? -0.8 : 0.4),
+          q: P.q * hold + acc * (M.push < 0 ? 0.35 : 0),
+          f: P.f * hold + acc * (M.push > 0 ? 0.15 : 0) + 0.5 * lift,
+        };
+      };
+      const T = { L: side(M.L, -1), R: side(M.R, 1) };
+      const rate = 1 - Math.exp(-dt / 0.07);                     // each brow eases toward its target in ~70 ms
+      let moving = false;
+      for (const s of ['L', 'R']) for (const k of KEYS) {
+        const d = T[s][k] - cur[s][k]; cur[s][k] += d * rate;
+        if (Math.abs(T[s][k]) > 0.004 || Math.abs(d) > 0.004) moving = true;
+      }
+      let changed = false;
+      for (const s of ['L', 'R']) for (const k of KEYS) if (Math.abs(cur[s][k] - shown[s][k]) > 0.012) changed = true;
+      if (ready && (moving || drawn) && changed) {
+        if (!moving) {                                            // settled back to neutral: show the plain skull again
+          brows.clear(ctx); drawn = false;
+          for (const s of ['L', 'R']) for (const k of KEYS) { cur[s][k] = 0; shown[s][k] = 0; }
+        } else {
+          drawn = brows.draw(ctx, cur.L, cur.R);
+          for (const s of ['L', 'R']) for (const k of KEYS) shown[s][k] = cur[s][k];
         }
-        shownMood = moodRef.current;
       }
       if (!talking && !moving) { running = false; cancelAnimationFrame(raf); }   // fully idle: stop the loop
     };
@@ -299,7 +299,7 @@ function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, 
     if (audioRef.current) { audioRef.current.onended = null; audioRef.current.onerror = null; audioRef.current.pause(); audioRef.current = null; }
     rawRef.current = 0; planRef.current = null;
     if (stageRef.current) stageRef.current.style.setProperty('--lvl', '0');
-    setJaw(0, true);
+    setMouth(0, 1, true);
     setSpeaking(false);
   }, []);
 
@@ -383,21 +383,33 @@ function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, 
     analyser.connect(ctx.destination);
 
     const buf = new Uint8Array(analyser.fftSize);
-    let jaw = 0;
+    let jaw = 0, wid = 1, tPrev = performance.now();
     const tick = () => {
       analyser.getByteTimeDomainData(buf);
       let sum = 0;
       for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
       const rms = Math.sqrt(sum / buf.length);
       rawRef.current = rms;
-      const target = rms < 0.015 ? 0 : Math.min(1, (rms - 0.015) * 7);   // gate small noise
-      jaw += (target - jaw) * (target > jaw ? 0.5 : 0.2);                // quick open, slower close
-      setJaw(jaw);
+      const now = performance.now(), dt = Math.min(0.1, (now - tPrev) / 1000); tPrev = now;
+      let target, tw = 1;
+      const mp = planRef.current && planRef.current.mouth;
+      if (mp) {
+        // smart mode: jaw opening AND mouth shape (A / E / I / O / U / hiss / closed) read from the analysed clip, a few ms ahead of the sound
+        const fp = Math.max(0, Math.min(mp.n - 1, (audio.currentTime + MOUTH_LEAD) / mp.hop)), i = Math.floor(fp), j = Math.min(mp.n - 1, i + 1), fr = fp - i;
+        target = mp.open[i] + (mp.open[j] - mp.open[i]) * fr;
+        tw = mp.wide[i] + (mp.wide[j] - mp.wide[i]) * fr;
+      } else {
+        // until the analysis is ready (or if it fails): follow the live volume, neutral shape
+        target = rms < 0.015 ? 0 : Math.min(1, (rms - 0.015) * 7);   // gate small noise
+      }
+      jaw += (target - jaw) * (1 - Math.exp(-dt / (target > jaw ? 0.022 : 0.04)));   // quick open, slightly slower close
+      wid += (tw - wid) * (1 - Math.exp(-dt / 0.045));
+      setMouth(Math.max(0, Math.min(1, jaw)), wid);
       if (stageRef.current) stageRef.current.style.setProperty('--lvl', jaw.toFixed(2));
       rafRef.current = requestAnimationFrame(tick);
     };
 
-    analyseClip(url, ctx).then(plan => { if (plan && audioRef.current === audio) planRef.current = plan; });   // smart brows kick in as soon as the clip is analysed
+    analyseClip(url, ctx).then(plan => { if (plan && audioRef.current === audio) planRef.current = plan; });   // smart brows + vowel-shaped mouth kick in as soon as the clip is analysed
 
     const fail = () => { if (audioRef.current !== audio) return; stop(); onFail && onFail(); };
     audio.onended = () => { stop(); onDone && onDone(); };
