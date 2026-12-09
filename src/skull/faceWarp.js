@@ -27,7 +27,9 @@ export const MOUTH = { N: 32, COLS: 8, W: 240, H: 172, X: 150, Y: 340, CX: 119.5
 
 export function createMouth() {
   const { N, COLS, W, H, X, Y, CX, R } = MOUTH;
-  let sheet = null;                       // Uint8ClampedArray of the whole sheet
+  let sheet = null;                       // Uint8ClampedArray of the whole sheet (pixel mode: full squeeze/stretch)
+  let simg = null;                        // the sheet as an image (image mode: used if the browser blocks pixel access; no squeeze)
+  let legacy = null;                      // the old 11-frame strip (last resort, if the new sheet is missing)
   const SW = COLS * W;
   const out = new ImageData(W, H);
   // how strongly the sideways warp acts on each row: nothing at the top of the patch (so it joins the static skull), full from the upper teeth down
@@ -35,15 +37,21 @@ export function createMouth() {
   for (let y = 0; y < H; y++) wy[y] = smooth((y - 4) / 24);
 
   const ready = loadImage('/skull-mouth2.webp?v=3').then((img) => {
-    sheet = pixels(img, 0, 0, SW, (N / COLS) * H).data;
+    try { sheet = pixels(img, 0, 0, SW, (N / COLS) * H).data; } catch (e) { simg = img; console.warn('skull mouth: pixel access blocked, drawing without the vowel squeeze', e); }
     return true;
-  }).catch(() => false);
+  }).catch(() => loadImage('/skull-mouth.png?v=2').then((img) => { legacy = img; console.warn('skull mouth: skull-mouth2.webp missing, using the old strip'); return true; }).catch(() => false));
 
-  // open 0..1 (jaw), width ~0.6 .. 1.15 (1 = normal)
+  // open 0..1 (jaw), width ~0.6 .. 1.15 (1 = normal). Returns false when nothing could be drawn yet (sheet still loading).
   function draw(ctx, open, width) {
-    if (!sheet) return;
     const k = Math.max(0, Math.min(N - 1, Math.round(open * (N - 1))));
+    if (legacy) {
+      const j = Math.round(open * 10);
+      ctx.clearRect(170, 376, 200, 136); ctx.drawImage(legacy, j * 200, 0, 200, 136, 170, 376, 200, 136);
+      return true;
+    }
     const ox = (k % COLS) * W, oy = ((k / COLS) | 0) * H;
+    if (simg) { ctx.clearRect(X, Y, W, H); ctx.drawImage(simg, ox, oy, W, H, X, Y, W, H); return true; }
+    if (!sheet) return false;
     const d = out.data;
     if (Math.abs(width - 1) < 0.004) {
       for (let y = 0; y < H; y++) {
@@ -67,6 +75,7 @@ export function createMouth() {
       }
     }
     ctx.putImageData(out, X, Y);
+    return true;
   }
   const clear = (ctx) => ctx.clearRect(X, Y, W, H);
   return { ready, draw, clear };

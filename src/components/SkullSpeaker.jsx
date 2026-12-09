@@ -175,15 +175,14 @@ function SkullSpeaker({ stageOnly = false, fireRing = false, onPlayingChange }, 
     const k = Math.round(v * (MOUTH.N - 1)), s = shownRef.current, now = performance.now();
     if (k === s.k && Math.abs(w - s.w) < 0.012) return;
     if (!force && now - s.t < 33) return;
-    s.k = k; s.w = w; s.t = now;
-    m.draw(c.getContext('2d'), v, w);
+    if (m.draw(c.getContext('2d'), v, w)) { s.k = k; s.w = w; s.t = now; }   // only remember it as shown once it was really drawn
   };
 
   useEffect(() => {
     const m = createMouth();
     mouthRef.current = m;
     shownRef.current = { k: -1, w: 1, t: 0 };
-    m.ready.then((ok) => { if (ok && mouthRef.current === m) setMouth(0, 1, true); });
+    m.ready.then((ok) => { if (ok && mouthRef.current === m) { shownRef.current = { k: -1, w: 1, t: 0 }; setMouth(0, 1, true); } });
     return () => { mouthRef.current = null; };
   }, []);
 
