@@ -84,6 +84,7 @@ export default function Navbar() {
     <>
       <NavLink to="/" end>{t('nav.home')}</NavLink>
       <NavLink to="/courses">{t('nav.courses')}</NavLink>
+      <NavLink to="/symmetry">{t('nav.symmetry')}</NavLink>
       <NavLink to="/checkout">{t('nav.checkout')}</NavLink>
       {isAdmin && <NavLink to="/skull-speeches">{t('nav.speeches')}</NavLink>}
       {isAdmin && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
