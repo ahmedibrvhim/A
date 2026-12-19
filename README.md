@@ -22,7 +22,7 @@ Framework preset: Vite · Build command: `npm run build` · Output directory: `d
 100% client-side. Menu link "Symmetry" / "تماثل الوجه".
 - `src/pages/Symmetry.jsx` — page flow (upload → analyse → skull verdict → editor → dashboard)
 - `src/symmetry/math.js` — all formulas (Euler angles, 3D un-rotation, reflection, pin score, mask IoU, midline search). Test: `node scripts/symmetry-test.mjs`
-- `src/symmetry/pipeline.js` — MediaPipe FaceLandmarker + ImageSegmenter, roll correction, pose gate. Model/WASM URLs are constants at the top of this file.
+- `src/symmetry/pipeline.js` — MediaPipe FaceLandmarker + ImageSegmenter, roll correction, pose gate. Model/WASM files are served from `public/models` (filled by `scripts/fetch-models.mjs`, which runs before `npm run dev` and `npm run build`; you can also run `npm run models` once and commit the files). If a file is missing the page falls back to the public CDN. Download progress comes from `subscribeModelProgress`.
 - `src/components/SymmetryEditor.jsx` — layered canvas, brush/eraser, pins, midline, loupe
 - `src/components/SkullOracle.jsx` — skull + speech cloud that types the verdict and score
 - `@mediapipe/tasks-vision` is pinned to 1.4.0 (must match `TASKS_VISION_VERSION` in pipeline.js) and loaded lazily.

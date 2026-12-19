@@ -22,9 +22,22 @@ import {
 
 // Keep this version equal to the one pinned in package.json: the WASM runtime must match the JS bundle.
 export const TASKS_VISION_VERSION = '1.4.0';
-export const WASM_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${TASKS_VISION_VERSION}/wasm`;
-export const FACE_LANDMARKER_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
-export const SEGMENTER_URL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
+// Files are served from your own site (public/models, filled by scripts/fetch-models.mjs). If one is missing the public servers are used.
+const CDN = {
+  wasm: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${TASKS_VISION_VERSION}/wasm`,
+  landmarker: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+  segmenter: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite',
+};
+const LOCAL = {
+  wasm: '/models/wasm',
+  landmarker: '/models/face_landmarker.task',
+  segmenter: '/models/selfie_multiclass_256x256.tflite',
+};
+export const WASM_URL = CDN.wasm;
+export const FACE_LANDMARKER_URL = CDN.landmarker;
+export const SEGMENTER_URL = CDN.segmenter;
+// approximate decoded sizes in bytes: only used to turn "bytes received" into a percentage
+const EXPECTED = { wasm: 10.5e6, landmarker: 3.8e6, segmenter: 16.5e6 };
 
 export const CONFIG = {
   maxSide: 960,            // working resolution (longest side)
@@ -41,23 +54,75 @@ export class SymmetryError extends Error {
 }
 
 // ───────────────────────── models (created once, reused) ─────────────────────────
+// Download progress is shared state so the page can show it even when loading started earlier (preload while the guide is read).
+const dl = { phase: 'idle', loaded: { wasm: 0, landmarker: 0, segmenter: 0 }, fraction: 0 };   // phase: idle | download | init | ready
+const listeners = new Set();
+function emit() {
+  const parts = Object.keys(EXPECTED);
+  const dlFrac = parts.reduce((s, k) => s + Math.min(1, dl.loaded[k] / EXPECTED[k]) * EXPECTED[k], 0) / parts.reduce((s, k) => s + EXPECTED[k], 0);
+  dl.fraction = dl.phase === 'ready' ? 1 : dl.phase === 'init' ? 0.9 : 0.9 * dlFrac;       // downloading = first 90%, compile + start = last 10%
+  listeners.forEach((f) => { try { f({ phase: dl.phase, fraction: dl.fraction }); } catch (e) { /* ignore */ } });
+}
+// onChange({ phase, fraction 0..1 }) is called now and on every change. Returns an unsubscribe function.
+export function subscribeModelProgress(onChange) {
+  listeners.add(onChange); onChange({ phase: dl.phase, fraction: dl.fraction });
+  return () => listeners.delete(onChange);
+}
+
+// Reads a file with a progress callback. Rejects if the server answered with the SPA fallback page (file missing) or an error.
+async function fetchBytes(url, key, keep) {
+  const res = await fetch(url);
+  const type = res.headers.get('content-type') || '';
+  if (!res.ok || /text\/html/i.test(type)) throw new Error('unavailable: ' + url);
+  if (!res.body || !res.body.getReader) { const buf = new Uint8Array(await res.arrayBuffer()); dl.loaded[key] = EXPECTED[key]; emit(); return keep ? buf : null; }
+  const reader = res.body.getReader(); const chunks = []; let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    got += value.length; if (keep) chunks.push(value);
+    dl.loaded[key] = got; emit();
+  }
+  dl.loaded[key] = Math.max(got, EXPECTED[key]); emit();
+  if (!keep) return null;
+  const out = new Uint8Array(got); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; }
+  return out;
+}
+// same-origin copy first, public server second
+async function fetchWithFallback(key, path, keep) {
+  try { return { bytes: await fetchBytes(LOCAL[key] + path, key, keep), base: LOCAL[key] }; }
+  catch (e) { dl.loaded[key] = 0; return { bytes: await fetchBytes(CDN[key] + path, key, keep), base: CDN[key] }; }
+}
+
 let modelsPromise = null;
 export function loadModels() {
   if (!modelsPromise) {
     modelsPromise = (async () => {
-      const { FilesetResolver, FaceLandmarker, ImageSegmenter } = await import('@mediapipe/tasks-vision');
-      const fileset = await FilesetResolver.forVisionTasks(WASM_URL);
-      const landmarker = await FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: FACE_LANDMARKER_URL, delegate: 'CPU' },
-        runningMode: 'IMAGE', numFaces: 2, minFaceDetectionConfidence: 0.7, minFacePresenceConfidence: 0.7,
-        outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false,
-      });
-      const segmenter = await ImageSegmenter.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: SEGMENTER_URL, delegate: 'CPU' },
-        runningMode: 'IMAGE', outputCategoryMask: true, outputConfidenceMasks: true,
-      });
+      dl.phase = 'download'; emit();
+      // everything downloads at the same time: the two models (kept as bytes) and the WASM runtime (warms the browser cache)
+      const [{ FilesetResolver, FaceLandmarker, ImageSegmenter }, lmFile, segFile, wasmFile] = await Promise.all([
+        import('@mediapipe/tasks-vision'),
+        fetchWithFallback('landmarker', '', true),
+        fetchWithFallback('segmenter', '', true),
+        fetchWithFallback('wasm', '/vision_wasm_internal.wasm', false),
+      ]);
+      dl.phase = 'init'; emit();
+      await new Promise((r) => setTimeout(r, 0));                 // let the page paint "starting" before the heavy compile blocks the thread
+      const fileset = await FilesetResolver.forVisionTasks(wasmFile.base);
+      // both models are created at the same time as well
+      const [landmarker, segmenter] = await Promise.all([
+        FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetBuffer: lmFile.bytes, delegate: 'CPU' },
+          runningMode: 'IMAGE', numFaces: 2, minFaceDetectionConfidence: 0.7, minFacePresenceConfidence: 0.7,
+          outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false,
+        }),
+        ImageSegmenter.createFromOptions(fileset, {
+          baseOptions: { modelAssetBuffer: segFile.bytes, delegate: 'CPU' },
+          runningMode: 'IMAGE', outputCategoryMask: true, outputConfidenceMasks: true,
+        }),
+      ]);
+      dl.phase = 'ready'; emit();
       return { landmarker, segmenter };
-    })().catch((e) => { modelsPromise = null; throw new SymmetryError('MODELS', e && e.message); });
+    })().catch((e) => { modelsPromise = null; dl.phase = 'idle'; dl.loaded = { wasm: 0, landmarker: 0, segmenter: 0 }; emit(); throw new SymmetryError('MODELS', e && e.message); });
   }
   return modelsPromise;
 }

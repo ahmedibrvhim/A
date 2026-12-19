@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLang } from '../i18n/LangContext.jsx';
 import SkullOracle from '../components/SkullOracle.jsx';
 import ScanFrame, { ORDER, TL } from '../components/ScanFrame.jsx';
-import { analyzeFile, loadModels } from '../symmetry/pipeline.js';
+import { analyzeFile, loadModels, subscribeModelProgress } from '../symmetry/pipeline.js';
 import { createSession } from '../symmetry/session.js';
 import { scoreFace } from '../symmetry/score.js';
 import { tierOf } from '../symmetry/math.js';
@@ -30,6 +30,7 @@ export default function Symmetry() {
   const [zoomGuide, setZoomGuide] = useState(false);
   const [stage, setStage] = useState(null);
   const [pct, setPct] = useState(0);
+  const [mdl, setMdl] = useState({ phase: 'idle', fraction: 0 });   // real download / start-up progress of the scanner models
   const [errCode, setErrCode] = useState(null);
   const [src, setSrc] = useState(null);
   const [data, setData] = useState(null);                 // { analysis, session, res }
@@ -48,6 +49,8 @@ export default function Symmetry() {
     const id = setTimeout(() => { loadModels().catch(() => {}); }, 250);
     return () => clearTimeout(id);
   }, []);
+
+  useEffect(() => subscribeModelProgress(setMdl), []);
 
   // when a scan starts, bring the skull, his words and the scanner into view together
   const mainRef = useRef(null);
@@ -77,15 +80,17 @@ export default function Symmetry() {
   }, [phase, lang, data]);
 
   // the scan is a timeline that starts when the face is found (so every step is visible even on a fast device).
-  // progress: slow creep while the models load, then tied to the timeline; never reaches 100% before the analysis is done.
+  // progress: the real model download while the models load, then tied to the timeline; never reaches 100% before the analysis is done.
   const done = useRef(false);
+  const mdlRef = useRef(0);
+  mdlRef.current = mdl.fraction;
   const tFace = useRef(null);
   useEffect(() => {
     if (phase !== 'busy') return undefined;
     const t0 = performance.now(); let raf = 0;
     const tick = () => {
       const now = performance.now();
-      if (tFace.current == null) { setTl(-1); setPct(18 * (1 - Math.exp(-(now - t0) / 2500))); }
+      if (tFace.current == null) { setTl(-1); setPct(18 * mdlRef.current); }
       else {
         const f = Math.min(1, (now - tFace.current) / SHOW_MS);
         setTl(f);
@@ -224,7 +229,7 @@ export default function Symmetry() {
           <section className="sym-scanner" aria-live="polite">
             <ScanFrame mode="scan" src={src} pct={pct} tl={tl} scan={scan} label={t('sym.scan.alt')} />
             <div className="sym-scan-status">
-              <b>{t('sym.stage.' + STEPS[stageIdx])}{STEPS[stageIdx] === 'straighten' && scan.level && <em className="sym-lvl" dir="ltr">{lvl ? num(lvl, 1) + '°' : '0°'}</em>}</b>
+              <b>{STEPS[stageIdx] === 'models' && mdl.phase === 'download' ? t('sym.stage.models.dl') : STEPS[stageIdx] === 'models' && mdl.phase === 'init' ? t('sym.stage.models.init') : t('sym.stage.' + STEPS[stageIdx])}{STEPS[stageIdx] === 'models' && mdl.phase === 'download' && <em className="sym-lvl" dir="ltr">{Math.round(mdl.fraction / 0.9 * 100)}%</em>}{STEPS[stageIdx] === 'straighten' && scan.level && <em className="sym-lvl" dir="ltr">{lvl ? num(lvl, 1) + '°' : '0°'}</em>}</b>
               <div className="sym-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}><i style={{ width: pct + '%' }} /></div>
               <ol className="sym-dots">{STEPS.map((s, i) => <li key={s} className={i < stageIdx ? 'done' : i === stageIdx ? 'now' : ''} />)}</ol>
             </div>

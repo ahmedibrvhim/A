@@ -4,7 +4,10 @@
   "version": "2.0.0",
   "type": "module",
   "scripts": {
+    "models": "node scripts/fetch-models.mjs",
+    "predev": "node scripts/fetch-models.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/fetch-models.mjs",
     "build": "vite build",
     "test:math": "node src/symmetry/math-geometry.test.js && node src/symmetry/human.test.js",
     "preview": "vite preview",
