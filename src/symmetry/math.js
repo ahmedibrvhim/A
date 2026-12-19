@@ -385,6 +385,28 @@ export function scoreMouth(pts, yTop, yBot, S, k = PIN_K) {
   return { score: pinScoreFromError(err, k * MOUTH_K_BOOST), err, pairErr, centreErr, axis };
 }
 
+// ───────────────────────── eyes score ─────────────────────────
+/*
+  The eyes were scored from their 4 corner points only, so a drooping lid or a smaller / more closed eye changed nothing.
+  Now: corners + upper-lid and lower-lid points (the eye OPENING), all mirrored about the same nose-free face axis
+  (forehead 10, glabella 168, chin 152). The iris points stay out (gaze moves them without any asymmetry of the face).
+    err = mean mirror error of the pairs / IPD          eyes = 100 * exp(-k * EYES_K_BOOST * err)
+  The mean puts equal weight on the corners (position / canting) and the lid points (opening / droop).
+*/
+export const EYE_PAIRS = [[133, 362], [33, 263], [159, 386], [158, 385], [160, 387], [145, 374], [144, 373], [153, 380]];
+export const EYES_K_BOOST = 2.5;
+
+export function scoreEyes(pts, yTop, yBot, S, k = PIN_K) {
+  const axis = fitAnatomicalMidline(pts, yTop, yBot, FACE_AXIS_IDS);
+  const norm = Math.max(1, S);
+  const errs = EYE_PAIRS.map(([a, b]) => {
+    const refl = reflectPoint(pts[a], axis.A, axis.B);
+    return Math.hypot(refl.x - pts[b].x, refl.y - pts[b].y) / norm;
+  });
+  const err = errs.reduce((t, v) => t + v, 0) / errs.length;
+  return { score: pinScoreFromError(err, k * EYES_K_BOOST), err, axis };
+}
+
 // ───────────────────────── nose measured from the PIXELS (mirror similarity) ─────────────────────────
 /*
   The face mesh is a template fitted to the photo: it pulls a crooked nose back towards a symmetric one, so landmark-only nose scores
