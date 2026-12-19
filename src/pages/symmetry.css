@@ -378,5 +378,6 @@
 /* flip view: the picture shown mirrored, like a selfie camera */
 .scan-disc canvas.flip { transform: scaleX(-1); }
 
-/* results picture: hide the mouse pointer while it is over the photo (a red crosshair pointer was showing on top of the face) */
-.sym-report-photo .scan, .sym-report-photo .scan * { cursor: none !important; }
+/* results picture: the four red ring ticks are placed with calc(var(--sz) / -2), but here --sz is a percentage that resolves against the tick itself,
+   so all four collapse onto the centre of the face and draw a red "+". The ring already has its own border, so the ticks are simply not shown here. */
+.sym-report-photo .scan-tick { display: none; }
