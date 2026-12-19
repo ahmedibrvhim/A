@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {
   eulerFromMatrix, rotationFromMatrix, rollFromEyes, rollCrossCheck, unrotate3D, makeRotation, reflectPoint, fitAnatomicalMidline,
-  scorePins, pinScoreFromError, maskSymmetry, searchMaskMidline, combine, poseFromAngles, cheekNoseRatio, tierOf, PAIRS, REGIONS,
+  scorePins, PIN_K, pinScoreFromError, maskSymmetry, searchMaskMidline, combine, poseFromAngles, cheekNoseRatio, tierOf, PAIRS, REGIONS,
 } from './math.js';
 
 let n = 0, group = '';
@@ -241,7 +241,7 @@ ok('curve boundaries: 0 error = 100, huge error -> ~0, monotonic, configurable k
 });
 ok('mirrored pins = 100; offsets are normalised by the inter-ocular distance', () => {
   near(scorePins(pinsOf(0), ...LINE).score, 100, 1e-9);
-  const r = scorePins(pinsOf(6), ...LINE); near(r.S, 120, 1e-9); near(r.meanErr, 0.025, 1e-9); near(r.score, 100 * Math.exp(-3.5 * 0.025), 1e-9);
+  const r = scorePins(pinsOf(6), ...LINE); near(r.S, 120, 1e-9); near(r.meanErr, 0.025, 1e-9); near(r.score, 100 * Math.exp(-PIN_K * 0.025), 1e-9);
   near(scorePins(pinsOf(6), ...LINE, false, 5).score, 100 * Math.exp(-5 * 0.025), 1e-9);
 });
 ok('excluded pins leave the average; all excluded -> score null (not NaN)', () => {
@@ -256,9 +256,9 @@ ok('pose-compensation offsets only count when enabled', () => {
 });
 ok('total = 0.6 mask + 0.4 pins; missing parts hand the full weight to the other; always inside 0..100', () => {
   const pr = scorePins(pinsOf(0), ...LINE);
-  near(combine(pr, 0.9).total, 0.6 * 90 + 0.4 * 100, 1e-9); assert.equal(combine(pr, 0.9).basis, 'both');
+  near(combine(pr, 0.9).total, 0.25 * 50 + 0.75 * 100, 1e-9); assert.equal(combine(pr, 0.9).basis, 'both');
   near(combine(pr, null).total, 100, 1e-9); assert.equal(combine(pr, null).basis, 'pins');
-  near(combine({ ...pr, score: null, regions: {} }, 0.5).total, 50, 1e-9);
+  near(combine({ ...pr, score: null, regions: {} }, 0.9).total, 50, 1e-9);
   for (const iou of [0, 0.5, 1, 1.4, -0.2]) { const t = combine(scorePins(pinsOf(400), ...LINE), iou).total; assert.ok(t >= 0 && t <= 100); }
 });
 ok('region list + pair table are consistent (unique ids, known regions, mirror indices distinct)', () => {

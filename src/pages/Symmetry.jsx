@@ -1,131 +1,117 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLang } from '../i18n/LangContext.jsx';
 import SkullOracle from '../components/SkullOracle.jsx';
-import SymmetryEditor from '../components/SymmetryEditor.jsx';
-import SymmetryResults from '../components/SymmetryResults.jsx';
-import QualityCard from '../components/QualityCard.jsx';
+import ScanFrame, { ORDER } from '../components/ScanFrame.jsx';
 import { analyzeFile } from '../symmetry/pipeline.js';
 import { createSession } from '../symmetry/session.js';
-import { REGIONS, tierOf } from '../symmetry/math.js';
+import { scoreFace } from '../symmetry/score.js';
+import { tierOf } from '../symmetry/math.js';
 import './symmetry.css';
 
 /*
-  /symmetry  -  face symmetry from one selfie, 100% in the browser.
-  Flow: upload -> analyse (roll fix, landmarks, face mask, midline fit) -> the skull speaks the verdict from a cloud;
-  below it the editor (brush / eraser / pins / midline, live score) and the dashboard (annotated + mirrored composites, regions).
+  /symmetry  -  face symmetry scanner, 100% in the browser.
+  upload -> the skull scans the photo inside a circular frame (>= SCAN_MS so the animation is readable) -> final score in the
+  skull's cloud + one symmetry score per facial feature. No editor, no mask, no dashboard.
 */
 const MOOD_BY_TIER = ['surprised', 'calm', 'calm', 'stern', 'menace'];
 const STEPS = ['models', 'landmarks', 'straighten', 'segment', 'midline'];
-const tick = () => new Promise((r) => setTimeout(r, 30));
+const SCAN_MS = 4200;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const colorOf = (v) => (v == null ? '#777' : v >= 85 ? '#2ecc71' : v >= 70 ? '#f0b429' : '#dc143c');
+const band = (v) => (v >= 90 ? 0 : v >= 80 ? 1 : v >= 70 ? 2 : v >= 60 ? 3 : 4);
 
 export default function Symmetry() {
   const { t, lang } = useLang();
   const [phase, setPhase] = useState('idle');             // idle | busy | error | ready
   const [stage, setStage] = useState(null);
+  const [pct, setPct] = useState(0);
   const [errCode, setErrCode] = useState(null);
-  const [data, setData] = useState(null);                 // { analysis, session }
-  const [snap, setSnap] = useState(null);
+  const [src, setSrc] = useState(null);
+  const [data, setData] = useState(null);                 // { analysis, session, res }
   const [say, setSay] = useState({ key: 0, title: '', body: '', mood: 'calm' });
   const [drag, setDrag] = useState(false);
-  const fileRef = useRef(null);
-  const announced = useRef(null);                         // which photo the first verdict was already spoken for
-  const lastTier = useRef(-1);
-  const settle = useRef(0);
+  const run = useRef(0);
 
   const speak = useCallback((title, body, mood = 'calm') => setSay((s) => ({ key: s.key + 1, title, body, mood })), []);
   const num = useCallback((v, d = 1) => (v == null ? '—' : v.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: d, minimumFractionDigits: d })), [lang]);
   const regionLabel = useCallback((r) => t('sym.region.' + r), [t]);
+  useEffect(() => () => { if (src) URL.revokeObjectURL(src); }, [src]);
 
-  // ── the skull's first words / re-translate when the language changes ──
-  useEffect(() => {
-    if (phase === 'idle') speak(t('sym.hello.t'), t('sym.hello.b'), 'stern');
-    else if (phase === 'busy') speak(t('sym.busy.t'), t('sym.busy.b'), 'stern');
-    else if (phase === 'error') speak(t('sym.err.t'), t('sym.err.' + errCode) , 'sad');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, lang]);
-
-  // ── verdict text from the live snapshot ──
-  const verdict = useCallback((s, quality) => {
-    const tier = tierOf(s.total);
-    const list = REGIONS.filter((r) => s.regions[r] != null).sort((a, b) => s.regions[b] - s.regions[a]);
+  const verdict = useCallback((res, quality) => {
+    const tier = tierOf(res.total);
+    const list = ORDER.filter((r) => res.regions[r] != null).sort((a, b) => res.regions[b] - res.regions[a]);
     let body = t('sym.v' + tier + '.b');
     if (list.length > 1) body += ' ' + t('sym.say.detail', { best: regionLabel(list[0]), worst: regionLabel(list[list.length - 1]) });
     if (quality && quality.tier === 'poor') body += ' ' + t('sym.say.warnpose');
-    if (!s.maskUsable) body += ' ' + t('sym.say.nomask');
     return { tier, title: t('sym.v' + tier + '.t'), body };
   }, [t, regionLabel]);
 
-  // first verdict as soon as the editor has produced its first score; later: only when the verdict tier changes and the person pauses
+  // skull's words follow the phase (and the language)
   useEffect(() => {
-    if (!snap || !data || snap.total == null) return undefined;
-    const pose = data.session.quality;               // (name kept: it is the quality object now)
-    if (announced.current !== data.analysis) {
-      announced.current = data.analysis;
-      const v = verdict(snap, pose); lastTier.current = v.tier;
-      speak(v.title, v.body, MOOD_BY_TIER[v.tier]);
-      return undefined;
-    }
-    clearTimeout(settle.current);
-    settle.current = setTimeout(() => {
-      const v = verdict(snap, pose);
-      if (v.tier !== lastTier.current) { lastTier.current = v.tier; speak(v.title, v.body, MOOD_BY_TIER[v.tier]); }
-    }, 1500);
-    return () => clearTimeout(settle.current);
-  }, [snap, data, verdict, speak]);
-
-  // language switch while a verdict is on screen: say it again in the new language
-  const firstLang = useRef(lang);
-  useEffect(() => {
-    if (firstLang.current === lang) return;
-    firstLang.current = lang;
-    if (phase === 'ready' && snap && data && snap.total != null) { const v = verdict(snap, data.session.quality); lastTier.current = v.tier; speak(v.title, v.body, MOOD_BY_TIER[v.tier]); }
+    if (phase === 'idle') speak(t('sym.hello.t'), t('sym.hello.b'), 'stern');
+    else if (phase === 'busy') speak(t('sym.busy.t'), t('sym.busy.b'), 'stern');
+    else if (phase === 'error') speak(t('sym.err.t'), t('sym.err.' + errCode), 'sad');
+    else if (phase === 'ready' && data) { const v = verdict(data.res, data.session.quality); speak(v.title, v.body, MOOD_BY_TIER[v.tier]); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang]);
+  }, [phase, lang, data]);
+
+  // smooth progress while scanning: time-driven, never ahead of the real work (caps at 92% until the analysis is done)
+  const done = useRef(false);
+  useEffect(() => {
+    if (phase !== 'busy') return undefined;
+    const t0 = performance.now(); let raf = 0;
+    const tick = () => {
+      const f = Math.min(1, (performance.now() - t0) / SCAN_MS);
+      setPct(done.current ? Math.min(100, 92 + (f * 8)) : Math.min(92, f * 100));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [phase]);
 
   async function handleFile(file) {
     if (!file) return;
-    setErrCode(null); setSnap(null); setData(null); announced.current = null; lastTier.current = -1;
+    const id = ++run.current;
+    setErrCode(null); setData(null); done.current = false; setPct(0);
+    setSrc(URL.createObjectURL(file));
     setPhase('busy'); setStage('models');
+    const t0 = performance.now();
     try {
       const analysis = await analyzeFile(file, setStage);
-      setStage('midline'); await tick();
+      setStage('midline');
       const session = createSession(analysis);
-      setData({ analysis, session, id: Date.now() }); setPhase('ready'); setStage(null);
+      const res = scoreFace(analysis, session);
+      if (res.total == null) { const e = new Error('no score'); e.code = 'SEGMENT'; throw e; }
+      done.current = true;
+      await sleep(Math.max(500, SCAN_MS - (performance.now() - t0)));
+      if (id !== run.current) return;
+      setData({ analysis, session, res }); setPhase('ready'); setStage(null);
     } catch (e) {
+      if (id !== run.current) return;
       setErrCode(['IMAGE', 'NO_FACE', 'MODELS', 'SEGMENT'].includes(e && e.code) ? e.code : 'UNKNOWN');
       setPhase('error'); setStage(null);
     }
   }
   const onPick = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; handleFile(f); };
   const onDrop = (e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files && e.dataTransfer.files[0]; handleFile(f); };
-  const again = () => { setPhase('idle'); setData(null); setSnap(null); announced.current = null; };
+  const again = () => { run.current++; setPhase('idle'); setData(null); setSrc(null); };
 
-  const a = data && data.analysis;
-  const mood = say.mood;
-
-  // pose notices
-  const notices = useMemo(() => {
-    if (!a) return null;
-    const p = a.pose, deg = (v) => num(Math.abs(v), 1) + '°';
-    const out = { chips: [], note: null };
-    if (Math.abs(a.rollApplied) >= 0.5) out.chips.push(t('sym.chip.roll', { d: deg(a.rollApplied) }));
-    out.chips.push(t('sym.chip.turn', { d: deg(p.turn) }), t('sym.chip.nod', { d: deg(p.nod) }));
-    if (p.corrected) out.note = t('sym.note.comp', { d: deg(Math.max(Math.abs(p.turn), Math.abs(p.nod))) });
-    return out;
-  }, [a, t, num]);
+  const res = data && data.res;
+  const q = data && data.session.quality;
+  const rows = useMemo(() => (res ? ORDER.filter((r) => res.regions[r] != null).map((r) => ({ r, v: res.regions[r] })) : []), [res]);
+  const stageIdx = Math.max(0, STEPS.indexOf(stage));
 
   return (
     <div className="sym-page">
       <header className="container page-head sym-head">
-        <span className="eyebrow">{t('sym.eyebrow')}</span>
         <h1>{t('sym.title')}</h1>
         <p className="muted sym-sub">{t('sym.sub')}</p>
       </header>
 
       <div className="container sym-main">
         <SkullOracle
-          title={say.title} body={say.body} mood={mood} speakKey={say.key}
-          score={phase === 'ready' && snap ? snap.total : null} busy={phase === 'busy'} fmt={(v) => num(v, 1)}
+          title={say.title} body={say.body} mood={say.mood} speakKey={say.key}
+          score={phase === 'ready' && res ? res.total : null} busy={phase === 'busy'} fmt={(v) => num(v, 1)}
         />
 
         {(phase === 'idle' || phase === 'error') && (
@@ -134,7 +120,7 @@ export default function Symmetry() {
               className={'sym-drop' + (drag ? ' over' : '')}
               onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}
             >
-              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={onPick} />
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPick} />
               <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M12 4v11M7.5 8.5L12 4l4.5 4.5" />
               </svg>
@@ -151,30 +137,47 @@ export default function Symmetry() {
         )}
 
         {phase === 'busy' && (
-          <ol className="sym-steps card" aria-live="polite">
-            {STEPS.map((s, i) => {
-              const cur = STEPS.indexOf(stage), state = i < cur ? 'done' : i === cur ? 'now' : 'wait';
-              return <li key={s} className={state}><i>{state === 'done' ? '✓' : state === 'now' ? <span className="spinner" /> : ''}</i>{t('sym.stage.' + s)}</li>;
-            })}
-          </ol>
+          <section className="sym-scanner" aria-live="polite">
+            <ScanFrame mode="scan" src={src} pct={pct} label={t('sym.scan.alt')} />
+            <div className="sym-scan-status">
+              <b>{t('sym.stage.' + STEPS[stageIdx])}</b>
+              <div className="sym-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}><i style={{ width: pct + '%' }} /></div>
+              <ol className="sym-dots">{STEPS.map((s, i) => <li key={s} className={i < stageIdx ? 'done' : i === stageIdx ? 'now' : ''} />)}</ol>
+            </div>
+          </section>
         )}
 
-        {phase === 'ready' && a && notices && (
-          <>
-            <div className="sym-chips">{notices.chips.map((c) => <span key={c} className="pill">{c}</span>)}</div>
-            {notices.note && <p className="sym-note" role="status">{notices.note}</p>}
-            <QualityCard quality={data.session.quality} numFmt={num} />
-            {!a.maskUsable && <p className="sym-warn mask" role="alert">{t('sym.nomask.note')}</p>}
+        {phase === 'ready' && res && (
+          <section className="sym-report">
+            <div className="sym-report-grid">
+              <div className="sym-report-photo">
+                <ScanFrame mode="done" analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
+              </div>
+              <div className="sym-report-feats card">
+                <h2 className="card-title">{t('sym.res.features')}</h2>
+                <ul className="sym-feats">
+                  {rows.map(({ r, v }, i) => (
+                    <li key={r} style={{ '--d': i * 90 + 'ms' }}>
+                      <span className="n">{regionLabel(r)}</span>
+                      <b dir="ltr" style={{ color: colorOf(v) }}>{num(v, 1)}%</b>
+                      <div className="bar"><i style={{ width: v + '%', background: colorOf(v) }} /></div>
+                      <em>{t('sym.band.' + band(v))}</em>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
 
-            <section className="card sym-card">
-              <h2 className="card-title">{t('sym.editor.title')}</h2>
-              <SymmetryEditor key={data.id} analysis={a} session={data.session} onChange={setSnap} />
-            </section>
-
-            <SymmetryResults analysis={a} session={data.session} snap={snap} regionLabel={regionLabel} />
-
-            <div className="sym-again"><button type="button" className="btn btn-ghost" onClick={again}>{t('sym.again')}</button></div>
-          </>
+            {q && (
+              <p className={'sym-qline q-' + q.tier} role={q.tier === 'poor' ? 'alert' : 'status'}>
+                <span className="dot" aria-hidden="true" />
+                <b>{t('sym.q.title')}: {t('sym.q.' + q.tier)}</b>
+                {q.tips[0] && q.tier !== 'good' && <span> — {t(q.tips[0].key, q.tips[0].params)}</span>}
+              </p>
+            )}
+            <p className="muted small sym-fine">{t('sym.heuristic')}</p>
+            <div className="sym-again"><button type="button" className="btn btn-primary" onClick={again}>{t('sym.again')}</button></div>
+          </section>
         )}
       </div>
     </div>

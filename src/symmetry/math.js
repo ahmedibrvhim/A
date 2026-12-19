@@ -188,7 +188,7 @@ export function fitAnatomicalMidline(lm, yTop, yBot, ids = MIDLINE_IDS) {
 
 // ───────────────────────── pin score ─────────────────────────
 
-export const PIN_K = 3.5;                              // default steepness of the exponential curve (configurable)
+export const PIN_K = 4.5;                              // default steepness of the exponential curve (configurable)
 export const pinScoreFromError = (meanNormErr, k = PIN_K) => 100 * Math.exp(-k * Math.max(0, meanNormErr));
 
 /*
@@ -323,14 +323,18 @@ export function searchMaskMidline(mask, valid, W, H, anat, ipd, { clampFrac = 0.
 
 // ───────────────────────── total ─────────────────────────
 
-export const WEIGHTS = { mask: 0.6, pins: 0.4 };
+export const WEIGHTS = { mask: 0.25, pins: 0.75 };
+// A face-skin silhouette is >90% self-similar for almost every face (outline, hair line and ears dominate it), so a raw IoU would
+// inflate every total. The mask term is therefore stretched: IoU 0.80 -> 0 points, IoU 1.00 -> 100 points.
+export const MASK_FLOOR = 0.8;
+export const maskPoints = (iou) => Math.max(0, Math.min(100, ((iou - MASK_FLOOR) / (1 - MASK_FLOOR)) * 100));
 
 /*
   Total = 0.60 * Score_mask + 0.40 * Score_pins, both 0..100. A missing part (no usable mask / every pin excluded) is dropped and the
   remaining one carries the full weight, and `basis` says which parts were used so the UI can be honest about it.
 */
 export function combine(pinRes, maskIoUValue) {
-  const maskScore = maskIoUValue == null ? null : Math.max(0, Math.min(100, maskIoUValue * 100));
+  const maskScore = maskIoUValue == null ? null : maskPoints(maskIoUValue);
   const pinsScore = pinRes.score == null ? null : Math.max(0, Math.min(100, pinRes.score));
   let total = null, basis = 'none';
   if (maskScore != null && pinsScore != null) { total = WEIGHTS.mask * maskScore + WEIGHTS.pins * pinsScore; basis = 'both'; }
@@ -342,9 +346,9 @@ export function combine(pinRes, maskIoUValue) {
 // 0..4 verdict tier used for the skull's words and mood.
 export function tierOf(score) {
   if (score == null) return 3;
-  if (score >= 90) return 0;
-  if (score >= 80) return 1;
-  if (score >= 70) return 2;
-  if (score >= 55) return 3;
+  if (score >= 92) return 0;
+  if (score >= 84) return 1;
+  if (score >= 74) return 2;
+  if (score >= 60) return 3;
   return 4;
 }

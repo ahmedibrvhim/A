@@ -1,6 +1,12 @@
 // Symmetry page v2 strings (merged into translations.js; later keys override the v1 ones with the same name).
 export const symmetryV2 = {
   en: {
+    'sym.v4.b': 'Before you blame your face, blame the photo: tilt, shadow and hair can do this. Retake it straight on and scan again.',
+    'sym.scan.alt': 'Face scan', 'sym.res.features': 'Symmetry by feature',
+    'sym.band.0': 'Near-symmetric', 'sym.band.1': 'Balanced', 'sym.band.2': 'Slight difference', 'sym.band.3': 'Noticeable', 'sym.band.4': 'Marked',
+    'sym.stage.models': 'Preparing the scanner', 'sym.stage.landmarks': 'Mapping facial landmarks', 'sym.stage.straighten': 'Levelling the head',
+    'sym.stage.segment': 'Tracing the face boundary', 'sym.stage.midline': 'Measuring left against right',
+    'sym.busy.b': 'Scanning your face. Do not move.',
     'sym.region.cheeks': 'Cheeks', 'sym.region.jaw': 'Jawline', 'sym.region.chin': 'Chin',
     'sym.pin.eye_inner': 'Eye inner corners', 'sym.pin.eye_outer': 'Eye outer corners', 'sym.pin.pupil': 'Pupils (iris)',
     'sym.pin.brow_inner': 'Brow inner ends', 'sym.pin.brow_arch': 'Brow arches', 'sym.pin.brow_tail': 'Brow tails',
@@ -33,6 +39,12 @@ export const symmetryV2 = {
     'sym.tip.drift': 'The landmarks shifted after straightening. Retake with your head level.',
   },
   ar: {
+    'sym.v4.b': 'قبل أن تلوم وجهك، لُم الصورة: الميلان والظلال والشعر قد تفعل ذلك. أعد التصوير من الأمام وامسح مرة أخرى.',
+    'sym.scan.alt': 'مسح الوجه', 'sym.res.features': 'التماثل حسب الملمح',
+    'sym.band.0': 'شبه متماثل', 'sym.band.1': 'متوازن', 'sym.band.2': 'فرق طفيف', 'sym.band.3': 'ملحوظ', 'sym.band.4': 'واضح',
+    'sym.stage.models': 'تجهيز الماسح', 'sym.stage.landmarks': 'رسم نقاط الوجه', 'sym.stage.straighten': 'تعديل ميلان الرأس',
+    'sym.stage.segment': 'تتبع حدود الوجه', 'sym.stage.midline': 'قياس اليمين مقابل اليسار',
+    'sym.busy.b': 'أمسح وجهك الآن. لا تتحرك.',
     'sym.region.cheeks': 'الخدان', 'sym.region.jaw': 'خط الفك', 'sym.region.chin': 'الذقن',
     'sym.pin.eye_inner': 'الزاويتان الداخليتان للعينين', 'sym.pin.eye_outer': 'الزاويتان الخارجيتان للعينين', 'sym.pin.pupil': 'البؤبؤان (القزحية)',
     'sym.pin.brow_inner': 'بداية الحاجبين', 'sym.pin.brow_arch': 'قوسا الحاجبين', 'sym.pin.brow_tail': 'نهايتا الحاجبين',

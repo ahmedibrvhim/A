@@ -205,3 +205,54 @@
 .sym-heur { font-size: .8rem; color: var(--bone, #c8b89a); }
 .sym-formula { display: block; margin-top: 8px; padding: 8px 10px; font-size: .78rem; background: #0e0e12; border: 1px solid var(--line); border-radius: 6px; color: var(--text); white-space: normal; }
 @media (max-width: 760px) { .sym-q-factors { grid-template-columns: 1fr; } }
+
+
+/* ════════ v3: scanner flow (circular scan frame, report) ════════ */
+.scan { --sz: min(78vw, 340px); position: relative; width: var(--sz); height: var(--sz); margin-inline: auto; }
+.scan-disc { position: absolute; inset: 14px; border-radius: 50%; overflow: hidden; background: #0b0b0d; box-shadow: 0 0 0 1px rgba(220,20,60,.5), 0 0 38px rgba(139,0,0,.55) inset; isolation: isolate; }
+.scan-disc img, .scan-disc canvas { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; }
+.scan-scan .scan-disc img { filter: grayscale(.55) contrast(1.1) brightness(.8); }
+.scan-grid { position: absolute; inset: 0; z-index: 2; opacity: .5; background-image: linear-gradient(rgba(220,20,60,.28) 1px, transparent 1px), linear-gradient(90deg, rgba(220,20,60,.28) 1px, transparent 1px); background-size: 28px 28px; mask-image: radial-gradient(circle, #000 55%, transparent 100%); -webkit-mask-image: radial-gradient(circle, #000 55%, transparent 100%); }
+.scan-sweep { position: absolute; inset: -20%; z-index: 3; background: conic-gradient(from 0deg, rgba(220,20,60,0) 0deg, rgba(220,20,60,0) 270deg, rgba(220,20,60,.5) 355deg, rgba(255,90,110,.85) 360deg); animation: scanSpin 2.4s linear infinite; mix-blend-mode: screen; }
+.scan-line { position: absolute; left: 0; right: 0; height: 3px; z-index: 4; background: linear-gradient(90deg, transparent, #ff4d6a, transparent); box-shadow: 0 0 16px 4px rgba(220,20,60,.8); animation: scanLine 2.1s ease-in-out infinite alternate; }
+.scan-ring { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
+.scan-ring.r1 { border: 1.5px solid rgba(220,20,60,.75); box-shadow: 0 0 22px rgba(139,0,0,.6); }
+.scan-ring.r2 { inset: 5px; border: 1.5px dashed rgba(200,184,154,.45); }
+.scan-scan .scan-ring.r2 { animation: scanSpin 14s linear infinite reverse; }
+.scan-scan .scan-ring.r1 { animation: ringPulse 1.8s ease-in-out infinite; }
+.scan-tick { position: absolute; left: 50%; top: 50%; width: 2px; height: 12px; margin: -6px 0 0 -1px; background: #dc143c; transform: rotate(calc(var(--n) * 90deg)) translateY(calc(var(--sz) / -2 + 2px)); transform-origin: 50% 50%; box-shadow: 0 0 8px #dc143c; }
+.scan-pct { position: absolute; z-index: 6; left: 50%; bottom: 7%; translate: -50% 0; font-family: 'Cinzel Decorative', serif; font-size: 1.05rem; letter-spacing: .08em; color: #fff; padding: 2px 12px; background: rgba(11,11,13,.78); border: 1px solid rgba(220,20,60,.6); border-radius: 99px; font-variant-numeric: tabular-nums; }
+@keyframes scanSpin { to { rotate: 360deg; } }
+@keyframes scanLine { from { top: 6%; } to { top: 92%; } }
+@keyframes ringPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+.sym-scanner { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 8px 0 4px; }
+.sym-scan-status { width: min(100%, 440px); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.sym-scan-status > b { font-size: .95rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted, #aaa); font-weight: 600; min-height: 1.4em; }
+.sym-bar { width: 100%; height: 4px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; direction: ltr; }
+.sym-bar i { display: block; height: 100%; background: linear-gradient(90deg, #8b0000, #ff4d6a); box-shadow: 0 0 10px #dc143c; transition: width .15s linear; }
+.sym-dots { list-style: none; display: flex; gap: 8px; }
+.sym-dots li { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.14); transition: background .3s, box-shadow .3s; }
+.sym-dots li.done { background: #8b0000; } .sym-dots li.now { background: #dc143c; box-shadow: 0 0 10px #dc143c; }
+
+.sym-report { display: flex; flex-direction: column; gap: 18px; }
+.sym-report-grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 28px; align-items: center; }
+.sym-report-photo .scan { --sz: min(100%, 360px); width: 100%; height: auto; aspect-ratio: 1; }
+.sym-feats { list-style: none; display: flex; flex-direction: column; gap: 14px; margin-top: 6px; }
+.sym-feats li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; opacity: 0; animation: featIn .5s ease forwards; animation-delay: var(--d); }
+.sym-feats .n { font-weight: 600; letter-spacing: .04em; }
+.sym-feats b { font-family: 'Cinzel Decorative', serif; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.sym-feats .bar { grid-column: 1 / -1; height: 6px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; direction: ltr; }
+.sym-feats .bar i { display: block; height: 100%; border-radius: 6px; transform-origin: left; animation: barGrow .9s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d); }
+.sym-feats em { grid-column: 1 / -1; font-style: normal; font-size: .78rem; color: var(--muted, #999); letter-spacing: .06em; text-transform: uppercase; }
+@keyframes featIn { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes barGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.sym-qline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .9rem; padding: 10px 14px; border: 1px solid var(--line, #333); border-left-width: 3px; border-radius: 6px; background: rgba(255,255,255,.02); }
+.sym-qline .dot { width: 9px; height: 9px; border-radius: 50%; background: #2ecc71; }
+.sym-qline.q-moderate { border-left-color: #f0b429; } .sym-qline.q-moderate .dot { background: #f0b429; }
+.sym-qline.q-poor { border-left-color: #dc143c; } .sym-qline.q-poor .dot { background: #dc143c; }
+.sym-qline.q-good { border-left-color: #2ecc71; }
+.sym-fine { text-align: center; }
+.sym-again { display: flex; justify-content: center; }
+@media (max-width: 760px) { .sym-report-grid { grid-template-columns: 1fr; gap: 20px; } .sym-report-photo .scan { --sz: min(78vw, 340px); width: var(--sz); } }
+@media (prefers-reduced-motion: reduce) { .scan-sweep, .scan-line, .scan-ring { animation: none !important; } .sym-feats li, .sym-feats .bar i { animation: none; opacity: 1; } }
