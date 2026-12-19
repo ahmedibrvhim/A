@@ -6,7 +6,15 @@
   total = 0.75 * pinScore + 0.25 * maskPoints(IoU)      pinScore = 100 * exp(-k * mean pair error / IPD)      (k = PIN_K)
   regions: one 0..100 score per facial feature from the same pair errors.
 */
-import { REGIONS, combine, maskSymmetry, scoreNose, scorePins } from './math.js';
+import { FACE_AXIS_IDS, NOSE_PIXEL_WEIGHT, REGIONS, combine, fitAnatomicalMidline, maskSymmetry, scoreNose, scoreNosePixels, scorePins } from './math.js';
+
+// luminance of the (roll-corrected) working canvas; null when the pixels can't be read
+function grayOf(canvas, W, H) {
+  if (!canvas || typeof canvas.getContext !== 'function') return null;
+  const d = canvas.getContext('2d').getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
+  for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+  return g;
+}
 
 export function scoreFace(a, s) {
   const pins = s.pins.map((p) => ({ ...p }));
@@ -19,12 +27,22 @@ export function scoreFace(a, s) {
   const res = combine(pinRes, iou);
   const regions = {};
   for (const r of REGIONS) if (res.regions[r] != null) regions[r] = res.regions[r];
-  // nose: scored against a face axis that does not pass through the nose, plus bridge/tip deviation (a crooked nose can't hide)
+  // nose: (1) landmarks against a face axis that does not pass through the nose (bridge / tip / septum can't hide), and
+  // (2) the real pixels, left half vs mirrored right half, because the face mesh smooths a crooked nose towards a symmetric one.
   const noseOn = pins.find((p) => p.region === 'nose' && p.enabled !== false);
+  let nosePix = null;
   if (noseOn && a.lm) {
     const pts = s.compDefault && a.unrot ? a.unrot : a.lm;
     const nose = scoreNose(pts, s.mid.A.y, s.mid.B.y, pinRes.S, res.k);
     regions.nose = nose.score;
+    try {
+      const gray = grayOf(a.canvas, a.width, a.height);
+      if (gray) {                              // pixels live in the real photo: axis from the real landmarks, not the 3D-corrected copy
+        const axis = fitAnatomicalMidline(a.lm, s.mid.A.y, s.mid.B.y, FACE_AXIS_IDS);
+        nosePix = scoreNosePixels(gray, a.width, a.height, axis, a.lm, a.ipd);
+      }
+    } catch (e) { nosePix = null; }
+    if (nosePix) regions.nose = (1 - NOSE_PIXEL_WEIGHT) * nose.score + NOSE_PIXEL_WEIGHT * nosePix.score;
   }
-  return { total: res.total, regions, iou, coverage, meanErr: res.meanErr, k: res.k, basis: res.basis, per: res.per };
+  return { total: res.total, regions, nosePix, iou, coverage, meanErr: res.meanErr, k: res.k, basis: res.basis, per: res.per };
 }

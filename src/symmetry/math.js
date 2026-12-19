@@ -359,6 +359,94 @@ export function scoreNose(pts, yTop, yBot, S, k = PIN_K) {
   return { score: pinScoreFromError(err, k * NOSE_K_BOOST), err, wingErr, bridgeErr, septumErr, axis };
 }
 
+// ───────────────────────── nose measured from the PIXELS (mirror similarity) ─────────────────────────
+/*
+  The face mesh is a template fitted to the photo: it pulls a crooked nose back towards a symmetric one, so landmark-only nose scores
+  stay high. This compares what the photo really shows: the left half of a region against the mirrored right half, about the face axis,
+  exactly what the "left side / right side" views let a person judge by eye.
+  Features (lighting-tolerant, so shading alone does not count as asymmetry):
+    hp    luminance minus its heavy blur   (local structure: nostrils, alar creases, bridge highlight)
+    grad  edge strength of the blurred luminance
+  Result = mean of the zero-mean normalised correlations (Pearson) of the two features, 1 = mirror image, ~0 = unrelated.
+  gray: luminance (W*H).  axis: { A, B } face axis.  Region: rows ya..yb, hw px either side of the axis.
+*/
+function gaussBlur(src, w, h, sigma) {
+  const r = Math.max(1, Math.ceil(sigma * 3)), k = new Float64Array(2 * r + 1);
+  let t = 0;
+  for (let i = -r; i <= r; i++) { k[i + r] = Math.exp(-(i * i) / (2 * sigma * sigma)); t += k[i + r]; }
+  for (let i = 0; i < k.length; i++) k[i] /= t;
+  const tmp = new Float64Array(w * h), out = new Float64Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = 0;
+    for (let i = -r; i <= r; i++) v += k[i + r] * src[y * w + Math.min(w - 1, Math.max(0, x + i))];
+    tmp[y * w + x] = v;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = 0;
+    for (let i = -r; i <= r; i++) v += k[i + r] * tmp[Math.min(h - 1, Math.max(0, y + i)) * w + x];
+    out[y * w + x] = v;
+  }
+  return out;
+}
+
+export function mirrorNcc(gray, W, H, axis, ya, yb, hw, sigma = 2.3) {
+  const slope = (axis.B.x - axis.A.x) / ((axis.B.y - axis.A.y) || 1);
+  const xAt = (y) => axis.A.x + (y - axis.A.y) * slope;
+  const pad = Math.ceil(sigma * 8) + 4;
+  const xa = Math.max(0, Math.floor(Math.min(xAt(ya), xAt(yb)) - hw - pad)), xb = Math.min(W, Math.ceil(Math.max(xAt(ya), xAt(yb)) + hw + pad));
+  const y0 = Math.max(0, Math.floor(ya - pad)), y1 = Math.min(H, Math.ceil(yb + pad));
+  const w = xb - xa, h = y1 - y0;
+  if (w < 8 || h < 4 || !(yb - ya >= 3) || hw < 4) return null;
+  const win = new Float64Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) win[y * w + x] = gray[(y0 + y) * W + xa + x];
+  const g1 = gaussBlur(win, w, h, sigma), g2 = gaussBlur(win, w, h, sigma * 5);
+  const hp = new Float64Array(w * h), gm = new Float64Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, gx = g1[y * w + Math.min(w - 1, x + 1)] - g1[y * w + Math.max(0, x - 1)], gy = g1[Math.min(h - 1, y + 1) * w + x] - g1[Math.max(0, y - 1) * w + x];
+    hp[i] = g1[i] - g2[i]; gm[i] = Math.hypot(gx, gy);
+  }
+  const samp = (F, x, y) => {
+    x -= xa; y -= y0;
+    if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) return null;
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, i = iy * w + ix;
+    return F[i] * (1 - fx) * (1 - fy) + F[i + 1] * fx * (1 - fy) + F[i + w] * (1 - fx) * fy + F[i + w + 1] * fx * fy;
+  };
+  const dx = axis.B.x - axis.A.x, dy = axis.B.y - axis.A.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+  const one = (F) => {
+    let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+    for (let y = Math.ceil(ya); y < yb; y++) for (let u = 1; u <= hw; u++) {
+      const px = xAt(y) - u, py = y, sd = nx * (px - axis.A.x) + ny * (py - axis.A.y);
+      const a = samp(F, px, py), b = samp(F, px - 2 * sd * nx, py - 2 * sd * ny);
+      if (a == null || b == null) continue;
+      n++; sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b;
+    }
+    if (n < 20) return null;
+    const va = saa - (sa * sa) / n, vb = sbb - (sb * sb) / n;
+    return va > 1e-9 && vb > 1e-9 ? (sab - (sa * sb) / n) / Math.sqrt(va * vb) : null;
+  };
+  const c1 = one(hp), c2 = one(gm);
+  return c1 == null || c2 == null ? null : (c1 + c2) / 2;
+}
+
+/*
+  Nose pixel score. The nose is compared with the face's own reference (eyes + mouth, same photo, same light, same sharpness), so
+  poor light or a soft photo lowers both and cancels out:  r = nose / reference.   score = 100 * clamp((r - 0.25) / 0.60).
+  Returns null when it cannot be trusted (no pixels, reference region itself not mirror-like).
+*/
+export const NOSE_PIXEL_WEIGHT = 0.5;
+export function scoreNosePixels(gray, W, H, axis, lm, ipd) {
+  const sigma = Math.max(1.5, 0.026 * ipd);
+  const eyeY = (lm[33].y + lm[263].y) / 2, mouthTop = lm[0].y, mouthBot = lm[17].y;
+  const nose = mirrorNcc(gray, W, H, axis, lm[6].y + 0.1 * ipd, lm[94].y + 0.04 * ipd, 0.34 * ipd, sigma);
+  const eyes = mirrorNcc(gray, W, H, axis, eyeY - 0.18 * ipd, eyeY + 0.2 * ipd, 0.56 * ipd, sigma);
+  const mouth = mirrorNcc(gray, W, H, axis, mouthTop - 0.12 * ipd, mouthBot + 0.12 * ipd, 0.4 * ipd, sigma);
+  if (nose == null || eyes == null || mouth == null) return null;
+  const ref = (eyes + mouth) / 2;
+  if (ref < 0.45) return null;
+  const r = Math.max(0, nose) / ref;
+  return { score: 100 * Math.max(0, Math.min(1, (r - 0.25) / 0.6)), nose, ref, ratio: r };
+}
+
 // ───────────────────────── total ─────────────────────────
 
 export const WEIGHTS = { mask: 0.25, pins: 0.75 };
