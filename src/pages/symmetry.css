@@ -375,6 +375,5 @@
   .sym-main.is-busy .sym-scanner { gap: 16px; }
 }
 
-/* mirror toggle: flips the picture only (display), never the maths */
-.sym-report-photo.flipped .scan-disc canvas { transform: scaleX(-1); }
-.sym-views .sym-flip { flex: 0 0 auto; padding-inline: 14px; }
+/* flip view: the picture shown mirrored, like a selfie camera */
+.scan-disc canvas.flip { transform: scaleX(-1); }

@@ -21,7 +21,8 @@ export const TL = { human: 0.18, level: 0.34, mask: 0.6, mid: 0.8 };
 // Where to place a photo (nat = its pixel size) inside the square disc so the face fills it. All numbers are % of the disc size.
 function framing(nat, face) {
   if (!nat) return null;
-  const side = face ? Math.max(face.w * nat.w, face.h * nat.h) * 1.55 : Math.min(nat.w, nat.h);
+  // same crop the results use (landmark box + 22% / 18% padding, then x1.12), but never wider than the photo itself so no empty bars show
+  const side = face ? Math.min(Math.max(face.w * nat.w * 1.44, face.h * nat.h * 1.36) * 1.12, Math.min(nat.w, nat.h)) : Math.min(nat.w, nat.h);
   const cx = face ? face.cx : 0.5, cy = face ? face.cy : 0.5;
   const W = (nat.w / side) * 100, H = (nat.h / side) * 100;
   const fit = (pos, size) => (size >= 100 ? Math.min(0, Math.max(100 - size, pos)) : (100 - size) / 2);
@@ -169,7 +170,7 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
               </div>
             )}
           </>
-        ) : <canvas ref={cv} />}
+        ) : <canvas ref={cv} className={view === 'flip' ? 'flip' : ''} />}
         {mode === 'scan' && lock && <i className="scan-lock" style={{ left: lock.l + '%', top: lock.t + '%', width: lock.w + '%', height: lock.h + '%' }} />}
       </div>
       <i className="scan-ring r1" /><i className="scan-ring r2" />

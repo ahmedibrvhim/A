@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useLang } from '../i18n/LangContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import SkullOracle from '../components/SkullOracle.jsx';
 import ScanFrame, { ORDER, TL } from '../components/ScanFrame.jsx';
 import { analyzeFile, loadModels, subscribeModelProgress } from '../symmetry/pipeline.js';
@@ -21,7 +23,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const colorOf = (v) => (v == null ? '#777' : v >= 85 ? '#2ecc71' : v >= 70 ? '#f0b429' : '#dc143c');
 const band = (v) => (v >= 90 ? 0 : v >= 80 ? 1 : v >= 70 ? 2 : v >= 60 ? 3 : 4);
 
-export default function Symmetry() {
+function SymmetryTool() {
   const { t, lang } = useLang();
   const [phase, setPhase] = useState('guide');            // guide | idle | busy | error | ready
   const [scan, setScan] = useState({ face: null, level: null, mask: null, plan: null });   // what the pipeline found, animated by the scanner
@@ -36,8 +38,7 @@ export default function Symmetry() {
   const [data, setData] = useState(null);                 // { analysis, session, res }
   const [say, setSay] = useState({ key: 0, title: '', body: '', mood: 'calm' });
   const [drag, setDrag] = useState(false);
-  const [flip, setFlip] = useState(false);                // mirror the picture left <-> right (display only, every view)
-  const [view, setView] = useState('points');             // points | mask | left | right
+  const [view, setView] = useState('points');             // points | mask | left | right | flip
   const run = useRef(0);
 
   const speak = useCallback((title, body, mood = 'calm') => setSay((s) => ({ key: s.key + 1, title, body, mood })), []);
@@ -241,13 +242,12 @@ export default function Symmetry() {
           <section className="sym-report">
             <p className="sym-human" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{t('sym.human.ok')}</p>
             <div className="sym-report-grid">
-              <div className={'sym-report-photo' + (flip ? ' flipped' : '')}>
+              <div className="sym-report-photo">
                 <ScanFrame mode="done" view={view} onMatch={setMatch} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
                 <div className="sym-views" role="group" aria-label={t('sym.view.title')}>
-                  {['points', 'mask', 'left', 'right'].filter((v) => v !== 'mask' || data.analysis.maskUsable).map((v) => (
+                  {['points', 'mask', 'left', 'right', 'flip'].filter((v) => v !== 'mask' || data.analysis.maskUsable).map((v) => (
                     <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{t('sym.view.' + v)}</button>
                   ))}
-                  <button type="button" className={'sym-flip' + (flip ? ' on' : '')} aria-pressed={flip} onClick={() => setFlip((f) => !f)}>{t('sym.view.flip')}</button>
                 </div>
                 <p className="muted small sym-view-cap" aria-live="polite">{t('sym.view.cap.' + view)}</p>
                 {view === 'mask' && (
@@ -287,4 +287,19 @@ export default function Symmetry() {
       </div>
     </div>
   );
+}
+
+// Sign-in gate: signed-out visitors are sent to /login and come back here afterwards (same pattern as /checkout).
+// The tool itself (and the model preload) only mounts once a user is signed in.
+export default function Symmetry() {
+  const { user, ready } = useAuth();
+  const nav = useNavigate();
+  useEffect(() => {
+    if (ready && !user) {
+      sessionStorage.setItem('redirectAfterLogin', '/symmetry');
+      nav('/login', { replace: true });
+    }
+  }, [ready, user, nav]);
+  if (!ready || !user) return <div className="page-loading"><span className="spinner big" /></div>;
+  return <SymmetryTool />;
 }
