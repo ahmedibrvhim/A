@@ -86,12 +86,28 @@ function scaledCanvas(img) {
 }
 
 // Draw `src` through the affine transform T (from makeRotation) onto its enlarged canvas: the SAME matrix that maps landmarks.
+// The corners that the rotation uncovers are filled with the NEAREST edge pixel of the photo (border replication), not a flat colour,
+// so no dark wedges appear around the straightened photo.
 function applyTransform(src, T) {
   const c = document.createElement('canvas'); c.width = T.nw; c.height = T.nh;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = BG; ctx.fillRect(0, 0, T.nw, T.nh);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingQuality = 'high';
   ctx.setTransform(...T.m); ctx.drawImage(src, 0, 0); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  try {
+    const sw = src.width, sh = src.height;
+    const sd = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sw, sh).data;
+    const img = ctx.getImageData(0, 0, T.nw, T.nh), d = img.data;
+    for (let y = 0; y < T.nh; y++) for (let x = 0; x < T.nw; x++) {
+      const o = (y * T.nw + x) * 4;
+      if (d[o + 3] >= 250) continue;                              // fully covered by the rotated photo
+      const p = T.inv({ x: x + 0.5, y: y + 0.5 });
+      const sx = Math.min(sw - 1, Math.max(0, Math.floor(p.x))), sy = Math.min(sh - 1, Math.max(0, Math.floor(p.y))), so = (sy * sw + sx) * 4;
+      d[o] = sd[so]; d[o + 1] = sd[so + 1]; d[o + 2] = sd[so + 2]; d[o + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  } catch (e) {
+    ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = BG; ctx.fillRect(0, 0, T.nw, T.nh); ctx.globalCompositeOperation = 'source-over';
+  }
   return c;
 }
 
@@ -200,12 +216,34 @@ function landmarksInMask(lm, mask, W, H, ipd) {
   return ok / ids.length;
 }
 
+// data for the scan animation (never used for scoring)
+function faceInfo(lm, W, H) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of lm) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  const pts = []; for (let i = 0; i < lm.length; i += 2) pts.push(Math.round(lm[i].x * 10) / 10, Math.round(lm[i].y * 10) / 10);
+  const eye = (i) => [lm[i].x, lm[i].y];
+  return { w: W, h: H, box: { cx: (x0 + x1) / 2 / W, cy: (y0 + y1) / 2 / H, w: (x1 - x0) / W, h: (y1 - y0) / H }, pts, eyes: [eye(33), eye(263)] };
+}
+
+// face silhouette (left and right edge of the mask, every few rows) for the scan animation
+function maskOutline(mask, W, H) {
+  const step = Math.max(2, Math.round(H / 90)), L = [], R = [];
+  for (let y = 0; y < H; y += step) {
+    let a = -1, b = -1; const row = y * W;
+    for (let x = 0; x < W; x++) if (mask[row + x]) { a = x; break; }
+    if (a < 0) continue;
+    for (let x = W - 1; x >= a; x--) if (mask[row + x]) { b = x; break; }
+    L.push([a, y]); R.push([b, y]);
+  }
+  return L.concat(R.reverse());
+}
+
 // ───────────────────────── main entry ─────────────────────────
 /*
   onStage(name): 'models' | 'landmarks' | 'human' | 'straighten' | 'segment'
   Throws SymmetryError('IMAGE' | 'MODELS' | 'NO_FACE' | 'MULTI' | 'NOT_HUMAN' | 'SMALL' | 'SEGMENT').
 */
-export async function analyzeFile(file, onStage = () => {}, onFace = () => {}) {
+export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) {
   const img = await decodeFile(file);
   const { canvas: src, scale } = scaledCanvas(img);
 
@@ -222,12 +260,8 @@ export async function analyzeFile(file, onStage = () => {}, onFace = () => {}) {
   await new Promise((r) => setTimeout(r, 0));
   const human1 = humanCheck(first.lm, src.width, src.height, { faces: first.faces });
   if (!human1.human) throw new SymmetryError(human1.reason);
-  // face box as fractions of the photo, so the scanner can zoom onto the face while the rest of the work runs
-  try {
-    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-    for (const p of first.lm) { bx0 = Math.min(bx0, p.x); bx1 = Math.max(bx1, p.x); by0 = Math.min(by0, p.y); by1 = Math.max(by1, p.y); }
-    onFace({ cx: (bx0 + bx1) / 2 / src.width, cy: (by0 + by1) / 2 / src.height, w: (bx1 - bx0) / src.width, h: (by1 - by0) / src.height });
-  } catch (e) { /* cosmetic only */ }
+  // what the scanner animates: face box + landmark dots + eye line (pixel units of the working photo)
+  try { onEvent({ type: 'face', ...faceInfo(first.lm, src.width, src.height) }); } catch (e) { /* cosmetic only */ }
   const rot1 = rotationFromMatrix(first.matrix);
   const angles1 = rot1.ok ? eulerFromMatrix(first.matrix) : null;
   const eyeRoll = rollFromEyes(first.lm);
@@ -252,6 +286,10 @@ export async function analyzeFile(file, onStage = () => {}, onFace = () => {}) {
   let drift = null;
   if (second) { drift = CONFIG.driftIds.reduce((s, i) => s + Math.hypot(mapped[i].x - lm[i].x, mapped[i].y - lm[i].y), 0) / CONFIG.driftIds.length / Math.max(1, ipd); }
 
+  try {
+    onEvent({ type: 'level', angle: rotateBy, spin: -rotateBy, url: rotateBy ? canvas.toDataURL('image/jpeg', 0.86) : null, ...faceInfo(lm, W, H) });
+  } catch (e) { /* cosmetic only */ }
+
   const rot2 = rotationFromMatrix(matrix);
   const angles = rot2.ok ? eulerFromMatrix(matrix) : (angles1 ? { ...angles1, roll: 0 } : { pitch: 0, yaw: 0, roll: 0, gimbal: false });
   // 3D correction needs a trustworthy rotation AND a consistent roll reading AND a second pass; otherwise it stays off.
@@ -271,6 +309,7 @@ export async function analyzeFile(file, onStage = () => {}, onFace = () => {}) {
   let seg = null;
   try { seg = segmentFace(segmenter, canvas, lm[ANCHORS.nose]); } catch (e) { seg = null; }
   const usable = !!seg && seg.count > W * H * 0.01;
+  if (usable) { try { onEvent({ type: 'mask', w: W, h: H, outline: maskOutline(seg.confidenceFilteredMask, W, H) }); } catch (e) { /* cosmetic only */ } }
   const lim = usable ? landmarksInMask(lm, seg.confidenceFilteredMask, W, H, ipd) : 0;
   const human = humanCheck(lm, W, H, { faces: first.faces, landmarksInMask: lim, maskUsable: usable });
   if (!human.human) throw new SymmetryError(human.reason);

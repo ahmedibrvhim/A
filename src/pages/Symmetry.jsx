@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLang } from '../i18n/LangContext.jsx';
 import SkullOracle from '../components/SkullOracle.jsx';
-import ScanFrame, { ORDER } from '../components/ScanFrame.jsx';
+import ScanFrame, { ORDER, TL } from '../components/ScanFrame.jsx';
 import { analyzeFile } from '../symmetry/pipeline.js';
 import { createSession } from '../symmetry/session.js';
 import { scoreFace } from '../symmetry/score.js';
@@ -11,11 +11,12 @@ import './symmetry.css';
 /*
   /symmetry  -  face symmetry scanner, 100% in the browser.
   guide (how to take the photo, "Next") -> upload -> the skull scans the photo inside a circular frame that zooms onto the face
-  (>= SCAN_MS so the animation is readable) -> final score in the skull's cloud + one symmetry score per facial feature + views.
+  (a visible timeline: landmarks, levelling, face outline, midline) -> final score in the skull's cloud + one symmetry score per facial feature + views.
 */
 const MOOD_BY_TIER = ['surprised', 'calm', 'calm', 'stern', 'menace'];
 const STEPS = ['models', 'landmarks', 'human', 'straighten', 'segment', 'midline'];
-const SCAN_MS = 4200;
+const SHOW_MS = 5200;                                      // length of the visible scan timeline (starts when the face is found)
+const stageAt = (tl) => (tl < 0 ? 0 : tl < TL.human ? 1 : tl < TL.level ? 2 : tl < TL.mask ? 3 : tl < TL.mid ? 4 : 5);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const colorOf = (v) => (v == null ? '#777' : v >= 85 ? '#2ecc71' : v >= 70 ? '#f0b429' : '#dc143c');
 const band = (v) => (v >= 90 ? 0 : v >= 80 ? 1 : v >= 70 ? 2 : v >= 60 ? 3 : 4);
@@ -23,7 +24,8 @@ const band = (v) => (v >= 90 ? 0 : v >= 80 ? 1 : v >= 70 ? 2 : v >= 60 ? 3 : 4);
 export default function Symmetry() {
   const { t, lang } = useLang();
   const [phase, setPhase] = useState('guide');            // guide | idle | busy | error | ready
-  const [face, setFace] = useState(null);                 // face box reported by the pipeline while scanning
+  const [scan, setScan] = useState({ face: null, level: null, mask: null, plan: null });   // what the pipeline found, animated by the scanner
+  const [tl, setTl] = useState(-1);                       // scan timeline 0..1 (-1 = face not found yet)
   const [match, setMatch] = useState(null);               // mask outline match % (mask view)
   const [zoomGuide, setZoomGuide] = useState(false);
   const [stage, setStage] = useState(null);
@@ -60,14 +62,22 @@ export default function Symmetry() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, lang, data]);
 
-  // smooth progress while scanning: time-driven, never ahead of the real work (caps at 92% until the analysis is done)
+  // the scan is a timeline that starts when the face is found (so every step is visible even on a fast device).
+  // progress: slow creep while the models load, then tied to the timeline; never reaches 100% before the analysis is done.
   const done = useRef(false);
+  const tFace = useRef(null);
   useEffect(() => {
     if (phase !== 'busy') return undefined;
     const t0 = performance.now(); let raf = 0;
     const tick = () => {
-      const f = Math.min(1, (performance.now() - t0) / SCAN_MS);
-      setPct(done.current ? Math.min(100, 92 + (f * 8)) : Math.min(92, f * 100));
+      const now = performance.now();
+      if (tFace.current == null) { setTl(-1); setPct(18 * (1 - Math.exp(-(now - t0) / 2500))); }
+      else {
+        const f = Math.min(1, (now - tFace.current) / SHOW_MS);
+        setTl(f);
+        const base = 18 + 82 * f;
+        setPct(done.current ? base : Math.min(92, base));
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -77,18 +87,24 @@ export default function Symmetry() {
   async function handleFile(file) {
     if (!file) return;
     const id = ++run.current;
-    setErrCode(null); setData(null); setFace(null); setMatch(null); done.current = false; setPct(0); setView('points');
+    setErrCode(null); setData(null); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); tFace.current = null; setMatch(null); done.current = false; setPct(0); setView('points');
     setSrc(URL.createObjectURL(file));
     setPhase('busy'); setStage('models');
     const t0 = performance.now();
     try {
-      const analysis = await analyzeFile(file, setStage, (b) => { if (id === run.current) setFace(b); });
+      const analysis = await analyzeFile(file, setStage, (e) => {
+        if (id !== run.current) return;
+        if (e.type === 'face') { if (tFace.current == null) tFace.current = performance.now(); setScan((v) => ({ ...v, face: e })); }
+        else if (e.type === 'level') setScan((v) => ({ ...v, level: e }));
+        else if (e.type === 'mask') setScan((v) => ({ ...v, mask: e }));
+      });
       setStage('midline');
       const session = createSession(analysis);
       const res = scoreFace(analysis, session);
       if (res.total == null) { const e = new Error('no score'); e.code = 'SEGMENT'; throw e; }
+      setScan((v) => ({ ...v, plan: { w: analysis.width, h: analysis.height, mid: session.mid, pins: session.pins.filter((p) => p.enabled).map((p) => ({ l: p.l, r: p.r })) } }));
       done.current = true;
-      await sleep(Math.max(500, SCAN_MS - (performance.now() - t0)));
+      await sleep(Math.max(400, (tFace.current == null ? t0 : tFace.current) + SHOW_MS + 700 - performance.now()));
       if (id !== run.current) return;
       setData({ analysis, session, res }); setPhase('ready'); setStage(null);
     } catch (e) {
@@ -99,7 +115,7 @@ export default function Symmetry() {
   }
   const onPick = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; handleFile(f); };
   const onDrop = (e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files && e.dataTransfer.files[0]; handleFile(f); };
-  const again = () => { run.current++; setPhase('idle'); setData(null); setSrc(null); setFace(null); };
+  const again = () => { run.current++; setPhase('idle'); setData(null); setSrc(null); };
   useEffect(() => {
     if (!zoomGuide) return undefined;
     const k = (e) => { if (e.key === 'Escape') setZoomGuide(false); };
@@ -109,7 +125,8 @@ export default function Symmetry() {
   const res = data && data.res;
   const q = data && data.session.quality;
   const rows = useMemo(() => (res ? ORDER.filter((r) => res.regions[r] != null).map((r) => ({ r, v: res.regions[r] })) : []), [res]);
-  const stageIdx = Math.max(0, STEPS.indexOf(stage));
+  const stageIdx = stageAt(tl);
+  const lvl = scan.level && Math.abs(scan.level.angle) >= 0.25 ? Math.abs(scan.level.angle) : 0;
 
   return (
     <div className="sym-page">
@@ -191,9 +208,9 @@ export default function Symmetry() {
 
         {phase === 'busy' && (
           <section className="sym-scanner" aria-live="polite">
-            <ScanFrame mode="scan" src={src} pct={pct} face={face} label={t('sym.scan.alt')} />
+            <ScanFrame mode="scan" src={src} pct={pct} tl={tl} scan={scan} label={t('sym.scan.alt')} />
             <div className="sym-scan-status">
-              <b>{t('sym.stage.' + STEPS[stageIdx])}</b>
+              <b>{t('sym.stage.' + STEPS[stageIdx])}{STEPS[stageIdx] === 'straighten' && scan.level && <em className="sym-lvl" dir="ltr">{lvl ? num(lvl, 1) + '°' : '0°'}</em>}</b>
               <div className="sym-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}><i style={{ width: pct + '%' }} /></div>
               <ol className="sym-dots">{STEPS.map((s, i) => <li key={s} className={i < stageIdx ? 'done' : i === stageIdx ? 'now' : ''} />)}</ol>
             </div>

@@ -18,10 +18,26 @@ export function halves(ctx, A0, B0) {
 }
 
 // keepSgn +1: keep the image-left half and replace the right half by its mirror image (double-left); -1: double-right
-export function drawHalfComposite(ctx, src, mid, keepSgn) {
+// `pad` = how many pixels of edge extension `src` carries on every side (see padCanvas), so the photo still lines up with the midline
+export function drawHalfComposite(ctx, src, mid, keepSgn, pad = 0) {
   const h = halves(ctx, mid.A, mid.B);
-  ctx.save(); h.poly(keepSgn); ctx.clip(); ctx.drawImage(src, 0, 0); ctx.restore();
-  ctx.save(); h.poly(-keepSgn); ctx.clip(); ctx.transform(...h.mirror); ctx.drawImage(src, 0, 0); ctx.restore();
+  ctx.save(); h.poly(keepSgn); ctx.clip(); ctx.drawImage(src, -pad, -pad); ctx.restore();
+  ctx.save(); h.poly(-keepSgn); ctx.clip(); ctx.transform(...h.mirror); ctx.drawImage(src, -pad, -pad); ctx.restore();
+}
+
+// Copy of `src` grown by P pixels on every side; the new border repeats the NEAREST edge pixel (no black bars when a crop overhangs the photo).
+export function padCanvas(src, P) {
+  P = Math.max(0, Math.min(1200, Math.ceil(P)));
+  const W = src.width, H = src.height, c = document.createElement('canvas');
+  c.width = W + 2 * P; c.height = H + 2 * P;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(src, P, P);
+  if (!P) return c;
+  g.drawImage(src, 0, 0, 1, H, 0, P, P, H); g.drawImage(src, W - 1, 0, 1, H, P + W, P, P, H);
+  g.drawImage(src, 0, 0, W, 1, P, 0, W, P); g.drawImage(src, 0, H - 1, W, 1, P, P + H, W, P);
+  g.drawImage(src, 0, 0, 1, 1, 0, 0, P, P); g.drawImage(src, W - 1, 0, 1, 1, P + W, 0, P, P);
+  g.drawImage(src, 0, H - 1, 1, 1, 0, P + H, P, P); g.drawImage(src, W - 1, H - 1, 1, 1, P + W, P + H, P, P);
+  return c;
 }
 
 /*

@@ -290,11 +290,25 @@
 .sym-view-cap { text-align: center; margin-top: 10px; min-height: 3.2em; }
 
 /* ════════ v4: face-focused scanner ════════ */
-.scan-scan .scan-disc img.scan-photo {
-  position: absolute; max-width: none; object-fit: fill; height: auto;
-  filter: grayscale(.35) contrast(1.08) brightness(.92);
-  transition: left 1.1s cubic-bezier(.22, .8, .24, 1), top 1.1s cubic-bezier(.22, .8, .24, 1), width 1.1s cubic-bezier(.22, .8, .24, 1), height 1.1s cubic-bezier(.22, .8, .24, 1), opacity .4s;
-}
+/* a "world" = the photo + its vector layers; it is placed so the face fills the disc */
+.scan-world { position: absolute; transition: left 1.1s cubic-bezier(.22, .8, .24, 1), top 1.1s cubic-bezier(.22, .8, .24, 1), width 1.1s cubic-bezier(.22, .8, .24, 1), height 1.1s cubic-bezier(.22, .8, .24, 1), opacity .5s; }
+.scan-world > img { position: static; display: block; width: 100%; height: 100%; max-width: none; object-fit: fill; filter: grayscale(.3) contrast(1.08) brightness(.92); }
+.scan-world > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.scan-world.gone { opacity: 0; transition-delay: 0s, 0s, 0s, 0s, .25s; }
+.scan-world.w1 { transition: none; animation: levelSpin 1.5s cubic-bezier(.3, .7, .2, 1) both; }
+@keyframes levelSpin { from { transform: rotate(var(--spin, 0deg)); } to { transform: rotate(0deg); } }
+.sv-dots circle { fill: #fff; stroke: #dc143c; stroke-width: 1px; vector-effect: non-scaling-stroke; opacity: 0; animation: svDot .45s ease forwards; }
+@keyframes svDot { from { opacity: 0; } to { opacity: .92; } }
+.sv-eye { stroke: #ff4d6a; stroke-width: 1.6px; stroke-dasharray: 7 5; filter: drop-shadow(0 0 3px rgba(255,77,106,.9)); animation: svFade .5s ease both; }
+.sv-mask { fill: none; stroke: #fff; stroke-width: 2.2px; stroke-dasharray: 1; stroke-dashoffset: 1; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(220,20,60,.95)); animation: svDraw 1.3s ease forwards; }
+.sv-mask-fill { fill: rgba(220,20,60,.13); opacity: 0; animation: svFade .8s ease .9s forwards; }
+.sv-mid { stroke: #dc143c; stroke-width: 2.6px; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 5px rgba(220,20,60,.95)); animation: svDraw .9s ease forwards; }
+.sv-pair { opacity: 0; animation: svFade .4s ease forwards; }
+.sv-pair line { stroke: rgba(255,255,255,.7); stroke-width: 1.2px; stroke-dasharray: 3 4; }
+.sv-pair circle { fill: #fff; stroke: #0b0b0d; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+@keyframes svDraw { to { stroke-dashoffset: 0; } }
+@keyframes svFade { from { opacity: 0; } to { opacity: 1; } }
+.sym-lvl { margin-inline-start: 10px; padding: 1px 8px; font-style: normal; font-size: .8rem; letter-spacing: .06em; color: #fff; background: rgba(139,0,0,.6); border: 1px solid #dc143c; border-radius: 99px; }
 .scan-lock { position: absolute; z-index: 5; pointer-events: none; opacity: 0; animation: lockIn .5s ease .9s forwards;
   --c: rgba(255,255,255,.92);
   background:
@@ -304,7 +318,7 @@
     linear-gradient(var(--c), var(--c)) 100% 100% / 16% 2px no-repeat, linear-gradient(var(--c), var(--c)) 100% 100% / 2px 14% no-repeat;
   filter: drop-shadow(0 0 6px rgba(220,20,60,.9)); }
 @keyframes lockIn { from { opacity: 0; transform: scale(1.18); } to { opacity: 1; transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .scan-scan .scan-disc img.scan-photo { transition: none; } .scan-lock { animation: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .scan-world, .scan-world.w1 { transition: none; animation: none; } .sv-dots circle, .sv-pair, .sv-mask-fill { animation: none; opacity: 1; } .sv-mask, .sv-mid { animation: none; stroke-dashoffset: 0; } .scan-lock { animation: none; opacity: 1; } }
 
 /* ════════ v4: photo guide (intro) ════════ */
 .sym-guide { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 28px; align-items: start; }
