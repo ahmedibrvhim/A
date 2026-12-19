@@ -256,3 +256,5 @@
 .sym-again { display: flex; justify-content: center; }
 @media (max-width: 760px) { .sym-report-grid { grid-template-columns: 1fr; gap: 20px; } .sym-report-photo .scan { --sz: min(78vw, 340px); width: var(--sz); } }
 @media (prefers-reduced-motion: reduce) { .scan-sweep, .scan-line, .scan-ring { animation: none !important; } .sym-feats li, .sym-feats .bar i { animation: none; opacity: 1; } }
+
+.sym-human { display: inline-flex; align-items: center; gap: 8px; align-self: center; font-size: .82rem; letter-spacing: .1em; text-transform: uppercase; color: #2ecc71; padding: 6px 14px; border: 1px solid rgba(46,204,113,.45); border-radius: 99px; background: rgba(46,204,113,.07); }

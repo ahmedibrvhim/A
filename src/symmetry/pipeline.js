@@ -15,6 +15,7 @@
 
   @mediapipe/tasks-vision is loaded lazily (dynamic import). Nothing in the editor ever calls this file again: edits only recompute maths.
 */
+import { humanCheck } from './human.js';
 import {
   ANCHORS, cheekNoseRatio, eulerFromMatrix, makeRotation, poseFromAngles, rollCrossCheck, rollFromEyes, rotationFromMatrix, unrotate3D,
 } from './math.js';
@@ -48,7 +49,8 @@ export function loadModels() {
       const fileset = await FilesetResolver.forVisionTasks(WASM_URL);
       const landmarker = await FaceLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: FACE_LANDMARKER_URL, delegate: 'CPU' },
-        runningMode: 'IMAGE', numFaces: 1, outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false,
+        runningMode: 'IMAGE', numFaces: 2, minFaceDetectionConfidence: 0.7, minFacePresenceConfidence: 0.7,
+        outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false,
       });
       const segmenter = await ImageSegmenter.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: SEGMENTER_URL, delegate: 'CPU' },
@@ -100,7 +102,7 @@ function detect(landmarker, canvas) {
   const res = landmarker.detect(canvas);
   if (!res.faceLandmarks || !res.faceLandmarks.length) return null;
   const mats = res.facialTransformationMatrixes || [];
-  return { lm: toPx(res.faceLandmarks[0], canvas.width, canvas.height), matrix: mats[0] ? Array.from(mats[0].data) : null };
+  return { faces: res.faceLandmarks.length, lm: toPx(res.faceLandmarks[0], canvas.width, canvas.height), matrix: mats[0] ? Array.from(mats[0].data) : null };
 }
 
 // ───────────────────────── mask clean-up ─────────────────────────
@@ -200,8 +202,8 @@ function landmarksInMask(lm, mask, W, H, ipd) {
 
 // ───────────────────────── main entry ─────────────────────────
 /*
-  onStage(name): 'models' | 'landmarks' | 'straighten' | 'segment'
-  Throws SymmetryError('IMAGE' | 'MODELS' | 'NO_FACE' | 'SEGMENT').
+  onStage(name): 'models' | 'landmarks' | 'human' | 'straighten' | 'segment'
+  Throws SymmetryError('IMAGE' | 'MODELS' | 'NO_FACE' | 'MULTI' | 'NOT_HUMAN' | 'SMALL' | 'SEGMENT').
 */
 export async function analyzeFile(file, onStage = () => {}) {
   const img = await decodeFile(file);
@@ -215,6 +217,11 @@ export async function analyzeFile(file, onStage = () => {}) {
   onStage('landmarks');
   const first = detect(landmarker, src);
   if (!first) throw new SymmetryError('NO_FACE');
+  // ── is it one real human face? (cheap geometric gate before any further work) ──
+  onStage('human');
+  await new Promise((r) => setTimeout(r, 0));
+  const human1 = humanCheck(first.lm, src.width, src.height, { faces: first.faces });
+  if (!human1.human) throw new SymmetryError(human1.reason);
   const rot1 = rotationFromMatrix(first.matrix);
   const angles1 = rot1.ok ? eulerFromMatrix(first.matrix) : null;
   const eyeRoll = rollFromEyes(first.lm);
@@ -258,6 +265,9 @@ export async function analyzeFile(file, onStage = () => {}) {
   let seg = null;
   try { seg = segmentFace(segmenter, canvas, lm[ANCHORS.nose]); } catch (e) { seg = null; }
   const usable = !!seg && seg.count > W * H * 0.01;
+  const lim = usable ? landmarksInMask(lm, seg.confidenceFilteredMask, W, H, ipd) : 0;
+  const human = humanCheck(lm, W, H, { faces: first.faces, landmarksInMask: lim, maskUsable: usable });
+  if (!human.human) throw new SymmetryError(human.reason);
   const empty = new Uint8Array(W * H);
 
   return {
@@ -271,7 +281,7 @@ export async function analyzeFile(file, onStage = () => {}) {
     faceProb: seg ? seg.faceProb : null,
     maskConfidence: usable ? seg.maskConfidence : 0, maskUsable: usable,
     segInfo: seg ? { faceClass: seg.faceClass, labelsOk: seg.labelsOk, hasConfidence: seg.hasConfidence } : null,
-    landmarksInMask: usable ? landmarksInMask(lm, seg.confidenceFilteredMask, W, H, ipd) : 0,
+    landmarksInMask: lim, human,
     rollApplied: rotateBy,
   };
 }

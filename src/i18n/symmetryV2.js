@@ -1,6 +1,10 @@
 // Symmetry page v2 strings (merged into translations.js; later keys override the v1 ones with the same name).
 export const symmetryV2 = {
   en: {
+    'sym.stage.human': 'Verifying a real human face', 'sym.human.ok': 'Human face verified',
+    'sym.err.NOT_HUMAN': 'This does not look like a real human face. Use a clear photo of a person looking at the camera (no cartoon, mask, animal or screenshot of art).',
+    'sym.err.MULTI': 'I see more than one face. Upload a photo with only one person.',
+    'sym.err.SMALL': 'The face is too small in this photo. Move closer or crop to the face.',
     'sym.v4.b': 'Before you blame your face, blame the photo: tilt, shadow and hair can do this. Retake it straight on and scan again.',
     'sym.scan.alt': 'Face scan', 'sym.res.features': 'Symmetry by feature',
     'sym.band.0': 'Near-symmetric', 'sym.band.1': 'Balanced', 'sym.band.2': 'Slight difference', 'sym.band.3': 'Noticeable', 'sym.band.4': 'Marked',
@@ -39,6 +43,10 @@ export const symmetryV2 = {
     'sym.tip.drift': 'The landmarks shifted after straightening. Retake with your head level.',
   },
   ar: {
+    'sym.stage.human': 'التحقق من وجه إنسان حقيقي', 'sym.human.ok': 'تم التحقق من وجه بشري',
+    'sym.err.NOT_HUMAN': 'لا يبدو هذا وجه إنسان حقيقي. استخدم صورة واضحة لشخص ينظر إلى الكاميرا (بلا رسوم كرتونية أو أقنعة أو حيوانات).',
+    'sym.err.MULTI': 'أرى أكثر من وجه. ارفع صورة فيها شخص واحد فقط.',
+    'sym.err.SMALL': 'الوجه صغير جدًا في الصورة. اقترب أكثر أو قصّ الصورة على الوجه.',
     'sym.v4.b': 'قبل أن تلوم وجهك، لُم الصورة: الميلان والظلال والشعر قد تفعل ذلك. أعد التصوير من الأمام وامسح مرة أخرى.',
     'sym.scan.alt': 'مسح الوجه', 'sym.res.features': 'التماثل حسب الملمح',
     'sym.band.0': 'شبه متماثل', 'sym.band.1': 'متوازن', 'sym.band.2': 'فرق طفيف', 'sym.band.3': 'ملحوظ', 'sym.band.4': 'واضح',

@@ -14,7 +14,7 @@ import './symmetry.css';
   skull's cloud + one symmetry score per facial feature. No editor, no mask, no dashboard.
 */
 const MOOD_BY_TIER = ['surprised', 'calm', 'calm', 'stern', 'menace'];
-const STEPS = ['models', 'landmarks', 'straighten', 'segment', 'midline'];
+const STEPS = ['models', 'landmarks', 'human', 'straighten', 'segment', 'midline'];
 const SCAN_MS = 4200;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const colorOf = (v) => (v == null ? '#777' : v >= 85 ? '#2ecc71' : v >= 70 ? '#f0b429' : '#dc143c');
@@ -88,7 +88,7 @@ export default function Symmetry() {
       setData({ analysis, session, res }); setPhase('ready'); setStage(null);
     } catch (e) {
       if (id !== run.current) return;
-      setErrCode(['IMAGE', 'NO_FACE', 'MODELS', 'SEGMENT'].includes(e && e.code) ? e.code : 'UNKNOWN');
+      setErrCode(['IMAGE', 'NO_FACE', 'MULTI', 'NOT_HUMAN', 'SMALL', 'MODELS', 'SEGMENT'].includes(e && e.code) ? e.code : 'UNKNOWN');
       setPhase('error'); setStage(null);
     }
   }
@@ -149,6 +149,7 @@ export default function Symmetry() {
 
         {phase === 'ready' && res && (
           <section className="sym-report">
+            <p className="sym-human" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{t('sym.human.ok')}</p>
             <div className="sym-report-grid">
               <div className="sym-report-photo">
                 <ScanFrame mode="done" analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
