@@ -258,3 +258,45 @@
 @media (prefers-reduced-motion: reduce) { .scan-sweep, .scan-line, .scan-ring { animation: none !important; } .sym-feats li, .sym-feats .bar i { animation: none; opacity: 1; } }
 
 .sym-human { display: inline-flex; align-items: center; gap: 8px; align-self: center; font-size: .82rem; letter-spacing: .1em; text-transform: uppercase; color: #2ecc71; padding: 6px 14px; border: 1px solid rgba(46,204,113,.45); border-radius: 99px; background: rgba(46,204,113,.07); }
+
+/* whole photo visible inside the circle (contain), with a blurred copy filling the gaps */
+.scan-scan .scan-disc img.scan-photo { position: absolute; inset: 0; object-fit: contain; filter: grayscale(.4) contrast(1.08) brightness(.9); }
+.scan-scan .scan-disc img.scan-bg { position: absolute; inset: 0; object-fit: cover; filter: blur(14px) brightness(.35) grayscale(.6); transform: scale(1.2); }
+
+/* ── v3.3: phone view – bigger skull, compact cloud + shorter smoke trail ── */
+@media (max-width: 760px) {
+  .oracle { row-gap: 54px; padding-top: 0; }
+  .oracle .skull-frame { width: min(68vw, 280px); height: min(68vw, 280px); }
+  .oracle-cloud { padding: 20px 20px; }
+  .oracle-cloud-body { max-width: calc(100vw - 88px); }
+  .oracle-num { font-size: 2.1rem; }
+  .oracle-pct { font-size: 1rem; }
+  .oracle-title { font-size: .92rem; margin: 4px 0 2px; }
+  .oracle-text { font-size: .84rem; line-height: 1.5; }
+  .oracle-puff.p1 { width: 8px; height: 8px; translate: -2px 16px; }
+  .oracle-puff.p2 { width: 13px; height: 13px; translate: -5px 34px; }
+  .oracle-puff.p3 { width: 19px; height: 19px; translate: -9px 56px; }
+  @keyframes wisp { 0% { opacity: 0; translate: 0 4px; scale: .4; } 18% { opacity: .75; } 100% { opacity: 0; translate: -6px 66px; scale: 1.6; } }
+}
+
+/* scanner photo: whole photo, edges feathered into a matching blurred backdrop (no hard bars) */
+.scan-scan .scan-disc img.scan-bg { filter: blur(18px) grayscale(.4) brightness(.85) contrast(1.05); transform: scale(1.35); }
+.scan-scan .scan-disc img.scan-photo {
+  filter: grayscale(.4) contrast(1.05) brightness(.9);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%), linear-gradient(180deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%), linear-gradient(180deg, transparent 0, #000 9%, #000 91%, transparent 100%); mask-composite: intersect;
+}
+
+/* v3.3b: seamless side fill (stretched copy of the photo itself, same filters) + compact skull while scanning on phones */
+.scan-scan .scan-disc img.scan-bg { object-fit: fill; transform: scale(1.04); filter: blur(10px) grayscale(.4) contrast(1.05) brightness(.9); }
+.scan-scan .scan-disc img.scan-photo { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%); -webkit-mask-composite: initial; mask-composite: initial; }
+@media (max-width: 760px) {
+  .sym-main.is-busy .oracle .skull-frame { width: min(40vw, 170px); height: min(40vw, 170px); }
+  .sym-main.is-busy .oracle { row-gap: 40px; }
+  .sym-main.is-busy .sym-scanner { gap: 14px; }
+}
+.scan-scan .scan-disc img.scan-photo { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%); }
+.scan-scan .scan-disc img.scan-bg { filter: blur(22px) grayscale(.4) contrast(1.05) brightness(.9); }
+/* final: whole photo on the dark disc, vignette-feathered (no stretched / blurred copy) */
+.scan-scan .scan-disc img.scan-bg { display: none; }
+.scan-scan .scan-disc img.scan-photo { -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 38%, transparent 98%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 38%, transparent 98%); transform: scale(1.08); }

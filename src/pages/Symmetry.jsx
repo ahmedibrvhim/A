@@ -108,7 +108,7 @@ export default function Symmetry() {
         <p className="muted sym-sub">{t('sym.sub')}</p>
       </header>
 
-      <div className="container sym-main">
+      <div className={"container sym-main" + (phase === "busy" ? " is-busy" : "")}>
         <SkullOracle
           title={say.title} body={say.body} mood={say.mood} speakKey={say.key}
           score={phase === 'ready' && res ? res.total : null} busy={phase === 'busy'} fmt={(v) => num(v, 1)}
