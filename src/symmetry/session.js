@@ -45,7 +45,7 @@ export function createSession(a) {
   // ── quality gate (separate from the score) ──
   const lighting = a.maskUsable ? lightingBalance(a.canvas, filtered, mid.A, mid.B) : { unevenness: null, brighter: null };
   const quality = assessQuality({
-    pose: a.pose, rollCheck: a.rollCheck, ipdOrig: a.ipdOrig, maskUsable: a.maskUsable, maskConfidence: a.maskConfidence,
+    pose: a.pose, poseReliable: a.poseReliable, rollCheck: a.rollCheck, ipdOrig: a.ipdOrig, maskUsable: a.maskUsable, maskConfidence: a.maskConfidence,
     landmarksInMask: a.landmarksInMask, lighting, drift: a.drift,
   });
 

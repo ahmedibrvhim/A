@@ -179,11 +179,6 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
         ctx.strokeStyle = '#ff2d55'; ctx.lineWidth = 1.8 * k1; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); ctx.restore();
         ctx.fillStyle = '#dc143c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * k1;
         for (const q of [A, B]) { ctx.beginPath(); ctx.arc(q.x, q.y, 7 * k1, 0, 6.2832); ctx.fill(); ctx.stroke(); }
-        const m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
-        ctx.beginPath(); ctx.arc(m.x, m.y, 10 * k1, 0, 6.2832); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(m.x - 5 * k1, m.y); ctx.lineTo(m.x + 5 * k1, m.y); ctx.moveTo(m.x - 5 * k1, m.y); ctx.lineTo(m.x - 2.5 * k1, m.y - 2.5 * k1);
-        ctx.moveTo(m.x - 5 * k1, m.y); ctx.lineTo(m.x - 2.5 * k1, m.y + 2.5 * k1); ctx.moveTo(m.x + 5 * k1, m.y); ctx.lineTo(m.x + 2.5 * k1, m.y - 2.5 * k1);
-        ctx.moveTo(m.x + 5 * k1, m.y); ctx.lineTo(m.x + 2.5 * k1, m.y + 2.5 * k1); ctx.stroke();
         for (const a of session.anchors) { ctx.beginPath(); ctx.arc(a.x, a.y, 2.2 * k1, 0, 6.2832); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fill(); }   // landmarks the line was fitted through
       }
       const [mA, mB] = maskLine();

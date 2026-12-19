@@ -45,7 +45,13 @@ export function assessQuality(i) {
   const f = [];
   const add = (id, tier, value) => f.push({ id, tier, value });
   add('roll', i.rollCheck.agree ? 'good' : 'poor', i.rollCheck.diff);
-  const turnTier = worse(band(Math.abs(i.pose.turn), 5, 12), i.pose.cheekRatio > 1.25 ? 'poor' : i.pose.cheekRatio > 1.12 ? 'moderate' : 'good');
+  // The 3D head-turn angle comes from the face-mesh matrix and does not care whether the face itself is asymmetric. The cheek/nose ratio does:
+  // a crooked nose or uneven jaw moves the nose off-centre even when the head faces the camera. So the ratio only counts when the angle
+  // agrees (>= 3 deg) or when the angle is not trustworthy.
+  const cheekTier = i.pose.cheekRatio > 1.25 ? 'poor' : i.pose.cheekRatio > 1.12 ? 'moderate' : 'good';
+  const cheekCounts = i.poseReliable === false || Math.abs(i.pose.turn) >= 3;
+  const angleTier = band(Math.abs(i.pose.turn), 5, 12);
+  const turnTier = cheekCounts ? worse(angleTier, cheekTier) : angleTier;
   add('turn', turnTier, Math.abs(i.pose.turn));
   add('nod', band(Math.abs(i.pose.nod), 5, 12), Math.abs(i.pose.nod));
   add('mask', !i.maskUsable ? 'poor' : i.maskConfidence >= 0.85 ? 'good' : i.maskConfidence >= 0.7 ? 'moderate' : 'poor', i.maskUsable ? i.maskConfidence : 0);

@@ -36,6 +36,7 @@ export default function Symmetry() {
   const [data, setData] = useState(null);                 // { analysis, session, res }
   const [say, setSay] = useState({ key: 0, title: '', body: '', mood: 'calm' });
   const [drag, setDrag] = useState(false);
+  const [flip, setFlip] = useState(false);                // mirror the picture left <-> right (display only, every view)
   const [view, setView] = useState('points');             // points | mask | left | right
   const run = useRef(0);
 
@@ -240,12 +241,13 @@ export default function Symmetry() {
           <section className="sym-report">
             <p className="sym-human" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{t('sym.human.ok')}</p>
             <div className="sym-report-grid">
-              <div className="sym-report-photo">
+              <div className={'sym-report-photo' + (flip ? ' flipped' : '')}>
                 <ScanFrame mode="done" view={view} onMatch={setMatch} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
                 <div className="sym-views" role="group" aria-label={t('sym.view.title')}>
                   {['points', 'mask', 'left', 'right'].filter((v) => v !== 'mask' || data.analysis.maskUsable).map((v) => (
                     <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{t('sym.view.' + v)}</button>
                   ))}
+                  <button type="button" className={'sym-flip' + (flip ? ' on' : '')} aria-pressed={flip} onClick={() => setFlip((f) => !f)}>{t('sym.view.flip')}</button>
                 </div>
                 <p className="muted small sym-view-cap" aria-live="polite">{t('sym.view.cap.' + view)}</p>
                 {view === 'mask' && (
