@@ -300,3 +300,10 @@
 /* final: whole photo on the dark disc, vignette-feathered (no stretched / blurred copy) */
 .scan-scan .scan-disc img.scan-bg { display: none; }
 .scan-scan .scan-disc img.scan-photo { -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 38%, transparent 98%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 38%, transparent 98%); transform: scale(1.08); }
+
+.sym-views { display: flex; justify-content: center; gap: 0; margin-top: 14px; border: 1px solid rgba(220,20,60,.45); border-radius: 8px; overflow: hidden; }
+.sym-views button { flex: 1; padding: 9px 6px; font: inherit; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #aaa); background: rgba(255,255,255,.02); border: 0; border-inline-start: 1px solid rgba(220,20,60,.25); cursor: pointer; transition: background .2s, color .2s; }
+.sym-views button:first-child { border-inline-start: 0; }
+.sym-views button:hover { color: #fff; }
+.sym-views button.on { background: #8b0000; color: #fff; box-shadow: 0 0 14px rgba(220,20,60,.5) inset; }
+.sym-view-cap { text-align: center; margin-top: 10px; min-height: 3.2em; }

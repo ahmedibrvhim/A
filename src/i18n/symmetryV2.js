@@ -1,6 +1,11 @@
 // Symmetry page v2 strings (merged into translations.js; later keys override the v1 ones with the same name).
 export const symmetryV2 = {
   en: {
+    'sym.view.title': 'View', 'sym.view.points': 'Points', 'sym.view.mask': 'Mask', 'sym.view.left': 'Left side', 'sym.view.right': 'Right side',
+    'sym.view.cap.points': 'Red line = midline. Dots link each left feature to its right twin; colour shows how well they match.',
+    'sym.view.cap.mask': 'Teal = face outline matches its mirror. Red = outline with nothing on the other side.',
+    'sym.view.cap.left': 'Your left half (as seen in the photo) mirrored onto the right: what you would look like with two identical left sides.',
+    'sym.view.cap.right': 'Your right half (as seen in the photo) mirrored onto the left: what you would look like with two identical right sides.',
     'sym.stage.human': 'Verifying a real human face', 'sym.human.ok': 'Human face verified',
     'sym.err.NOT_HUMAN': 'This does not look like a real human face. Use a clear photo of a person looking at the camera (no cartoon, mask, animal or screenshot of art).',
     'sym.err.MULTI': 'I see more than one face. Upload a photo with only one person.',
@@ -43,6 +48,11 @@ export const symmetryV2 = {
     'sym.tip.drift': 'The landmarks shifted after straightening. Retake with your head level.',
   },
   ar: {
+    'sym.view.title': 'العرض', 'sym.view.points': 'النقاط', 'sym.view.mask': 'القناع', 'sym.view.left': 'الجانب الأيسر', 'sym.view.right': 'الجانب الأيمن',
+    'sym.view.cap.points': 'الخط الأحمر هو خط المنتصف. النقاط تربط كل ملمح أيسر بتوأمه الأيمن، واللون يبيّن مدى التطابق.',
+    'sym.view.cap.mask': 'الأخضر المزرق: حدود الوجه تطابق انعكاسها. الأحمر: حدود بلا مقابل في الجهة الأخرى.',
+    'sym.view.cap.left': 'النصف الأيسر (كما يظهر في الصورة) منعكسًا على اليمين: شكلك بجانبين أيسرين متطابقين.',
+    'sym.view.cap.right': 'النصف الأيمن (كما يظهر في الصورة) منعكسًا على اليسار: شكلك بجانبين أيمنين متطابقين.',
     'sym.stage.human': 'التحقق من وجه إنسان حقيقي', 'sym.human.ok': 'تم التحقق من وجه بشري',
     'sym.err.NOT_HUMAN': 'لا يبدو هذا وجه إنسان حقيقي. استخدم صورة واضحة لشخص ينظر إلى الكاميرا (بلا رسوم كرتونية أو أقنعة أو حيوانات).',
     'sym.err.MULTI': 'أرى أكثر من وجه. ارفع صورة فيها شخص واحد فقط.',

@@ -30,6 +30,7 @@ export default function Symmetry() {
   const [data, setData] = useState(null);                 // { analysis, session, res }
   const [say, setSay] = useState({ key: 0, title: '', body: '', mood: 'calm' });
   const [drag, setDrag] = useState(false);
+  const [view, setView] = useState('points');             // points | mask | left | right
   const run = useRef(0);
 
   const speak = useCallback((title, body, mood = 'calm') => setSay((s) => ({ key: s.key + 1, title, body, mood })), []);
@@ -72,7 +73,7 @@ export default function Symmetry() {
   async function handleFile(file) {
     if (!file) return;
     const id = ++run.current;
-    setErrCode(null); setData(null); done.current = false; setPct(0);
+    setErrCode(null); setData(null); done.current = false; setPct(0); setView('points');
     setSrc(URL.createObjectURL(file));
     setPhase('busy'); setStage('models');
     const t0 = performance.now();
@@ -152,7 +153,13 @@ export default function Symmetry() {
             <p className="sym-human" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{t('sym.human.ok')}</p>
             <div className="sym-report-grid">
               <div className="sym-report-photo">
-                <ScanFrame mode="done" analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
+                <ScanFrame mode="done" view={view} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
+                <div className="sym-views" role="group" aria-label={t('sym.view.title')}>
+                  {['points', 'mask', 'left', 'right'].filter((v) => v !== 'mask' || data.analysis.maskUsable).map((v) => (
+                    <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{t('sym.view.' + v)}</button>
+                  ))}
+                </div>
+                <p className="muted small sym-view-cap" aria-live="polite">{t('sym.view.cap.' + view)}</p>
               </div>
               <div className="sym-report-feats card">
                 <h2 className="card-title">{t('sym.res.features')}</h2>
