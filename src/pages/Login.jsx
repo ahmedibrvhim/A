@@ -90,7 +90,8 @@ export default function Login() {
   const errMsg = (code) => {
     const key = code && code.startsWith('auth/') ? code : '';
     const txt = key && t(key) !== key ? t(key) : t('auth/generic');
-    return txt;
+    // unknown failures: show the technical code too, so the real cause can be found
+    return txt === t('auth/generic') && code ? txt + ' (' + code + ')' : txt;
   };
   const err = (text) => setMsg({ text, type: 'error' });
 
@@ -103,6 +104,7 @@ export default function Login() {
     } catch (e) {
       if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
       if (e.__handled) return;
+      console.error('[login]', kind, e && e.code, e && e.message);
       err(errMsg(e.code));
     } finally {
       busyRef.current = false;

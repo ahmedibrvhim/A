@@ -158,6 +158,10 @@ export const translations = {
     'auth/network-request-failed': 'Network error. Check your connection.',
     'auth/missing-initial-state': "Google sign-in isn't supported in this app's built-in browser. Please open this page in Chrome or Safari, or sign in with email and password.",
     'auth/web-storage-unsupported': "Google sign-in isn't supported in this app's built-in browser. Please open this page in Chrome or Safari, or sign in with email and password.",
+    'auth/unauthorized-domain': 'This website address is not authorised for Google sign-in yet. The site owner must add it in Firebase > Authentication > Settings > Authorized domains.',
+    'auth/popup-blocked': 'Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.',
+    'auth/operation-not-allowed': 'Google sign-in is not turned on for this site. The site owner must enable it in Firebase > Authentication > Sign-in method.',
+    'auth/internal-error': 'Google sign-in failed on the server side. Try again in a moment.',
     'auth/generic': 'Something went wrong. Please try again.',
 
     'checkout.title': 'Checkout',
@@ -563,6 +567,10 @@ export const translations = {
     'auth/network-request-failed': 'خطأ في الشبكة. تحقق من اتصالك.',
     'auth/missing-initial-state': 'تسجيل الدخول بجوجل غير مدعوم داخل متصفح هذا التطبيق. افتح الصفحة في كروم أو سفاري، أو سجّل الدخول بالبريد وكلمة المرور.',
     'auth/web-storage-unsupported': 'تسجيل الدخول بجوجل غير مدعوم داخل متصفح هذا التطبيق. افتح الصفحة في كروم أو سفاري، أو سجّل الدخول بالبريد وكلمة المرور.',
+    'auth/unauthorized-domain': 'عنوان الموقع هذا غير مصرّح له بتسجيل الدخول عبر جوجل بعد. على صاحب الموقع إضافته من Firebase > Authentication > Settings > Authorized domains.',
+    'auth/popup-blocked': 'المتصفح منع نافذة تسجيل الدخول بجوجل. اسمح بالنوافذ المنبثقة لهذا الموقع ثم حاول مجددًا.',
+    'auth/operation-not-allowed': 'تسجيل الدخول بجوجل غير مفعّل لهذا الموقع. على صاحب الموقع تفعيله من Firebase > Authentication > Sign-in method.',
+    'auth/internal-error': 'فشل تسجيل الدخول بجوجل من جهة الخادم. حاول بعد قليل.',
     'auth/generic': 'حدث خطأ ما. حاول مرة أخرى.',
 
     'checkout.title': 'إتمام الشراء',
