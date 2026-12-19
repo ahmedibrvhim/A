@@ -10,8 +10,8 @@ import './symmetry.css';
 
 /*
   /symmetry  -  face symmetry scanner, 100% in the browser.
-  upload -> the skull scans the photo inside a circular frame (>= SCAN_MS so the animation is readable) -> final score in the
-  skull's cloud + one symmetry score per facial feature. No editor, no mask, no dashboard.
+  guide (how to take the photo, "Next") -> upload -> the skull scans the photo inside a circular frame that zooms onto the face
+  (>= SCAN_MS so the animation is readable) -> final score in the skull's cloud + one symmetry score per facial feature + views.
 */
 const MOOD_BY_TIER = ['surprised', 'calm', 'calm', 'stern', 'menace'];
 const STEPS = ['models', 'landmarks', 'human', 'straighten', 'segment', 'midline'];
@@ -22,7 +22,10 @@ const band = (v) => (v >= 90 ? 0 : v >= 80 ? 1 : v >= 70 ? 2 : v >= 60 ? 3 : 4);
 
 export default function Symmetry() {
   const { t, lang } = useLang();
-  const [phase, setPhase] = useState('idle');             // idle | busy | error | ready
+  const [phase, setPhase] = useState('guide');            // guide | idle | busy | error | ready
+  const [face, setFace] = useState(null);                 // face box reported by the pipeline while scanning
+  const [match, setMatch] = useState(null);               // mask outline match % (mask view)
+  const [zoomGuide, setZoomGuide] = useState(false);
   const [stage, setStage] = useState(null);
   const [pct, setPct] = useState(0);
   const [errCode, setErrCode] = useState(null);
@@ -49,7 +52,8 @@ export default function Symmetry() {
 
   // skull's words follow the phase (and the language)
   useEffect(() => {
-    if (phase === 'idle') speak(t('sym.hello.t'), t('sym.hello.b'), 'stern');
+    if (phase === 'guide') speak(t('sym.guide.say.t'), t('sym.guide.say.b'), 'calm');
+    else if (phase === 'idle') speak(t('sym.hello.t'), t('sym.hello.b'), 'stern');
     else if (phase === 'busy') speak(t('sym.busy.t'), t('sym.busy.b'), 'stern');
     else if (phase === 'error') speak(t('sym.err.t'), t('sym.err.' + errCode), 'sad');
     else if (phase === 'ready' && data) { const v = verdict(data.res, data.session.quality); speak(v.title, v.body, MOOD_BY_TIER[v.tier]); }
@@ -73,12 +77,12 @@ export default function Symmetry() {
   async function handleFile(file) {
     if (!file) return;
     const id = ++run.current;
-    setErrCode(null); setData(null); done.current = false; setPct(0); setView('points');
+    setErrCode(null); setData(null); setFace(null); setMatch(null); done.current = false; setPct(0); setView('points');
     setSrc(URL.createObjectURL(file));
     setPhase('busy'); setStage('models');
     const t0 = performance.now();
     try {
-      const analysis = await analyzeFile(file, setStage);
+      const analysis = await analyzeFile(file, setStage, (b) => { if (id === run.current) setFace(b); });
       setStage('midline');
       const session = createSession(analysis);
       const res = scoreFace(analysis, session);
@@ -95,7 +99,12 @@ export default function Symmetry() {
   }
   const onPick = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; handleFile(f); };
   const onDrop = (e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files && e.dataTransfer.files[0]; handleFile(f); };
-  const again = () => { run.current++; setPhase('idle'); setData(null); setSrc(null); };
+  const again = () => { run.current++; setPhase('idle'); setData(null); setSrc(null); setFace(null); };
+  useEffect(() => {
+    if (!zoomGuide) return undefined;
+    const k = (e) => { if (e.key === 'Escape') setZoomGuide(false); };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [zoomGuide]);
 
   const res = data && data.res;
   const q = data && data.session.quality;
@@ -115,6 +124,48 @@ export default function Symmetry() {
           score={phase === 'ready' && res ? res.total : null} busy={phase === 'busy'} fmt={(v) => num(v, 1)}
         />
 
+        {phase === 'guide' && (
+          <section className="sym-guide" aria-labelledby="sym-guide-h">
+            <figure className="sym-guide-fig">
+              <button type="button" className="sym-guide-zoom" onClick={() => setZoomGuide(true)} aria-label={t('sym.guide.zoom')}>
+                <picture>
+                  <source srcSet="/symmetry-guide.webp" type="image/webp" />
+                  <img src="/symmetry-guide.jpg" alt={t('sym.guide.alt')} width="864" height="1152" decoding="async" />
+                </picture>
+                <span className="sym-guide-hint"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3M11 8v6M8 11h6" /></svg>{t('sym.guide.zoom')}</span>
+              </button>
+            </figure>
+            <div className="sym-guide-body card">
+              <p className="sym-eyebrow">{t('sym.guide.step')}</p>
+              <h2 id="sym-guide-h" className="sym-guide-title">{t('sym.guide.title')}</h2>
+              <p className="muted sym-guide-lead">{t('sym.guide.lead')}</p>
+              <ol className="sym-guide-list">
+                {[1, 2, 3, 4].map((i) => (
+                  <li key={i}>
+                    <span className="num" aria-hidden="true">{i}</span>
+                    <div><b>{t('sym.guide.' + i + '.t')}</b><span>{t('sym.guide.' + i + '.b')}</span></div>
+                  </li>
+                ))}
+              </ol>
+              <div className="sym-guide-actions">
+                <button type="button" className="btn btn-primary sym-next" onClick={() => setPhase('idle')}>
+                  {t('sym.guide.next')}
+                  <svg className="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </button>
+                <ol className="sym-steps-dots" aria-hidden="true"><li className="now" /><li /></ol>
+              </div>
+              <p className="sym-privacy"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>{t('sym.privacy')}</p>
+            </div>
+          </section>
+        )}
+
+        {zoomGuide && (
+          <div className="sym-lightbox" role="dialog" aria-modal="true" aria-label={t('sym.guide.alt')} onClick={() => setZoomGuide(false)}>
+            <button type="button" className="sym-lightbox-x" aria-label={t('sym.guide.close')} onClick={() => setZoomGuide(false)}>×</button>
+            <img src="/symmetry-guide.jpg" alt={t('sym.guide.alt')} onClick={(e) => e.stopPropagation()} />
+          </div>
+        )}
+
         {(phase === 'idle' || phase === 'error') && (
           <section className="sym-intro">
             <label
@@ -132,6 +183,7 @@ export default function Symmetry() {
             <div className="sym-tips card">
               <h2 className="card-title">{t('sym.tips.title')}</h2>
               <ul>{[1, 2, 3, 4].map((i) => <li key={i}>{t('sym.tip' + i)}</li>)}</ul>
+              <button type="button" className="sym-link" onClick={() => setPhase('guide')}>{t('sym.guide.back')}</button>
               <p className="sym-privacy"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>{t('sym.privacy')}</p>
             </div>
           </section>
@@ -139,7 +191,7 @@ export default function Symmetry() {
 
         {phase === 'busy' && (
           <section className="sym-scanner" aria-live="polite">
-            <ScanFrame mode="scan" src={src} pct={pct} label={t('sym.scan.alt')} />
+            <ScanFrame mode="scan" src={src} pct={pct} face={face} label={t('sym.scan.alt')} />
             <div className="sym-scan-status">
               <b>{t('sym.stage.' + STEPS[stageIdx])}</b>
               <div className="sym-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}><i style={{ width: pct + '%' }} /></div>
@@ -153,13 +205,21 @@ export default function Symmetry() {
             <p className="sym-human" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{t('sym.human.ok')}</p>
             <div className="sym-report-grid">
               <div className="sym-report-photo">
-                <ScanFrame mode="done" view={view} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
+                <ScanFrame mode="done" view={view} onMatch={setMatch} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
                 <div className="sym-views" role="group" aria-label={t('sym.view.title')}>
                   {['points', 'mask', 'left', 'right'].filter((v) => v !== 'mask' || data.analysis.maskUsable).map((v) => (
                     <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{t('sym.view.' + v)}</button>
                   ))}
                 </div>
                 <p className="muted small sym-view-cap" aria-live="polite">{t('sym.view.cap.' + view)}</p>
+                {view === 'mask' && (
+                  <ul className="sym-legend" aria-label={t('sym.legend.title')}>
+                    <li><i className="lg-line" />{t('sym.legend.outline')}</li>
+                    <li><i className="lg-dash" />{t('sym.legend.mirror')}</li>
+                    <li><i className="lg-hatch" />{t('sym.legend.extra')}</li>
+                    {match != null && <li className="lg-match"><b dir="ltr">{num(match, 0)}%</b>{t('sym.legend.match')}</li>}
+                  </ul>
+                )}
               </div>
               <div className="sym-report-feats card">
                 <h2 className="card-title">{t('sym.res.features')}</h2>
@@ -183,7 +243,6 @@ export default function Symmetry() {
                 {q.tips[0] && q.tier !== 'good' && <span> — {t(q.tips[0].key, q.tips[0].params)}</span>}
               </p>
             )}
-            <p className="muted small sym-fine">{t('sym.heuristic')}</p>
             <div className="sym-again"><button type="button" className="btn btn-primary" onClick={again}>{t('sym.again')}</button></div>
           </section>
         )}

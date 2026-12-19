@@ -1,16 +1,32 @@
-import { useEffect, useRef } from 'react';
-import { drawHalfComposite, maskDiffImage } from '../symmetry/composite.js';
+import { useEffect, useRef, useState } from 'react';
+import { drawHalfComposite, maskSymmetryOverlay } from '../symmetry/composite.js';
 
 /*
   Circular scanner frame.
-    mode="scan"  the uploaded photo inside a ring with a rotating radar sweep, a moving scan line and a measuring grid (pure CSS)
+    mode="scan"  the uploaded photo inside a ring with a rotating radar sweep, a moving scan line and a measuring grid (pure CSS).
+                 The photo starts centred; as soon as the pipeline reports the face box (`face`, fractions of the photo) the photo
+                 glides so the FACE fills the circle and a lock-on bracket appears around it.
     mode="done"  the straightened face, cropped to a circle, with the midline and every mirror pair marked (dots fade in one by one)
-  props: src (object URL), pct (0..100, scan only), analysis + session + regions (done only), colorOf(regionScore) -> css colour
+  props: src (object URL), pct (0..100, scan only), face ({cx,cy,w,h} | null, scan only), onMatch(pct) (mask view), analysis + session + regions (done only), colorOf(regionScore) -> css colour
 */
 const ORDER = ['brows', 'eyes', 'nose', 'cheeks', 'mouth', 'jaw', 'chin'];
 
-export default function ScanFrame({ mode, src, pct = 0, analysis, session, regions, colorOf, label, view = 'points' }) {
+// Where to place the photo inside the (square) disc so the face fills it. All numbers are % of the disc size.
+function framing(nat, face) {
+  if (!nat) return null;
+  const side = face ? Math.max(face.w * nat.w, face.h * nat.h) * 1.55 : Math.min(nat.w, nat.h);   // photo pixels that map onto the disc diameter
+  const cx = face ? face.cx : 0.5, cy = face ? face.cy : 0.5;
+  const W = (nat.w / side) * 100, H = (nat.h / side) * 100;
+  const fit = (pos, size) => (size >= 100 ? Math.min(0, Math.max(100 - size, pos)) : (100 - size) / 2);   // never show empty bars when the photo can cover the disc
+  const left = fit(50 - cx * W, W), top = fit(50 - cy * H, H);
+  const lock = face ? { l: left + (cx - face.w / 2) * W, t: top + (cy - face.h / 2) * H, w: face.w * W, h: face.h * H } : null;
+  return { left, top, W, H, lock };
+}
+
+export default function ScanFrame({ mode, src, pct = 0, face = null, onMatch, analysis, session, regions, colorOf, label, view = 'points' }) {
   const cv = useRef(null);
+  const [nat, setNat] = useState(null);
+  const fr = mode === 'scan' ? framing(nat, face) : null;
 
   useEffect(() => {
     if (mode !== 'done' || !analysis || !session || !cv.current) return undefined;
@@ -21,7 +37,7 @@ export default function ScanFrame({ mode, src, pct = 0, analysis, session, regio
     const k = (SIZE * dpr) / side, X = (p) => (p.x - (cx - side / 2)) * k, Y = (p) => (p.y - (cy - side / 2)) * k;
     const pins = session.pins.filter((p) => p.enabled);
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let raf = 0; const t0 = performance.now(), DUR = reduce || view !== 'points' ? 1 : 1700;
+    let raf = 0, matchSent = false; const t0 = performance.now(), DUR = reduce || view !== 'points' ? 1 : 1700;
 
     const draw = (tt) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -34,11 +50,13 @@ export default function ScanFrame({ mode, src, pct = 0, analysis, session, regio
       else if (view === 'right') drawHalfComposite(ctx, analysis.canvas, m, -1);
       else ctx.drawImage(analysis.canvas, 0, 0);
       ctx.restore();
-      ctx.fillStyle = view === 'mask' ? 'rgba(0,0,0,.45)' : 'rgba(0,0,0,.28)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = view === 'mask' ? 'rgba(6,6,8,.62)' : 'rgba(0,0,0,.28)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
       if (view === 'mask' && analysis.maskUsable) {
-        const n = 300, off = document.createElement('canvas'); off.width = n; off.height = n;
-        off.getContext('2d').putImageData(maskDiffImage(analysis.confidenceFilteredMask, analysis.validity, analysis.width, analysis.height, m, x0, y0, side, n), 0, 0);
-        ctx.imageSmoothingEnabled = true; ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
+        const n = Math.min(720, canvas.width), off = document.createElement('canvas'); off.width = n; off.height = n;
+        const ov = maskSymmetryOverlay(analysis.confidenceFilteredMask, analysis.validity, analysis.width, analysis.height, m, x0, y0, side, n);
+        off.getContext('2d').putImageData(ov.image, 0, 0);
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
+        if (onMatch && !matchSent) { matchSent = true; onMatch(ov.match); }
       }
       // midline
       const mt = view === 'points' ? Math.min(1, tt * 2.2) : 1;
@@ -65,15 +83,22 @@ export default function ScanFrame({ mode, src, pct = 0, analysis, session, regio
     const step = (now) => { const tt = Math.min(1, (now - t0) / DUR); draw(tt); if (tt < 1) raf = requestAnimationFrame(step); };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [mode, analysis, session, regions, colorOf, view]);
+  }, [mode, analysis, session, regions, colorOf, view, onMatch]);
 
   return (
     <div className={'scan scan-' + mode} role="img" aria-label={label}>
       <div className="scan-disc">
-        {mode === 'scan' ? (<><img className="scan-bg" src={src} alt="" draggable="false" /><img className="scan-photo" src={src} alt="" draggable="false" /></>) : <canvas ref={cv} />}
+        {mode === 'scan' ? (
+          <img
+            className={'scan-photo' + (face ? ' is-locked' : '')} src={src} alt="" draggable="false"
+            onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+            style={fr ? { left: fr.left + '%', top: fr.top + '%', width: fr.W + '%', height: fr.H + '%' } : { opacity: 0 }}
+          />
+        ) : <canvas ref={cv} />}
         {mode === 'scan' && (
           <>
             <i className="scan-grid" /><i className="scan-sweep" /><i className="scan-line" />
+            {fr && fr.lock && <i className="scan-lock" style={{ left: fr.lock.l + '%', top: fr.lock.t + '%', width: fr.lock.w + '%', height: fr.lock.h + '%' }} />}
           </>
         )}
       </div>

@@ -102,7 +102,6 @@ export default function SymmetryResults({ analysis, session, snap, regionLabel }
           <div className="sym-total">
             <span className="sym-label">{t('sym.total')}</span>
             <b dir="ltr">{num(snap.total)}%</b>
-            <span className="sym-heur">{t('sym.heuristic')}</span>
             <span className="muted small">{t('sym.total.d', { m: num(snap.maskScore), p: num(snap.pinsScore) })}</span>
             <code className="sym-formula" dir="ltr">{t('sym.formula')}</code>
             <span className="muted small" dir="auto">{t('sym.formula.vals', { e: num(snap.meanErr == null ? null : snap.meanErr * 100, 1), k: num(snap.k, 1) })}</span>

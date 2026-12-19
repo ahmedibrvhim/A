@@ -205,7 +205,7 @@ function landmarksInMask(lm, mask, W, H, ipd) {
   onStage(name): 'models' | 'landmarks' | 'human' | 'straighten' | 'segment'
   Throws SymmetryError('IMAGE' | 'MODELS' | 'NO_FACE' | 'MULTI' | 'NOT_HUMAN' | 'SMALL' | 'SEGMENT').
 */
-export async function analyzeFile(file, onStage = () => {}) {
+export async function analyzeFile(file, onStage = () => {}, onFace = () => {}) {
   const img = await decodeFile(file);
   const { canvas: src, scale } = scaledCanvas(img);
 
@@ -222,6 +222,12 @@ export async function analyzeFile(file, onStage = () => {}) {
   await new Promise((r) => setTimeout(r, 0));
   const human1 = humanCheck(first.lm, src.width, src.height, { faces: first.faces });
   if (!human1.human) throw new SymmetryError(human1.reason);
+  // face box as fractions of the photo, so the scanner can zoom onto the face while the rest of the work runs
+  try {
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const p of first.lm) { bx0 = Math.min(bx0, p.x); bx1 = Math.max(bx1, p.x); by0 = Math.min(by0, p.y); by1 = Math.max(by1, p.y); }
+    onFace({ cx: (bx0 + bx1) / 2 / src.width, cy: (by0 + by1) / 2 / src.height, w: (bx1 - bx0) / src.width, h: (by1 - by0) / src.height });
+  } catch (e) { /* cosmetic only */ }
   const rot1 = rotationFromMatrix(first.matrix);
   const angles1 = rot1.ok ? eulerFromMatrix(first.matrix) : null;
   const eyeRoll = rollFromEyes(first.lm);
