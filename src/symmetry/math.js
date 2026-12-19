@@ -359,6 +359,32 @@ export function scoreNose(pts, yTop, yBot, S, k = PIN_K) {
   return { score: pinScoreFromError(err, k * NOSE_K_BOOST), err, wingErr, bridgeErr, septumErr, axis };
 }
 
+// ───────────────────────── mouth score (same idea as the nose) ─────────────────────────
+/*
+  Scored against the same nose-free face axis (forehead 10, glabella 168, chin 152), so a crooked / canted mouth cannot drag its own reference.
+    pairs   mirror error of lip corners (outer + inner) and upper / lower lip outline pairs (a canted mouth shows up as height error here)
+    centre  distance of the lip centre points (0 upper, 13 / 14 inner, 17 lower) from the face axis, doubled like the nose
+    err  = 0.5 * pairs + 0.5 * centre        mouth = 100 * exp(-k * MOUTH_K_BOOST * err)
+*/
+export const MOUTH_PAIRS = [[61, 291], [78, 308], [37, 267], [84, 314], [91, 321]];
+export const MOUTH_CENTRE_IDS = [0, 13, 14, 17];
+export const MOUTH_K_BOOST = 1.5;
+
+export function scoreMouth(pts, yTop, yBot, S, k = PIN_K) {
+  const axis = fitAnatomicalMidline(pts, yTop, yBot, FACE_AXIS_IDS);
+  const norm = Math.max(1, S);
+  const dx = axis.B.x - axis.A.x, dy = axis.B.y - axis.A.y, len = Math.hypot(dx, dy) || 1;
+  const dist = (p) => Math.abs((p.x - axis.A.x) * dy - (p.y - axis.A.y) * dx) / len;
+  const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+  const pairs = MOUTH_PAIRS.map(([a, b]) => {
+    const refl = reflectPoint(pts[a], axis.A, axis.B);
+    return Math.hypot(refl.x - pts[b].x, refl.y - pts[b].y) / norm;
+  });
+  const centre = MOUTH_CENTRE_IDS.map((i) => (2 * dist(pts[i])) / norm);
+  const pairErr = mean(pairs), centreErr = mean(centre), err = 0.5 * pairErr + 0.5 * centreErr;
+  return { score: pinScoreFromError(err, k * MOUTH_K_BOOST), err, pairErr, centreErr, axis };
+}
+
 // ───────────────────────── nose measured from the PIXELS (mirror similarity) ─────────────────────────
 /*
   The face mesh is a template fitted to the photo: it pulls a crooked nose back towards a symmetric one, so landmark-only nose scores
@@ -429,22 +455,26 @@ export function mirrorNcc(gray, W, H, axis, ya, yb, hw, sigma = 2.3) {
 }
 
 /*
-  Nose pixel score. The nose is compared with the face's own reference (eyes + mouth, same photo, same light, same sharpness), so
-  poor light or a soft photo lowers both and cancels out:  r = nose / reference.   score = 100 * clamp((r - 0.25) / 0.60).
-  Returns null when it cannot be trusted (no pixels, reference region itself not mirror-like).
+  Pixel score of one region (nose or mouth). The region is compared with the face's own reference (the eyes, same photo, same light,
+  same sharpness), so poor light or a soft photo lowers both and cancels out:  r = region / eyes.
+  score = 100 * clamp((r - 0.25) / 0.60).  Returns null when it cannot be trusted (no pixels, the eyes themselves don't mirror well).
 */
 export const NOSE_PIXEL_WEIGHT = 0.5;
-export function scoreNosePixels(gray, W, H, axis, lm, ipd) {
+export const MOUTH_PIXEL_WEIGHT = 0.5;
+function regionPixels(gray, W, H, axis, lm, ipd, rows, hw) {
   const sigma = Math.max(1.5, 0.026 * ipd);
-  const eyeY = (lm[33].y + lm[263].y) / 2, mouthTop = lm[0].y, mouthBot = lm[17].y;
-  const nose = mirrorNcc(gray, W, H, axis, lm[6].y + 0.1 * ipd, lm[94].y + 0.04 * ipd, 0.34 * ipd, sigma);
+  const eyeY = (lm[33].y + lm[263].y) / 2;
+  const region = mirrorNcc(gray, W, H, axis, rows[0], rows[1], hw, sigma);
   const eyes = mirrorNcc(gray, W, H, axis, eyeY - 0.18 * ipd, eyeY + 0.2 * ipd, 0.56 * ipd, sigma);
-  const mouth = mirrorNcc(gray, W, H, axis, mouthTop - 0.12 * ipd, mouthBot + 0.12 * ipd, 0.4 * ipd, sigma);
-  if (nose == null || eyes == null || mouth == null) return null;
-  const ref = (eyes + mouth) / 2;
-  if (ref < 0.45) return null;
-  const r = Math.max(0, nose) / ref;
-  return { score: 100 * Math.max(0, Math.min(1, (r - 0.25) / 0.6)), nose, ref, ratio: r };
+  if (region == null || eyes == null || eyes < 0.45) return null;
+  const r = Math.max(0, region) / eyes;
+  return { score: 100 * Math.max(0, Math.min(1, (r - 0.25) / 0.6)), nose: region, region, ref: eyes, ratio: r };
+}
+export function scoreNosePixels(gray, W, H, axis, lm, ipd) {
+  return regionPixels(gray, W, H, axis, lm, ipd, [lm[6].y + 0.1 * ipd, lm[94].y + 0.04 * ipd], 0.34 * ipd);
+}
+export function scoreMouthPixels(gray, W, H, axis, lm, ipd) {
+  return regionPixels(gray, W, H, axis, lm, ipd, [lm[0].y - 0.12 * ipd, lm[17].y + 0.12 * ipd], 0.45 * ipd);
 }
 
 // ───────────────────────── total ─────────────────────────
