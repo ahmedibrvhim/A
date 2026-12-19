@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLang } from '../i18n/LangContext.jsx';
 import SkullOracle from '../components/SkullOracle.jsx';
 import ScanFrame, { ORDER, TL } from '../components/ScanFrame.jsx';
-import { analyzeFile } from '../symmetry/pipeline.js';
+import { analyzeFile, loadModels } from '../symmetry/pipeline.js';
 import { createSession } from '../symmetry/session.js';
 import { scoreFace } from '../symmetry/score.js';
 import { tierOf } from '../symmetry/math.js';
@@ -42,6 +42,20 @@ export default function Symmetry() {
   const num = useCallback((v, d = 1) => (v == null ? '—' : v.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: d, minimumFractionDigits: d })), [lang]);
   const regionLabel = useCallback((r) => t('sym.region.' + r), [t]);
   useEffect(() => () => { if (src) URL.revokeObjectURL(src); }, [src]);
+
+  // download + warm up the vision models while the person reads the guide, so the scan starts the moment the photo is chosen
+  useEffect(() => {
+    const id = setTimeout(() => { loadModels().catch(() => {}); }, 250);
+    return () => clearTimeout(id);
+  }, []);
+
+  // when a scan starts, bring the skull, his words and the scanner into view together
+  const mainRef = useRef(null);
+  useEffect(() => {
+    if (phase !== 'busy') return;
+    const id = requestAnimationFrame(() => { try { mainRef.current && mainRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ } });
+    return () => cancelAnimationFrame(id);
+  }, [phase]);
 
   const verdict = useCallback((res, quality) => {
     const tier = tierOf(res.total);
@@ -129,13 +143,13 @@ export default function Symmetry() {
   const lvl = scan.level && Math.abs(scan.level.angle) >= 0.25 ? Math.abs(scan.level.angle) : 0;
 
   return (
-    <div className="sym-page">
+    <div className={'sym-page' + (phase === 'busy' ? ' is-busy' : '')}>
       <header className="container page-head sym-head">
         <h1>{t('sym.title')}</h1>
         <p className="muted sym-sub">{t('sym.sub')}</p>
       </header>
 
-      <div className={"container sym-main" + (phase === "busy" ? " is-busy" : "")}>
+      <div ref={mainRef} className={"container sym-main" + (phase === "busy" ? " is-busy" : "")}>
         <SkullOracle
           title={say.title} body={say.body} mood={say.mood} speakKey={say.key}
           score={phase === 'ready' && res ? res.total : null} busy={phase === 'busy'} fmt={(v) => num(v, 1)}

@@ -3,7 +3,7 @@ import { drawHalfComposite, maskSymmetryOverlay, padCanvas } from '../symmetry/c
 
 /*
   Circular scanner frame.
-    mode="scan"  the uploaded photo inside a ring (radar sweep, scan line, grid). The scan is a TIMELINE (tl = 0..1) that shows every
+    mode="scan"  the uploaded photo inside a ring (a progress ring around it; no sweep / scan line). The scan is a TIMELINE (tl = 0..1) that shows every
                  real step of the analysis:
                    0.00  landmark dots appear on the face, the eye line is drawn (as the photo was taken)
                    0.18  human check
@@ -170,14 +170,15 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
             )}
           </>
         ) : <canvas ref={cv} />}
-        {mode === 'scan' && (
-          <>
-            <i className="scan-grid" /><i className="scan-sweep" /><i className="scan-line" />
-            {lock && <i className="scan-lock" style={{ left: lock.l + '%', top: lock.t + '%', width: lock.w + '%', height: lock.h + '%' }} />}
-          </>
-        )}
+        {mode === 'scan' && lock && <i className="scan-lock" style={{ left: lock.l + '%', top: lock.t + '%', width: lock.w + '%', height: lock.h + '%' }} />}
       </div>
       <i className="scan-ring r1" /><i className="scan-ring r2" />
+      {mode === 'scan' && (
+        <svg className="scan-progress" viewBox="0 0 100 100" aria-hidden="true">
+          <circle className="trk" cx="50" cy="50" r="48" />
+          <circle className="bar" cx="50" cy="50" r="48" pathLength="100" strokeDasharray={Math.max(0.5, Math.min(100, pct)) + ' 100'} transform="rotate(-90 50 50)" />
+        </svg>
+      )}
       <i className="scan-tick" style={{ '--n': 0 }} /><i className="scan-tick" style={{ '--n': 1 }} /><i className="scan-tick" style={{ '--n': 2 }} /><i className="scan-tick" style={{ '--n': 3 }} />
       {mode === 'scan' && <b className="scan-pct" dir="ltr">{Math.round(pct)}%</b>}
     </div>

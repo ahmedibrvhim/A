@@ -211,18 +211,12 @@
 .scan { --sz: min(78vw, 340px); position: relative; width: var(--sz); height: var(--sz); margin-inline: auto; }
 .scan-disc { position: absolute; inset: 14px; border-radius: 50%; overflow: hidden; background: #0b0b0d; box-shadow: 0 0 0 1px rgba(220,20,60,.5), 0 0 38px rgba(139,0,0,.55) inset; isolation: isolate; }
 .scan-disc img, .scan-disc canvas { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; }
-.scan-grid { position: absolute; inset: 0; z-index: 2; opacity: .5; background-image: linear-gradient(rgba(220,20,60,.28) 1px, transparent 1px), linear-gradient(90deg, rgba(220,20,60,.28) 1px, transparent 1px); background-size: 28px 28px; mask-image: radial-gradient(circle, #000 55%, transparent 100%); -webkit-mask-image: radial-gradient(circle, #000 55%, transparent 100%); }
-.scan-sweep { position: absolute; inset: -20%; z-index: 3; background: conic-gradient(from 0deg, rgba(220,20,60,0) 0deg, rgba(220,20,60,0) 270deg, rgba(220,20,60,.5) 355deg, rgba(255,90,110,.85) 360deg); animation: scanSpin 2.4s linear infinite; mix-blend-mode: screen; }
-.scan-line { position: absolute; left: 0; right: 0; height: 3px; z-index: 4; background: linear-gradient(90deg, transparent, #ff4d6a, transparent); box-shadow: 0 0 16px 4px rgba(220,20,60,.8); animation: scanLine 2.1s ease-in-out infinite alternate; }
 .scan-ring { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
 .scan-ring.r1 { border: 1.5px solid rgba(220,20,60,.75); box-shadow: 0 0 22px rgba(139,0,0,.6); }
 .scan-ring.r2 { inset: 5px; border: 1.5px dashed rgba(200,184,154,.45); }
-.scan-scan .scan-ring.r2 { animation: scanSpin 14s linear infinite reverse; }
-.scan-scan .scan-ring.r1 { animation: ringPulse 1.8s ease-in-out infinite; }
 .scan-tick { position: absolute; left: 50%; top: 50%; width: 2px; height: 12px; margin: -6px 0 0 -1px; background: #dc143c; transform: rotate(calc(var(--n) * 90deg)) translateY(calc(var(--sz) / -2 + 2px)); transform-origin: 50% 50%; box-shadow: 0 0 8px #dc143c; }
 .scan-pct { position: absolute; z-index: 6; left: 50%; bottom: 7%; translate: -50% 0; font-family: 'Cinzel Decorative', serif; font-size: 1.05rem; letter-spacing: .08em; color: #fff; padding: 2px 12px; background: rgba(11,11,13,.78); border: 1px solid rgba(220,20,60,.6); border-radius: 99px; font-variant-numeric: tabular-nums; }
 @keyframes scanSpin { to { rotate: 360deg; } }
-@keyframes scanLine { from { top: 6%; } to { top: 92%; } }
 @keyframes ringPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 
 .sym-scanner { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 8px 0 4px; }
@@ -254,7 +248,7 @@
 .sym-fine { text-align: center; }
 .sym-again { display: flex; justify-content: center; }
 @media (max-width: 760px) { .sym-report-grid { grid-template-columns: 1fr; gap: 20px; } .sym-report-photo .scan { --sz: min(78vw, 340px); width: var(--sz); } }
-@media (prefers-reduced-motion: reduce) { .scan-sweep, .scan-line, .scan-ring { animation: none !important; } .sym-feats li, .sym-feats .bar i { animation: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .scan-ring { animation: none !important; } .sym-feats li, .sym-feats .bar i { animation: none; opacity: 1; } }
 
 .sym-human { display: inline-flex; align-items: center; gap: 8px; align-self: center; font-size: .82rem; letter-spacing: .1em; text-transform: uppercase; color: #2ecc71; padding: 6px 14px; border: 1px solid rgba(46,204,113,.45); border-radius: 99px; background: rgba(46,204,113,.07); }
 
@@ -273,13 +267,6 @@
   .oracle-puff.p2 { width: 13px; height: 13px; translate: -5px 34px; }
   .oracle-puff.p3 { width: 19px; height: 19px; translate: -9px 56px; }
   @keyframes wisp { 0% { opacity: 0; translate: 0 4px; scale: .4; } 18% { opacity: .75; } 100% { opacity: 0; translate: -6px 66px; scale: 1.6; } }
-}
-
-
-@media (max-width: 760px) {
-  .sym-main.is-busy .oracle .skull-frame { width: min(40vw, 170px); height: min(40vw, 170px); }
-  .sym-main.is-busy .oracle { row-gap: 40px; }
-  .sym-main.is-busy .sym-scanner { gap: 14px; }
 }
 
 .sym-views { display: flex; justify-content: center; gap: 0; margin-top: 14px; border: 1px solid rgba(220,20,60,.45); border-radius: 8px; overflow: hidden; }
@@ -373,3 +360,17 @@
 .sym-legend .lg-hatch { border: 1px solid #dc143c; background: repeating-linear-gradient(135deg, #dc143c 0 3px, rgba(220,20,60,.25) 3px 6px); }
 .sym-legend .lg-match { color: #fff; } .sym-legend .lg-match b { font-family: 'Cinzel Decorative', serif; font-size: 1rem; color: #fff; margin-inline-end: 2px; }
 @media (max-width: 420px) { .sym-legend { grid-template-columns: 1fr; } }
+
+/* ════════ v5: calmer scanner (progress ring instead of sweep / scan line) ════════ */
+.scan-scan .scan-ring.r1 { border-color: rgba(220,20,60,.35); box-shadow: 0 0 18px rgba(139,0,0,.45); }
+.scan-scan .scan-ring.r2 { display: none; }
+.scan-scan .scan-tick { opacity: .55; }
+.scan-progress { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.scan-progress .trk { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 1.3; }
+.scan-progress .bar { fill: none; stroke: #dc143c; stroke-width: 2.2; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(220,20,60,.95)); transition: stroke-dasharray .2s linear; }
+.sym-main { scroll-margin-top: 72px; }
+@media (max-width: 760px) {
+  /* scanning on a phone: keep the skull at full size, drop the page title so skull, words and scanner share the screen */
+  .sym-page.is-busy .sym-head { display: none; }
+  .sym-main.is-busy .sym-scanner { gap: 16px; }
+}
