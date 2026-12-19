@@ -6,7 +6,7 @@
   total = 0.75 * pinScore + 0.25 * maskPoints(IoU)      pinScore = 100 * exp(-k * mean pair error / IPD)      (k = PIN_K)
   regions: one 0..100 score per facial feature from the same pair errors.
 */
-import { REGIONS, combine, maskSymmetry, scorePins } from './math.js';
+import { REGIONS, combine, maskSymmetry, scoreNose, scorePins } from './math.js';
 
 export function scoreFace(a, s) {
   const pins = s.pins.map((p) => ({ ...p }));
@@ -19,5 +19,12 @@ export function scoreFace(a, s) {
   const res = combine(pinRes, iou);
   const regions = {};
   for (const r of REGIONS) if (res.regions[r] != null) regions[r] = res.regions[r];
+  // nose: scored against a face axis that does not pass through the nose, plus bridge/tip deviation (a crooked nose can't hide)
+  const noseOn = pins.find((p) => p.region === 'nose' && p.enabled !== false);
+  if (noseOn && a.lm) {
+    const pts = s.compDefault && a.unrot ? a.unrot : a.lm;
+    const nose = scoreNose(pts, s.mid.A.y, s.mid.B.y, pinRes.S, res.k);
+    regions.nose = nose.score;
+  }
   return { total: res.total, regions, iou, coverage, meanErr: res.meanErr, k: res.k, basis: res.basis, per: res.per };
 }

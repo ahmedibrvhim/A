@@ -321,6 +321,34 @@ export function searchMaskMidline(mask, valid, W, H, anat, ipd, { clampFrac = 0.
   return { dx: best, iou, iou0, objective: iou == null ? null : iou - penalty, penalty, limit, atLimit: Math.abs(best) >= limit - 0.3, found: true };
 }
 
+// ───────────────────────── nose score (independent of the nose itself) ─────────────────────────
+/*
+  The headline midline is fitted through nose bridge / tip / philtrum, so a crooked or tilted nose drags the line with it and then
+  looks symmetric against it. The nose region is therefore scored against a SEPARATE face axis that uses no nose points
+  (forehead top 10, glabella 168, chin 152), and it measures two things, both normalised by the inter-ocular distance S:
+    wings  mirror error of three nostril / wing pairs
+    axis   distance of the bridge + tip points from the face axis (x2, so a nose shifted by d scores like a pair that is 2d off)
+  nose = 100 * exp(-k * NOSE_K_BOOST * (0.35 * wings + 0.65 * axis))
+*/
+export const FACE_AXIS_IDS = [10, 168, 152];
+export const NOSE_WING_PAIRS = [[129, 358], [98, 327], [64, 294]];
+export const NOSE_AXIS_IDS = [6, 197, 195, 5, 1];
+export const NOSE_K_BOOST = 1.5;                         // the nose is the most visible midline feature: steeper curve than the other regions
+
+export function scoreNose(pts, yTop, yBot, S, k = PIN_K) {
+  const axis = fitAnatomicalMidline(pts, yTop, yBot, FACE_AXIS_IDS);
+  const norm = Math.max(1, S);
+  const wing = NOSE_WING_PAIRS.map(([a, b]) => {
+    const refl = reflectPoint(pts[a], axis.A, axis.B);
+    return Math.hypot(refl.x - pts[b].x, refl.y - pts[b].y) / norm;
+  });
+  const dx = axis.B.x - axis.A.x, dy = axis.B.y - axis.A.y, len = Math.hypot(dx, dy) || 1;
+  const off = NOSE_AXIS_IDS.map((i) => (2 * Math.abs((pts[i].x - axis.A.x) * dy - (pts[i].y - axis.A.y) * dx)) / len / norm);
+  const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+  const wingErr = mean(wing), axisErr = mean(off), err = 0.35 * wingErr + 0.65 * axisErr;
+  return { score: pinScoreFromError(err, k * NOSE_K_BOOST), err, wingErr, axisErr, axis };
+}
+
 // ───────────────────────── total ─────────────────────────
 
 export const WEIGHTS = { mask: 0.25, pins: 0.75 };
