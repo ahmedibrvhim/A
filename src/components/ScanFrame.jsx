@@ -33,6 +33,18 @@ function framing(nat, face) {
 
 const f1 = (v) => Math.round(v * 10) / 10;
 
+// A pair line l -> r that would cross the midline A -> B is cut into two pieces with a small gap around the crossing,
+// so the dashed pair lines never form a "+" with the midline. Works in any coordinate system (gap in the same units).
+function gapSegments(l, r, A, B, gap) {
+  const bx = B.x - A.x, by = B.y - A.y, bl = Math.hypot(bx, by) || 1;
+  const dl = (bx * (l.y - A.y) - by * (l.x - A.x)) / bl, dr = (bx * (r.y - A.y) - by * (r.x - A.x)) / bl;
+  if (dl * dr >= 0) return [[l.x, l.y, r.x, r.y]];
+  const t = dl / (dl - dr), len = Math.hypot(r.x - l.x, r.y - l.y) || 1;
+  const t0 = Math.max(0, t - gap / len), t1 = Math.min(1, t + gap / len);
+  const at = (u) => [l.x + (r.x - l.x) * u, l.y + (r.y - l.y) * u];
+  return [[l.x, l.y, ...at(t0)], [...at(t1), r.x, r.y]];
+}
+
 // vector layers of one world (coordinates are pixels of that world's photo)
 function Layers({ world, info, late, tl, scan }) {
   const { w, h, box } = world;
@@ -64,7 +76,7 @@ function Layers({ world, info, late, tl, scan }) {
         <g>
           {plan.pins.map((p, i) => (
             <g key={i} className="sv-pair" style={{ animationDelay: 500 + i * 55 + 'ms' }}>
-              <line x1={f1(p.l.x)} y1={f1(p.l.y)} x2={f1(p.r.x)} y2={f1(p.r.y)} vectorEffect="non-scaling-stroke" />
+              {gapSegments(p.l, p.r, plan.mid.A, plan.mid.B, unit * 0.014).map((g, k) => <line key={k} x1={f1(g[0])} y1={f1(g[1])} x2={f1(g[2])} y2={f1(g[3])} vectorEffect="non-scaling-stroke" />)}
               <circle cx={p.l.x} cy={p.l.y} r={r * 1.7} /><circle cx={p.r.x} cy={p.r.y} r={r * 1.7} />
             </g>
           ))}
@@ -114,12 +126,14 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
         if (onMatch && !matchSent) { matchSent = true; onMatch(ov.match); }
       }
-      // midline
-      const mt = view === 'points' ? Math.min(1, tt * 2.2) : 1;
-      ctx.strokeStyle = 'rgba(220,20,60,.95)'; ctx.lineWidth = 2 * dpr; ctx.setLineDash([]);
-      ctx.shadowColor = 'rgba(220,20,60,.9)'; ctx.shadowBlur = 10 * dpr;
-      ctx.beginPath(); ctx.moveTo(X(m.A), Y(m.A)); ctx.lineTo(X(m.A) + (X(m.B) - X(m.A)) * mt, Y(m.A) + (Y(m.B) - Y(m.A)) * mt); ctx.stroke();
-      ctx.shadowBlur = 0;
+      // midline: only in the Points and Mask views (Left side, Right side and Inverted show the clean picture)
+      if (view === 'points' || view === 'mask') {
+        const mt = view === 'points' ? Math.min(1, tt * 2.2) : 1;
+        ctx.strokeStyle = 'rgba(220,20,60,.95)'; ctx.lineWidth = 2 * dpr; ctx.setLineDash([]);
+        ctx.shadowColor = 'rgba(220,20,60,.9)'; ctx.shadowBlur = 10 * dpr;
+        ctx.beginPath(); ctx.moveTo(X(m.A), Y(m.A)); ctx.lineTo(X(m.A) + (X(m.B) - X(m.A)) * mt, Y(m.A) + (Y(m.B) - Y(m.A)) * mt); ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
       // pairs (points view only)
       if (view === 'points') pins.forEach((p, i) => {
         const a = Math.max(0, Math.min(1, (tt - 0.25 - (i / pins.length) * 0.6) * 6));
@@ -127,7 +141,9 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
         const col = colorOf(regions[p.region]);
         ctx.globalAlpha = a;
         ctx.strokeStyle = col; ctx.lineWidth = 1.2 * dpr; ctx.setLineDash([3 * dpr, 4 * dpr]);
-        ctx.beginPath(); ctx.moveTo(X(p.l), Y(p.l)); ctx.lineTo(X(p.r), Y(p.r)); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath();
+        for (const sg of gapSegments({ x: X(p.l), y: Y(p.l) }, { x: X(p.r), y: Y(p.r) }, { x: X(m.A), y: Y(m.A) }, { x: X(m.B), y: Y(m.B) }, 9 * dpr)) { ctx.moveTo(sg[0], sg[1]); ctx.lineTo(sg[2], sg[3]); }
+        ctx.stroke(); ctx.setLineDash([]);
         for (const q of [p.l, p.r]) {
           ctx.fillStyle = '#0b0b0d'; ctx.beginPath(); ctx.arc(X(q), Y(q), 5.2 * dpr, 0, 7); ctx.fill();
           ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(q), Y(q), 3.6 * dpr, 0, 7); ctx.fill();
