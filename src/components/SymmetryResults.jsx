@@ -7,7 +7,7 @@ import { REGIONS } from '../symmetry/math.js';
     1. annotated original  - midline + offset error vectors (where the mirrored left pin lands vs the real right pin)
     2. double-left         - left half + its mirror image
     3. double-right        - right half + its mirror image
-  Plus the overall score and the per-region breakdown.
+  Plus the overall score (with the formula spelled out) and the per-region breakdown.
 */
 const OUT_W = 480;
 
@@ -42,6 +42,10 @@ function drawAnnotated(ctx, src, snap, s, crop) {
   const { A, B } = snap.mid, px = 1 / s;
   ctx.save(); ctx.shadowColor = 'rgba(220,20,60,.9)'; ctx.shadowBlur = 6 * px;
   ctx.strokeStyle = '#ff2d55'; ctx.lineWidth = 1.6 * px; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); ctx.restore();
+  if (snap.useOpt && snap.midMask) {                                            // secondary: constrained mask midline (dashed)
+    ctx.save(); ctx.setLineDash([6 * px, 4 * px]); ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 1.5 * px;
+    ctx.beginPath(); ctx.moveTo(snap.midMask.A.x, snap.midMask.A.y); ctx.lineTo(snap.midMask.B.x, snap.midMask.B.y); ctx.stroke(); ctx.restore();
+  }
   for (const v of snap.vecs) {
     // exaggerate nothing: the vector is exactly (mirrored left pin) -> (real right pin)
     ctx.strokeStyle = '#f0b90b'; ctx.lineWidth = 1.8 * px; ctx.beginPath(); ctx.moveTo(v.refl.x, v.refl.y); ctx.lineTo(v.r.x, v.r.y); ctx.stroke();
@@ -98,7 +102,11 @@ export default function SymmetryResults({ analysis, session, snap, regionLabel }
           <div className="sym-total">
             <span className="sym-label">{t('sym.total')}</span>
             <b dir="ltr">{num(snap.total)}%</b>
+            <span className="sym-heur">{t('sym.heuristic')}</span>
             <span className="muted small">{t('sym.total.d', { m: num(snap.maskScore), p: num(snap.pinsScore) })}</span>
+            <code className="sym-formula" dir="ltr">{t('sym.formula')}</code>
+            <span className="muted small" dir="auto">{t('sym.formula.vals', { e: num(snap.meanErr == null ? null : snap.meanErr * 100, 1), k: num(snap.k, 1) })}</span>
+            {snap.maskInfo && snap.maskInfo.used > 0 && <span className="muted small">{t('sym.mask.cov', { p: num((100 * snap.maskInfo.used) / (snap.maskInfo.used + snap.maskInfo.skipped), 0) })}</span>}
           </div>
           <ul className="sym-bars">
             {REGIONS.map((r) => snap.regions[r] != null && (

@@ -1,3 +1,4 @@
+import { symmetryV2 } from './symmetryV2.js';
 export const translations = {
   en: {
     'brand.tag': 'Wear the darkness',
@@ -809,3 +810,7 @@ export const translations = {
     'sym.say.nomask': 'لم أستطع رسم حدود وجهك. ارسمها لي.',
   },
 };
+
+// Symmetry page v2 strings (override / extend the v1 'sym.*' keys)
+Object.assign(translations.en, symmetryV2.en);
+Object.assign(translations.ar, symmetryV2.ar);

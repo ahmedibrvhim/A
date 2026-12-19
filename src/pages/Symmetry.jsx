@@ -3,6 +3,7 @@ import { useLang } from '../i18n/LangContext.jsx';
 import SkullOracle from '../components/SkullOracle.jsx';
 import SymmetryEditor from '../components/SymmetryEditor.jsx';
 import SymmetryResults from '../components/SymmetryResults.jsx';
+import QualityCard from '../components/QualityCard.jsx';
 import { analyzeFile } from '../symmetry/pipeline.js';
 import { createSession } from '../symmetry/session.js';
 import { REGIONS, tierOf } from '../symmetry/math.js';
@@ -44,20 +45,20 @@ export default function Symmetry() {
   }, [phase, lang]);
 
   // ── verdict text from the live snapshot ──
-  const verdict = useCallback((s, pose) => {
+  const verdict = useCallback((s, quality) => {
     const tier = tierOf(s.total);
     const list = REGIONS.filter((r) => s.regions[r] != null).sort((a, b) => s.regions[b] - s.regions[a]);
     let body = t('sym.v' + tier + '.b');
     if (list.length > 1) body += ' ' + t('sym.say.detail', { best: regionLabel(list[0]), worst: regionLabel(list[list.length - 1]) });
-    if (pose && pose.level === 'warn') body += ' ' + t('sym.say.warnpose');
+    if (quality && quality.tier === 'poor') body += ' ' + t('sym.say.warnpose');
     if (!s.maskUsable) body += ' ' + t('sym.say.nomask');
     return { tier, title: t('sym.v' + tier + '.t'), body };
   }, [t, regionLabel]);
 
   // first verdict as soon as the editor has produced its first score; later: only when the verdict tier changes and the person pauses
   useEffect(() => {
-    if (!snap || !data) return undefined;
-    const pose = data.analysis.pose;
+    if (!snap || !data || snap.total == null) return undefined;
+    const pose = data.session.quality;               // (name kept: it is the quality object now)
     if (announced.current !== data.analysis) {
       announced.current = data.analysis;
       const v = verdict(snap, pose); lastTier.current = v.tier;
@@ -77,7 +78,7 @@ export default function Symmetry() {
   useEffect(() => {
     if (firstLang.current === lang) return;
     firstLang.current = lang;
-    if (phase === 'ready' && snap && data) { const v = verdict(snap, data.analysis.pose); lastTier.current = v.tier; speak(v.title, v.body, MOOD_BY_TIER[v.tier]); }
+    if (phase === 'ready' && snap && data && snap.total != null) { const v = verdict(snap, data.session.quality); lastTier.current = v.tier; speak(v.title, v.body, MOOD_BY_TIER[v.tier]); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang]);
 
@@ -106,19 +107,10 @@ export default function Symmetry() {
   const notices = useMemo(() => {
     if (!a) return null;
     const p = a.pose, deg = (v) => num(Math.abs(v), 1) + '°';
-    const out = { chips: [], note: null, warn: null };
+    const out = { chips: [], note: null };
     if (Math.abs(a.rollApplied) >= 0.5) out.chips.push(t('sym.chip.roll', { d: deg(a.rollApplied) }));
     out.chips.push(t('sym.chip.turn', { d: deg(p.turn) }), t('sym.chip.nod', { d: deg(p.nod) }));
-    if (p.level === 'compensate') out.note = t('sym.note.comp', { d: deg(Math.max(Math.abs(p.turn), Math.abs(p.nod))) });
-    if (p.level === 'warn') {
-      const lines = [];
-      const turned = p.cheekRatio > 1.25 || Math.abs(p.turn) > 12;
-      const nodded = Math.abs(p.nod) > 12;
-      if (turned) lines.push(p.turnDir ? t('sym.warn.turn.' + p.turnDir) : t('sym.warn.turn.any'));
-      if (nodded) lines.push(t('sym.warn.nod.' + p.nodDir));
-      if (!lines.length) lines.push(t('sym.warn.turn.any'));
-      out.warn = lines;
-    }
+    if (p.corrected) out.note = t('sym.note.comp', { d: deg(Math.max(Math.abs(p.turn), Math.abs(p.nod))) });
     return out;
   }, [a, t, num]);
 
@@ -171,13 +163,7 @@ export default function Symmetry() {
           <>
             <div className="sym-chips">{notices.chips.map((c) => <span key={c} className="pill">{c}</span>)}</div>
             {notices.note && <p className="sym-note" role="status">{notices.note}</p>}
-            {notices.warn && (
-              <div className={'sym-warn' + (a.pose.severe ? ' severe' : '')} role="alert">
-                <b>{t('sym.warn.t')}</b>
-                {notices.warn.map((l) => <p key={l}>{l}</p>)}
-                <p className="muted small">{t('sym.warn.proceed')}</p>
-              </div>
-            )}
+            <QualityCard quality={data.session.quality} numFmt={num} />
             {!a.maskUsable && <p className="sym-warn mask" role="alert">{t('sym.nomask.note')}</p>}
 
             <section className="card sym-card">

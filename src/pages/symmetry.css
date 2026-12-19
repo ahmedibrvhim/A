@@ -159,3 +159,49 @@
   .sym-card { padding: 14px; }
   .sym-loupe { width: 112px; height: 112px; }
 }
+
+/* ════════ v2 additions ════════ */
+/* editor: bitmap layers are CSS-transformed (zoom / pan); vector layers are DPR-sized canvases */
+.sym-mask { opacity: .45; }
+.sym-edits { opacity: .95; }
+.sym-hit { position: absolute; inset: 0; z-index: 2; touch-action: none; cursor: default; }
+.sym-stage:focus-visible { outline: 2px solid #dc143c; outline-offset: 2px; }
+.sym-zoom { position: absolute; right: 8px; bottom: 8px; z-index: 4; display: flex; flex-direction: column; gap: 4px; }
+.sym-zoom button { width: 34px; height: 34px; font-size: 1.1rem; line-height: 1; border-radius: 8px; background: rgba(11,12,15,.82); color: #fff; border: 1px solid #5c0c0c; backdrop-filter: blur(4px); }
+.sym-zoom button:hover { border-color: #dc143c; } .sym-zoom button.dim { opacity: .45; }
+.sym-tool-group.four { grid-template-columns: repeat(4, 1fr); }
+.sym-actions.two .btn { flex: 1 1 calc(50% - 4px); }
+.sw { display: inline-block; width: 18px; height: 0; margin-inline-end: 8px; vertical-align: middle; border-top: 3px solid; }
+.sw-mid { border-color: #ff2d55; } .sw-mmid { border-top-style: dashed; border-color: #a78bfa; } .sw-vec { border-color: #f0b90b; }
+.sw-mask { height: 8px; border: 0; background: rgba(220,20,60,.6); border-radius: 2px; } .sw-edits { height: 8px; border: 0; background: linear-gradient(90deg, #22d3ee 50%, #f0b90b 50%); border-radius: 2px; }
+.sw-pins { width: 10px; height: 10px; border: 2px solid #000; border-radius: 50%; background: #ededf0; }
+.sym-check.sm { padding: 2px 0; font-size: .84rem; }
+.sym-pins, .sym-adv { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--surface-2); }
+.sym-pins summary, .sym-adv summary { cursor: pointer; font-size: .85rem; display: flex; justify-content: space-between; gap: 8px; }
+.sym-pins summary b { color: var(--muted); font-weight: 500; font-size: .78rem; }
+.sym-pin-group { margin-top: 10px; } .sym-pin-group .sym-label { margin-bottom: 2px; }
+.tag { margin-inline-start: 8px; padding: 1px 6px; font-style: normal; font-size: .68rem; border-radius: 3px; background: rgba(167,139,250,.18); color: var(--violet); }
+.tag.warn { background: var(--warn-soft); color: var(--warn); }
+.sym-adv .sym-range { margin-top: 10px; }
+.sym-live .wide { grid-column: 1 / -1; }
+
+/* quality card (separate from the score) */
+.sym-quality { padding: 18px 20px; border-inline-start: 4px solid var(--line-strong); display: flex; flex-direction: column; gap: 12px; }
+.sym-quality.q-good { border-inline-start-color: var(--ok); } .sym-quality.q-moderate { border-inline-start-color: var(--warn); } .sym-quality.q-poor { border-inline-start-color: var(--accent); }
+.sym-q-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sym-q-head .sym-label { margin-bottom: 2px; }
+.sym-q-badge { font-family: 'Cinzel', serif; font-size: 1.25rem; letter-spacing: .06em; }
+.q-good .sym-q-badge { color: var(--ok); } .q-moderate .sym-q-badge { color: var(--warn); } .q-poor .sym-q-badge { color: #ff7a8a; }
+.sym-q-tips { list-style: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--warn-soft); font-size: .92rem; }
+.q-poor .sym-q-tips { background: var(--accent-soft); }
+.sym-q-tips .head { font-weight: 600; } .sym-q-tips li:not(.head) { padding-inline-start: 16px; position: relative; }
+.sym-q-tips li:not(.head)::before { content: '→'; position: absolute; inset-inline-start: 0; color: var(--bone, #c8b89a); }
+[dir='rtl'] .sym-q-tips li:not(.head)::before { content: '←'; }
+.sym-quality summary { cursor: pointer; font-size: .85rem; color: var(--muted); }
+.sym-q-factors { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 22px; margin-top: 12px; }
+.sym-q-factors li { display: grid; grid-template-columns: 10px 1fr auto auto; gap: 8px; align-items: center; font-size: .86rem; }
+.sym-q-factors em { font-style: normal; font-size: .72rem; color: var(--muted); min-width: 4.5em; text-align: end; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); } .dot.moderate { background: var(--warn); } .dot.poor { background: var(--accent); }
+.sym-heur { font-size: .8rem; color: var(--bone, #c8b89a); }
+.sym-formula { display: block; margin-top: 8px; padding: 8px 10px; font-size: .78rem; background: #0e0e12; border: 1px solid var(--line); border-radius: 6px; color: var(--text); white-space: normal; }
+@media (max-width: 760px) { .sym-q-factors { grid-template-columns: 1fr; } }
