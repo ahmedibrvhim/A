@@ -377,3 +377,6 @@
 
 /* flip view: the picture shown mirrored, like a selfie camera */
 .scan-disc canvas.flip { transform: scaleX(-1); }
+
+/* results picture: hide the mouse pointer while it is over the photo (a red crosshair pointer was showing on top of the face) */
+.sym-report-photo .scan, .sym-report-photo .scan * { cursor: none !important; }

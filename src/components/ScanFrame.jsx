@@ -126,14 +126,12 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
         if (onMatch && !matchSent) { matchSent = true; onMatch(ov.match); }
       }
-      // midline: only in the Points and Mask views (Left side, Right side and Inverted show the clean picture)
-      if (view === 'points' || view === 'mask') {
-        const mt = view === 'points' ? Math.min(1, tt * 2.2) : 1;
-        ctx.strokeStyle = 'rgba(220,20,60,.95)'; ctx.lineWidth = 2 * dpr; ctx.setLineDash([]);
-        ctx.shadowColor = 'rgba(220,20,60,.9)'; ctx.shadowBlur = 10 * dpr;
-        ctx.beginPath(); ctx.moveTo(X(m.A), Y(m.A)); ctx.lineTo(X(m.A) + (X(m.B) - X(m.A)) * mt, Y(m.A) + (Y(m.B) - Y(m.A)) * mt); ctx.stroke();
-        ctx.shadowBlur = 0;
-      }
+      // midline (every view)
+      const mt = view === 'points' ? Math.min(1, tt * 2.2) : 1;
+      ctx.strokeStyle = 'rgba(220,20,60,.95)'; ctx.lineWidth = 2 * dpr; ctx.setLineDash([]);
+      ctx.shadowColor = 'rgba(220,20,60,.9)'; ctx.shadowBlur = 10 * dpr;
+      ctx.beginPath(); ctx.moveTo(X(m.A), Y(m.A)); ctx.lineTo(X(m.A) + (X(m.B) - X(m.A)) * mt, Y(m.A) + (Y(m.B) - Y(m.A)) * mt); ctx.stroke();
+      ctx.shadowBlur = 0;
       // pairs (points view only)
       if (view === 'points') pins.forEach((p, i) => {
         const a = Math.max(0, Math.min(1, (tt - 0.25 - (i / pins.length) * 0.6) * 6));
