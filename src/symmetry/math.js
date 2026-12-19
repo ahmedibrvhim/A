@@ -325,28 +325,38 @@ export function searchMaskMidline(mask, valid, W, H, anat, ipd, { clampFrac = 0.
 /*
   The headline midline is fitted through nose bridge / tip / philtrum, so a crooked or tilted nose drags the line with it and then
   looks symmetric against it. The nose region is therefore scored against a SEPARATE face axis that uses no nose points
-  (forehead top 10, glabella 168, chin 152), and it measures two things, both normalised by the inter-ocular distance S:
-    wings  mirror error of three nostril / wing pairs
-    axis   distance of the bridge + tip points from the face axis (x2, so a nose shifted by d scores like a pair that is 2d off)
-  nose = 100 * exp(-k * NOSE_K_BOOST * (0.35 * wings + 0.65 * axis))
+  (forehead top 10, glabella 168, chin 152). Three measurements, all normalised by the inter-ocular distance S:
+    wings    mirror error of the nostril-wing / nostril-rim pairs
+    bridge   distance of the bridge + tip points from the face axis
+    septum   distance of the septum / columella points (2, 94 and the middle of the two inner nostril rims 97+326) from the axis
+  Single-point distances are doubled (a nose shifted by d scores like a mirror pair that is 2d off).
+    err  = 0.20 * wings + 0.30 * bridge + 0.50 * septum
+    nose = 100 * exp(-k * NOSE_K_BOOST * err)
 */
 export const FACE_AXIS_IDS = [10, 168, 152];
-export const NOSE_WING_PAIRS = [[129, 358], [98, 327], [64, 294]];
+export const NOSE_WING_PAIRS = [[129, 358], [98, 327], [64, 294], [97, 326]];
 export const NOSE_AXIS_IDS = [6, 197, 195, 5, 1];
-export const NOSE_K_BOOST = 1.5;                         // the nose is the most visible midline feature: steeper curve than the other regions
+export const NOSE_SEPTUM_IDS = [2, 94];
+export const NOSE_SEPTUM_PAIR = [97, 326];                 // inner nostril rims: their middle is the septum centre
+export const NOSE_K_BOOST = 2;                             // the nose is the most visible midline feature: steeper curve than the other regions
+export const NOSE_WEIGHTS = { wings: 0.2, bridge: 0.3, septum: 0.5 };
 
 export function scoreNose(pts, yTop, yBot, S, k = PIN_K) {
   const axis = fitAnatomicalMidline(pts, yTop, yBot, FACE_AXIS_IDS);
   const norm = Math.max(1, S);
+  const dx = axis.B.x - axis.A.x, dy = axis.B.y - axis.A.y, len = Math.hypot(dx, dy) || 1;
+  const dist = (p) => Math.abs((p.x - axis.A.x) * dy - (p.y - axis.A.y) * dx) / len;
+  const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
   const wing = NOSE_WING_PAIRS.map(([a, b]) => {
     const refl = reflectPoint(pts[a], axis.A, axis.B);
     return Math.hypot(refl.x - pts[b].x, refl.y - pts[b].y) / norm;
   });
-  const dx = axis.B.x - axis.A.x, dy = axis.B.y - axis.A.y, len = Math.hypot(dx, dy) || 1;
-  const off = NOSE_AXIS_IDS.map((i) => (2 * Math.abs((pts[i].x - axis.A.x) * dy - (pts[i].y - axis.A.y) * dx)) / len / norm);
-  const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
-  const wingErr = mean(wing), axisErr = mean(off), err = 0.35 * wingErr + 0.65 * axisErr;
-  return { score: pinScoreFromError(err, k * NOSE_K_BOOST), err, wingErr, axisErr, axis };
+  const bridge = NOSE_AXIS_IDS.map((i) => (2 * dist(pts[i])) / norm);
+  const rimMid = { x: (pts[NOSE_SEPTUM_PAIR[0]].x + pts[NOSE_SEPTUM_PAIR[1]].x) / 2, y: (pts[NOSE_SEPTUM_PAIR[0]].y + pts[NOSE_SEPTUM_PAIR[1]].y) / 2 };
+  const septum = [...NOSE_SEPTUM_IDS.map((i) => pts[i]), rimMid].map((p) => (2 * dist(p)) / norm);
+  const wingErr = mean(wing), bridgeErr = mean(bridge), septumErr = mean(septum);
+  const err = NOSE_WEIGHTS.wings * wingErr + NOSE_WEIGHTS.bridge * bridgeErr + NOSE_WEIGHTS.septum * septumErr;
+  return { score: pinScoreFromError(err, k * NOSE_K_BOOST), err, wingErr, bridgeErr, septumErr, axis };
 }
 
 // ───────────────────────── total ─────────────────────────
