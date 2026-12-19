@@ -16,6 +16,10 @@ function grayOf(canvas, W, H) {
   return g;
 }
 
+// How much of the nose change reaches the headline number. The old total only counted the nose through one wing pair
+// (about 1/13 of the pin average), so the better nose score is added on top: total += NOSE_TOTAL_WEIGHT * (new nose - old nose).
+export const NOSE_TOTAL_WEIGHT = 0.2;
+
 export function scoreFace(a, s) {
   const pins = s.pins.map((p) => ({ ...p }));
   const pinRes = scorePins(pins, s.mid.A, s.mid.B, s.compDefault);
@@ -30,7 +34,8 @@ export function scoreFace(a, s) {
   // nose: (1) landmarks against a face axis that does not pass through the nose (bridge / tip / septum can't hide), and
   // (2) the real pixels, left half vs mirrored right half, because the face mesh smooths a crooked nose towards a symmetric one.
   const noseOn = pins.find((p) => p.region === 'nose' && p.enabled !== false);
-  let nosePix = null;
+  let nosePix = null, total = res.total;
+  const noseOld = regions.nose;
   if (noseOn && a.lm) {
     const pts = s.compDefault && a.unrot ? a.unrot : a.lm;
     const nose = scoreNose(pts, s.mid.A.y, s.mid.B.y, pinRes.S, res.k);
@@ -44,5 +49,8 @@ export function scoreFace(a, s) {
     } catch (e) { nosePix = null; }
     if (nosePix) regions.nose = (1 - NOSE_PIXEL_WEIGHT) * nose.score + NOSE_PIXEL_WEIGHT * nosePix.score;
   }
-  return { total: res.total, regions, nosePix, iou, coverage, meanErr: res.meanErr, k: res.k, basis: res.basis, per: res.per };
+  if (total != null && noseOld != null && regions.nose != null) {
+    total = Math.max(0, Math.min(100, total + NOSE_TOTAL_WEIGHT * (regions.nose - noseOld)));
+  }
+  return { total, regions, nosePix, iou, coverage, meanErr: res.meanErr, k: res.k, basis: res.basis, per: res.per };
 }
