@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLang } from '../i18n/LangContext.jsx';
-import { PIN_K, REGIONS, maskBBox, maskSymmetry, reflectPoint, searchMaskMidline } from '../symmetry/math.js';
-import { scoreFace } from '../symmetry/score.js';
-import { buildReliability } from '../symmetry/reliability.js';
+import { PIN_K, REGIONS, combine, maskBBox, maskSymmetry, reflectPoint, scorePins, searchMaskMidline } from '../symmetry/math.js';
 import { MASK_CLAMP_FRAC } from '../symmetry/session.js';
 
 /*
@@ -44,8 +42,6 @@ const Ic = ({ d }) => (
   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{I[d]}</svg>
 );
 
-const AXIS_COLORS = { eyes: '#4cc9f0', brows: '#f72585', nose: '#2ecc71', mouth: '#f0b429', cheeks: '#ff8c42', jaw: '#b5e48c', chin: '#ededf0' };
-
 export default function SymmetryEditor({ analysis, session, onChange }) {
   const { t, lang } = useLang();
   const W = analysis.width, H = analysis.height;
@@ -56,9 +52,9 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
 
   const [tool, setTool] = useState('move');
   const [brush, setBrush] = useState(() => Math.round(clamp(W * 0.035, 8, 60)));
-  const [layers, setLayers] = useState({ mask: true, edits: true, mid: true, mmid: true, vec: true, pins: true, axes: true });
+  const [layers, setLayers] = useState({ mask: true, edits: true, mid: true, mmid: true, vec: true, pins: true });
   const [comp, setComp] = useState(session.compDefault);
-  const [useOpt, setUseOpt] = useState(false);      // off by default so editor and scanner give the same score
+  const [useOpt, setUseOpt] = useState(true);
   const [k, setK] = useState(PIN_K);
   const [hist, setHist] = useState({ u: false, r: false });
   const [active, setActive] = useState(() => session.pins.map((p) => p.enabled));
@@ -178,12 +174,6 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
     };
     const drawMid = () => {
       const [ctx, k1] = begin('mid'); const { A, B } = st.mid;
-      if (st.layers.axes && st.axisFor) for (const [reg, color] of Object.entries(AXIS_COLORS)) {   // short dashed segments, each at its own region's height
-        const x = st.axisFor(reg), ys = st.pins.filter((p) => p.region === reg && p.enabled).flatMap((p) => [p.l.y, p.r.y]);
-        if (!x || !ys.length) continue;
-        const at = (y) => x.A.x + ((x.B.x - x.A.x) * (y - x.A.y)) / ((x.B.y - x.A.y) || 1), y0 = Math.min(...ys) - 0.1 * session.ipd, y1 = Math.max(...ys) + 0.1 * session.ipd;
-        ctx.save(); ctx.setLineDash([4 * k1, 3 * k1]); ctx.strokeStyle = color; ctx.lineWidth = 2 * k1; ctx.beginPath(); ctx.moveTo(at(y0), y0); ctx.lineTo(at(y1), y1); ctx.stroke(); ctx.restore();
-      }
       if (st.layers.mid) {
         ctx.save(); ctx.shadowColor = 'rgba(220,20,60,.9)'; ctx.shadowBlur = 8 * k1 * st.s0 * st.view.z;
         ctx.strokeStyle = '#ff2d55'; ctx.lineWidth = 1.8 * k1; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); ctx.restore();
@@ -206,8 +196,7 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
       if (!st.layers.vec) return;
       for (const p of st.pins) {
         if (!p.enabled) continue;
-        const ax = st.axisFor(p.region); if (!ax) continue;
-        const g = reflectPoint(p.l, ax.A, ax.B);
+        const g = reflectPoint(p.l, st.mid.A, st.mid.B);
         ctx.strokeStyle = '#f0b90b'; ctx.lineWidth = 2 * k1; ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(p.r.x, p.r.y); ctx.stroke();
         ctx.strokeStyle = 'rgba(237,237,240,.9)'; ctx.lineWidth = 1.4 * k1; ctx.setLineDash([3 * k1, 3 * k1]);
         ctx.beginPath(); ctx.arc(g.x, g.y, 4.5 * k1, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
@@ -262,27 +251,14 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
         st.minfo = maskSymmetry(st.mask, st.valid, W, H, A, B, { bbox: st.bbox, stride: st.drag ? 2 : 1 });
         st.iou = st.minfo.iou; st.dMask = st.dMid = false;
       }
+      const pinRes = scorePins(st.pins, st.mid.A, st.mid.B, st.comp, st.k);
       const usable = st.count > W * H * 0.01 && st.iou != null;
-      const res = scoreFace(analysis, session, { pins: st.pins, mid: st.mid, comp: st.comp, k: st.k, iou: usable ? st.iou : null });
-      st.axisFor = res.axisFor;
-      res.vecs = st.pins.filter((p) => p.enabled && res.axisFor(p.region)).map((p) => { const x = res.axisFor(p.region); return { id: p.id, region: p.region, l: p.l, r: p.r, refl: reflectPoint(p.l, x.A, x.B) }; });
-      // reliability is heavier: refresh when nothing is being dragged, and only if the inputs changed (covers undo / redo / reset)
-      const key = JSON.stringify([st.pins.map((p) => [p.l, p.r, p.enabled]), st.mid, st.comp]);
-      if (!st.drag && (key !== st.relKey || st.mask !== st.relMask)) {
-        const same = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
-        const maskEdited = !same(st.mask, filtered);
-        const manual = maskEdited || st.mid.A.x !== session.mid.A.x || st.mid.B.x !== session.mid.B.x
-          || st.pins.some((p, i) => p.l.x !== session.pins[i].l.x || p.l.y !== session.pins[i].l.y || p.r.x !== session.pins[i].r.x || p.r.y !== session.pins[i].r.y || p.enabled !== session.pins[i].enabled);
-        const rel = buildReliability(analysis, { lm: res.lm, mid: st.mid, autoMid: session.mid, mask: st.mask, valid: st.valid, maskEdited, manual, axisFor: res.axisFor });
-        st.relKey = key; st.relMask = st.mask; st.quality = rel.quality;
-      }
-      res.quality = st.quality;
-      // current editor state, so the page overlay draws exactly what was scored
-      res.state = { pins: st.pins.map((p) => ({ ...p, l: pt(p.l), r: pt(p.r) })), mid: { A: pt(st.mid.A), B: pt(st.mid.B) }, mask: st.mask, valid: st.valid, maskUsable: usable };
+      const res = combine(pinRes, usable ? st.iou : null);
+      res.vecs = st.pins.filter((p) => p.enabled).map((p) => ({ id: p.id, region: p.region, l: p.l, r: p.r, refl: reflectPoint(p.l, st.mid.A, st.mid.B) }));
       const [mA, mB] = maskLine();
       res.mid = { A: pt(st.mid.A), B: pt(st.mid.B) }; res.midMask = { A: mA, B: mB };
       res.dx = st.dx; res.useOpt = st.useOpt; res.limit = limit; res.comp = st.comp; res.maskUsable = usable;
-      res.maskInfo = st.minfo; res.enabledPins = res.activeCount;
+      res.maskInfo = st.minfo; res.enabledPins = pinRes.activeCount;
       drawMid(); drawVec(); drawPins(); drawLoupe(); emit(res);
     };
     st.schedule = () => { if (!st.raf) st.raf = requestAnimationFrame(frame); };
@@ -323,7 +299,7 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
     };
     const startPinch = () => {
       const [a, b] = [...st.ptrs.values()];
-      st.drag = null; st.relKey = null; st.schedule(); st.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: st.view.z, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, tx: st.view.tx, ty: st.view.ty };
+      st.drag = null; st.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: st.view.z, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, tx: st.view.tx, ty: st.view.ty };
     };
 
     st.onDown = (e) => {
@@ -384,7 +360,7 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
       try { hit.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       if (st.ptrs.size < 2) st.pinch = null;
       if (!st.drag) return;
-      st.drag = null; st.relKey = null; st.schedule(); st.dMask = true; hit.style.cursor = st.tool === 'pan' ? 'grab' : st.tool === 'move' ? 'default' : 'none';
+      st.drag = null; st.dMask = true; hit.style.cursor = st.tool === 'pan' ? 'grab' : st.tool === 'move' ? 'default' : 'none';
       st.schedule();
       setTimeout(() => { if (st.snap) { onChangeRef.current(st.snap); setLive({ mask: st.snap.maskScore, pins: st.snap.pinsScore, dx: st.snap.dx }); } }, 120);   // exact full-resolution numbers
     };
@@ -407,7 +383,7 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
     st.resetFn = () => {
       st.mask = Uint8Array.from(filtered); st.valid = Uint8Array.from(valid0); st.pins = clonePins(session.pins);
       st.mid = { A: pt(session.mid.A), B: pt(session.mid.B) }; st.dx = session.maskDx; st.past = []; st.future = [];
-      setComp(session.compDefault); setUseOpt(false); setK(PIN_K); syncUi(); paintAll(); st.dMid = true; st.zoomFit();
+      setComp(session.compDefault); setUseOpt(true); setK(PIN_K); syncUi(); paintAll(); st.dMid = true; st.zoomFit();
     };
     st.togglePin = (i) => { record(snap()); st.pins[i].enabled = !st.pins[i].enabled; syncUi(); st.schedule(); };
 
@@ -432,20 +408,19 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
   const ev = (name) => (e) => S.current && S.current[name](e);
   const toggle = (key) => setLayers((l) => ({ ...l, [key]: !l[key] }));
   const act = (name) => () => S.current && S.current[name]();
-  const layerList = [['mask', 'sym.layer.mask'], ['edits', 'sym.layer.edits'], ['mid', 'sym.layer.mid'], ['mmid', 'sym.layer.midmask'], ['pins', 'sym.layer.pins'], ['vec', 'sym.layer.vec'], ['axes', 'sym.layer.axes']];
+  const layerList = [['mask', 'sym.layer.mask'], ['edits', 'sym.layer.edits'], ['mid', 'sym.layer.mid'], ['mmid', 'sym.layer.midmask'], ['pins', 'sym.layer.pins'], ['vec', 'sym.layer.vec']];
   const bitmapStyle = { position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', pointerEvents: 'none' };
   const setRef = (n) => (el) => { if (el) cv.current[n] = el; };
   const issueIds = new Set(session.issues.map((x) => x.id));
 
   return (
-    <>
     <div className="sym-editor">
       <div className="sym-stage-col">
         <div className="sym-stage" ref={stageRef} tabIndex={0} onKeyDown={ev('onKey')} style={{ aspectRatio: `${W} / ${H}`, maxWidth: `min(100%, calc(72vh * ${W / H}))` }}>
           <canvas ref={setRef('base')} style={bitmapStyle} />
           <canvas ref={setRef('mask')} className="sym-mask" style={{ ...bitmapStyle, display: layers.mask ? 'block' : 'none' }} />
           <canvas ref={setRef('edits')} className="sym-edits" style={{ ...bitmapStyle, display: layers.edits ? 'block' : 'none' }} />
-          <canvas ref={setRef('mid')} className="sym-cv" style={{ display: layers.mid || layers.axes ? 'block' : 'none' }} />
+          <canvas ref={setRef('mid')} className="sym-cv" style={{ display: layers.mid ? 'block' : 'none' }} />
           <canvas ref={setRef('mmid')} className="sym-cv" style={{ display: layers.mmid && useOpt ? 'block' : 'none' }} />
           <canvas ref={setRef('vec')} className="sym-cv" style={{ display: layers.vec ? 'block' : 'none' }} />
           <canvas ref={setRef('pins')} className="sym-cv" style={{ display: layers.pins || tool === 'brush' || tool === 'erase' ? 'block' : 'none' }} />
@@ -483,7 +458,6 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
 
         <div className="sym-layers">
           <span className="sym-label">{t('sym.layers')}</span>
-          {layers.axes && <p className="sym-axis-key">{Object.entries(AXIS_COLORS).map(([r, c]) => <span key={r} style={{ color: c }}>┆ {t('sym.reg.' + r)}</span>)}</p>}
           {layerList.map(([key, label]) => (
             <label key={key} className="sym-check"><input type="checkbox" checked={layers[key]} onChange={() => toggle(key)} /><span><i className={'sw sw-' + key} aria-hidden="true" />{t(label)}</span></label>
           ))}
@@ -529,6 +503,5 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
         </div>
       </aside>
     </div>
-    </>
   );
 }

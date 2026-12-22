@@ -12,9 +12,8 @@
     anatomical  least-squares line through glabella, nose bridge, nose tip, philtrum, chin   (primary; used for pin reflection)
     mask        the anatomical line shifted sideways by dx, |dx| <= 0.10 * IPD, chosen by a regularised subpixel IoU search
 */
-import { ANCHORS, PAIRS, REGIONS, searchMaskMidline } from './math.js';
-import { buildReliability } from './reliability.js';
-import { robustMidline } from './reference.js';
+import { ANCHORS, PAIRS, REGIONS, fitAnatomicalMidline, searchMaskMidline } from './math.js';
+import { assessQuality, lightingBalance } from './quality.js';
 
 export const MASK_CLAMP_FRAC = 0.1;
 
@@ -37,15 +36,18 @@ export function createSession(a) {
   // ── anatomical midline ──
   const faceTop = lm[ANCHORS.top].y, faceBot = lm[ANCHORS.chin].y, fh = Math.max(1, faceBot - faceTop);
   const yTop = Math.max(0, faceTop - fh * 0.04), yBot = Math.min(H, faceBot + fh * 0.03);
-  const eyeX = (lm[33].x + lm[263].x) / 2;   // last resort: vertical line, marked fully uncertain
-  const mid = robustMidline(lm, yTop, yBot) || { A: { x: eyeX, y: yTop }, B: { x: eyeX, y: yBot }, uncertainty: 1 };
+  const mid = fitAnatomicalMidline(lm, yTop, yBot);
 
   // ── mask midline (constrained, regularised) ──
   const filtered = a.confidenceFilteredMask;
   const fit = a.maskUsable ? searchMaskMidline(filtered, a.validity, W, H, mid, ipd, { clampFrac: MASK_CLAMP_FRAC, lambda: 0.03 }) : { dx: 0, found: false, limit: MASK_CLAMP_FRAC * ipd };
 
-  // ── reliability (separate from the score); same function the editor uses after edits ──
-  const { quality, lighting } = buildReliability(a, { lm, mid, mask: filtered, valid: a.validity, axisFor: (r) => robustMidline(lm, yTop, yBot, r) });
+  // ── quality gate (separate from the score) ──
+  const lighting = a.maskUsable ? lightingBalance(a.canvas, filtered, mid.A, mid.B) : { unevenness: null, brighter: null };
+  const quality = assessQuality({
+    pose: a.pose, poseReliable: a.poseReliable, rollCheck: a.rollCheck, ipdOrig: a.ipdOrig, maskUsable: a.maskUsable, maskConfidence: a.maskConfidence,
+    landmarksInMask: a.landmarksInMask, lighting, drift: a.drift,
+  });
 
   // ── crop box for the result panels ──
   let x0 = W, y0 = H, x1 = 0, y1 = 0;

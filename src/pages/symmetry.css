@@ -381,12 +381,3 @@
 /* results picture: the four red ring ticks are placed with calc(var(--sz) / -2), but here --sz is a percentage that resolves against the tick itself,
    so all four collapse onto the centre of the face and draw a red "+". The ring already has its own border, so the ticks are simply not shown here. */
 .sym-report-photo .scan-tick { display: none; }
-
-.sym-adv { margin-top: 1rem; min-width: 0; }
-.sym-adv > summary { cursor: pointer; padding: .8rem 0; font-weight: 700; }
-.sym-regions { list-style: none; padding: 0; display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
-.sym-regions li { display: grid; gap: .2rem; }
-.sym-regions .score { margin-inline-start: .6rem; }
-.sym-regions small { opacity: .75; }
-.sym-axis-key { display: flex; flex-wrap: wrap; gap: .5rem; font-size: .8rem; }
-.sym-edited { text-align: center; font-size: .9rem; color: #f0b429; }
