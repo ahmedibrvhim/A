@@ -215,6 +215,8 @@ function SymmetryTool() {
   const stepNo = tl < 0 ? -1 : tl < TL.human ? 0 : tl < TL.level ? 1 : tl < TL.mask ? 2 : tl < TL.mid ? 3 : 4;
   let stepKey = stepNo >= 0 ? STEPS[stepNo] : stage || 'models';
   if (stepKey === 'models' && (mdl.phase === 'download' || mdl.phase === 'init')) stepKey += mdl.phase === 'download' ? '.dl' : '.init';
+  // real download progress of the scanner files (the pipeline reports the download as the first 90% of loading)
+  const dlPct = stepKey === 'models.dl' ? Math.min(100, Math.round((mdl.fraction / 0.9) * 100)) : null;
   const rows = useMemo(() => (res ? ORDER.filter((r) => res.regions[r] != null).map((r) => ({ r, v: res.regions[r] })) : []), [res]);
 
   return (
@@ -306,7 +308,7 @@ function SymmetryTool() {
           <section className="sym-scanner" aria-live="polite">
             <ScanFrame mode="scan" src={src} pct={pct} tl={tl} scan={scan} label={t('sym.scan.alt')} />
             <div className="sym-scan-status">
-              <b key={stepKey}>{t('sym.stage.' + stepKey)}</b>
+              <b key={stepKey}>{t('sym.stage.' + stepKey)}{dlPct != null && <span className="sym-dl" dir="ltr"> {dlPct.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}%</span>}</b>
               <ol className="sym-dots" aria-hidden="true">
                 {STEPS.map((k, i) => <li key={k} className={i < stepNo ? 'done' : i === stepNo ? 'now' : ''} />)}
               </ol>
