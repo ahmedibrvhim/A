@@ -13,15 +13,15 @@ export default function QualityCard({ quality, numFmt }) {
     if (f.id === 'turn' || f.id === 'nod' || f.id === 'roll') return numFmt(v, 1) + '°';
     if (f.id === 'mask' || f.id === 'landmarks') return numFmt(v * 100, 0) + '%';
     if (f.id === 'res') return numFmt(v, 0) + ' px';
-    if (f.id === 'light' || f.id === 'drift' || f.id === 'axis') return numFmt(v * 100, 1) + '%';
-    return numFmt(v, 0);
+    if (f.id === 'light' || f.id === 'drift') return numFmt(v * 100, 1) + '%';
+    return String(v);
   };
   const tips = quality.tips;
   return (
     <section className={'card sym-quality q-' + quality.tier} aria-label={t('sym.q.title')}>
       <div className="sym-q-head">
         <div><span className="sym-label">{t('sym.q.title')}</span><b className="sym-q-badge">{t('sym.q.' + quality.tier)}</b></div>
-        <span className="muted small">{t(quality.manual ? 'sym.q.manual' : 'sym.q.note')}</span>
+        <span className="muted small">{t('sym.q.note')}</span>
       </div>
       {tips.length > 0 && (
         <ul className="sym-q-tips" role={quality.tier === 'poor' ? 'alert' : 'status'}>
@@ -36,13 +36,6 @@ export default function QualityCard({ quality, numFmt }) {
             <li key={f.id}><span className={'dot ' + f.tier} aria-hidden="true" /><span>{t('sym.qf.' + f.id)}</span><b dir="ltr">{val(f)}</b><em>{t('sym.q.' + f.tier)}</em></li>
           ))}
         </ul>
-        {quality.regions && (
-          <ul className="sym-q-factors">
-            {quality.regions.map((r) => (
-              <li key={r.id} title={r.reasons.map((x) => t(x === 'coverage' ? 'sym.qf.coverage' : 'sym.qf.' + x)).join(', ')}><span className={'dot ' + r.tier} aria-hidden="true" /><span>{t('sym.qr.' + r.id)}</span><b dir="ltr">{r.deviation == null ? '' : numFmt(r.deviation * 100, 1) + '%'}</b><em>{t('sym.q.' + r.tier)}</em></li>
-            ))}
-          </ul>
-        )}
       </details>
     </section>
   );

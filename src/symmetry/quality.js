@@ -59,9 +59,6 @@ export function assessQuality(i) {
   add('res', i.ipdOrig >= 120 ? 'good' : i.ipdOrig >= 70 ? 'moderate' : 'poor', i.ipdOrig);
   if (i.lighting && i.lighting.unevenness != null) add('light', band(i.lighting.unevenness, 0.15, 0.3), i.lighting.unevenness);
   if (i.drift != null) add('drift', band(i.drift, 0.02, 0.05), i.drift);
-  if (i.axisUncertainty != null) add('axis', band(i.axisUncertainty, 0.02, 0.04), i.axisUncertainty);
-  if (i.expression) add('expr', i.expression.flags.length ? 'moderate' : 'good', i.expression.flags.length);
-  if (i.sharp != null) add('blur', i.sharp >= 40 ? 'good' : i.sharp >= 15 ? 'moderate' : 'poor', i.sharp);
   let tier = 'good';
   for (const x of f) tier = worse(tier, x.tier);
 
@@ -75,9 +72,6 @@ export function assessQuality(i) {
     if (x.id === 'mask' || x.id === 'landmarks') tip('sym.tip.mask', x.tier);
     if (x.id === 'res') tip('sym.tip.res', x.tier);
     if (x.id === 'light') tip('sym.tip.light.' + i.lighting.brighter, x.tier);
-    if (x.id === 'axis') tip('sym.tip.axis', x.tier);
-    if (x.id === 'expr') tip('sym.tip.expr', x.tier);
-    if (x.id === 'blur') tip('sym.tip.blur', x.tier);
     if (x.id === 'drift') tip('sym.tip.drift', x.tier);
   }
   return { tier, tierRank: RANK[tier], factors: f, tips: tips.filter((t, k) => tips.findIndex((u) => u.key === t.key) === k) };
