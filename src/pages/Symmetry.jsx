@@ -8,6 +8,7 @@ import { analyzeFile, loadModels, subscribeModelProgress } from '../symmetry/pip
 import { createSession } from '../symmetry/session.js';
 import { scoreFace } from '../symmetry/score.js';
 import { tierOf } from '../symmetry/math.js';
+import { FEATURES } from '../symmetry/features.js';
 import './symmetry.css';
 
 /*
@@ -37,7 +38,6 @@ function SymmetryTool() {
   const [phase, setPhase] = useState('guide');            // guide | idle | busy | error | ready
   const [scan, setScan] = useState({ face: null, level: null, mask: null, plan: null });   // what the pipeline found, animated by the scanner
   const [tl, setTl] = useState(-1);                       // scan timeline 0..1 (-1 = face not found yet)
-  const [match, setMatch] = useState(null);               // mask outline match % (mask view)
   const [zoomGuide, setZoomGuide] = useState(false);
   const [stage, setStage] = useState(null);
   const [pct, setPct] = useState(0);
@@ -170,7 +170,7 @@ function SymmetryTool() {
   async function handleFile(file) {
     if (!file) return;
     const id = ++run.current;
-    setErrCode(null); setData(null); setRevealed(false); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); setMatch(null); done.current = false; finish.current = null; setPct(0); setView('points');
+    setErrCode(null); setData(null); setRevealed(false); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); done.current = false; finish.current = null; setPct(0); setView('points');
     setSrc(URL.createObjectURL(file));
     setPhase('busy'); setStage('models');
     try {
@@ -323,7 +323,7 @@ function SymmetryTool() {
           <section className="sym-report" ref={reportRef}>
             <div className="sym-report-grid">
               <div className="sym-report-photo">
-                <ScanFrame mode="done" view={view} onMatch={setMatch} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
+                <ScanFrame mode="done" view={view} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
                 <div className="sym-views" role="group" aria-label={t('sym.view.title')}>
                   {['points', 'mask', 'left', 'right', 'flip'].filter((v) => v !== 'mask' || data.analysis.maskUsable).map((v) => {
                     // the invert button holds two pictures: each press switches between inverted and original
@@ -337,11 +337,9 @@ function SymmetryTool() {
                 </div>
                 <p className="muted small sym-view-cap" aria-live="polite">{t('sym.view.cap.' + view)}</p>
                 {view === 'mask' && (
-                  <ul className="sym-legend" aria-label={t('sym.legend.title')}>
-                    <li><i className="lg-line" />{t('sym.legend.outline')}</li>
-                    <li><i className="lg-dash" />{t('sym.legend.mirror')}</li>
-                    <li><i className="lg-hatch" />{t('sym.legend.extra')}</li>
-                    {match != null && <li className="lg-match"><b dir="ltr">{num(match, 0)}%</b>{t('sym.legend.match')}</li>}
+                  <ul className="sym-parts" aria-label={t('sym.legend.title')}>
+                    <li><i style={{ background: '#fff' }} />{t('sym.legend.head')}</li>
+                    {FEATURES.map((f) => <li key={f.id}><i style={{ background: f.color }} />{regionLabel(f.id)}</li>)}
                   </ul>
                 )}
               </div>

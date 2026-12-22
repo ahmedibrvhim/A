@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { drawHalfComposite, maskSymmetryOverlay, padCanvas } from '../symmetry/composite.js';
+import { drawHalfComposite, padCanvas } from '../symmetry/composite.js';
+import { FACE_OVAL, FEATURES } from '../symmetry/features.js';
 
 /*
   Circular scanner frame.
@@ -11,9 +12,9 @@ import { drawHalfComposite, maskSymmetryOverlay, padCanvas } from '../symmetry/c
                    0.60  the face outline (segmentation mask) is traced
                    0.80  the midline is drawn and every mirror pair is linked
                  The photo first fits the circle, then glides so the FACE fills it (`scan.face`), 
-    mode="done"  points (midline + joined coloured points) / mask / left / right / flip (plain mirrored photo), same framing as the scan. Outside the photo repeats the
+    mode="done"  points (midline + joined coloured points) / mask (head + feature outlines) / left / right / flip (plain mirrored photo), same framing as the scan. Outside the photo repeats the
                  nearest edge pixel (never black).
-  props: src (object URL), pct, tl, scan {face, level, mask, plan}, onMatch, analysis + session + regions (done), colorOf, view
+  props: src (object URL), pct, tl, scan {face, level, mask, plan}, analysis + session + regions (done), colorOf, view
 */
 const ORDER = ['brows', 'eyes', 'nose', 'cheeks', 'mouth', 'jaw', 'chin'];
 export const TL = { human: 0.18, level: 0.34, mask: 0.6, mid: 0.8 };
@@ -60,6 +61,43 @@ function EdgeFill({ url }) {
 }
 
 const f1 = (v) => Math.round(v * 10) / 10;
+
+// smooth closed curve through the points (Catmull-Rom), points as [x, y] canvas pixels
+function smoothPath(pts) {
+  const p = new Path2D(), n = pts.length;
+  p.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 0; i < n; i++) {
+    const a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n], d = pts[(i + 2) % n];
+    p.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]);
+  }
+  p.closePath();
+  return p;
+}
+
+// mask view: the head is outlined first, then every scored feature in its own colour, one after another (tt = 0..1)
+function drawSegments(ctx, analysis, X, Y, tt, dpr) {
+  const lm = analysis.lm, at = (i) => [X(lm[i]), Y(lm[i])];
+  const trace = (pts, part, color, width) => {                    // outline drawn progressively
+    if (part <= 0) return;
+    const n = Math.max(2, Math.ceil(pts.length * part));
+    ctx.strokeStyle = color; ctx.lineWidth = width * dpr; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath(); pts.slice(0, n).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+    if (part >= 1) ctx.closePath();
+    ctx.stroke();
+  };
+  const head = analysis.headOutline ? analysis.headOutline.map(([x, y]) => [X({ x }), Y({ y })]) : FACE_OVAL.map(at);
+  trace(head, Math.min(1, tt / 0.35), '#ffffff', 1.8);
+  FEATURES.forEach((f, i) => {
+    const a = Math.max(0, Math.min(1, (tt - 0.35 - i * 0.085) / 0.14));
+    if (!a) return;
+    for (const loop of f.loops) {
+      const path = smoothPath(loop.map(at));
+      ctx.globalAlpha = a * 0.3; ctx.fillStyle = f.color; ctx.fill(path);
+      ctx.globalAlpha = a; ctx.strokeStyle = f.color; ctx.lineWidth = 1.6 * dpr; ctx.stroke(path);
+    }
+    ctx.globalAlpha = 1;
+  });
+}
 
 // vector layers of one world (coordinates are pixels of that world's photo)
 function Layers({ world, info, late, tl, scan }) {
@@ -110,7 +148,7 @@ function faceBox(lm, W, H) {
   return { cx: (x0 + x1) / 2 / W, cy: (y0 + y1) / 2 / H, w: (x1 - x0) / W, h: (y1 - y0) / H };
 }
 
-export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, onMatch, analysis, session, regions, colorOf, label, view = 'points' }) {
+export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, analysis, session, regions, colorOf, label, view = 'points' }) {
   const cv = useRef(null);
   const padRef = useRef(null);
   const [nat, setNat] = useState(null);
@@ -132,8 +170,8 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
 
     const pins = session.pins.filter((p) => p.enabled);
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let raf = 0, matchSent = false;
-    const t0 = performance.now(), DUR = reduce || view !== 'points' ? 1 : 1500;
+    let raf = 0;
+    const t0 = performance.now(), DUR = reduce ? 1 : view === 'points' ? 1500 : view === 'mask' ? 2600 : 1;
     const draw = (tt) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
@@ -145,13 +183,9 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
       else if (view === 'right') drawHalfComposite(ctx, padded, m, -1, P);
       else ctx.drawImage(padded, -P, -P);
       ctx.restore();
-      if (view === 'mask' && analysis.maskUsable) {
-        ctx.fillStyle = 'rgba(6,6,8,.62)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        const n = Math.min(720, canvas.width), off = document.createElement('canvas'); off.width = n; off.height = n;
-        const ov = maskSymmetryOverlay(analysis.confidenceFilteredMask, analysis.validity, W, H, m, x0, y0, side, n);
-        off.getContext('2d').putImageData(ov.image, 0, 0);
-        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
-        if (onMatch && !matchSent) { matchSent = true; onMatch(ov.match); }
+      if (view === 'mask') {
+        ctx.fillStyle = 'rgba(6,6,8,.38)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        drawSegments(ctx, analysis, (p) => X(p), (p) => Y(p), tt, dpr);
       }
       // points view only: each pair joined by one unbroken line, the midline over it, then the points
       if (view === 'points') {
@@ -182,7 +216,7 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
     const step = (now) => { const tt = Math.min(1, (now - t0) / DUR); draw(tt); if (tt < 1) raf = requestAnimationFrame(step); };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [mode, analysis, session, regions, colorOf, view, onMatch]);
+  }, [mode, analysis, session, regions, colorOf, view]);
 
   // ── scan mode: worlds = photo + its vector layers, placed so the face fills the disc ──
   let w0 = null, w1 = null, fr0 = null, fr1 = null, info0 = null, info1 = null;

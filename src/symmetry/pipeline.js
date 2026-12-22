@@ -15,6 +15,7 @@
 
   @mediapipe/tasks-vision is loaded lazily (dynamic import). Nothing in the editor ever calls this file again: edits only recompute maths.
 */
+import { headOutline } from './headmask.js';
 import { humanCheck } from './human.js';
 import {
   ANCHORS, cheekNoseRatio, eulerFromMatrix, makeRotation, poseFromAngles, rollCrossCheck, rollFromEyes, rotationFromMatrix, unrotate3D,
@@ -374,7 +375,9 @@ export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) 
   let seg = null;
   try { seg = segmentFace(segmenter, canvas, lm[ANCHORS.nose]); } catch (e) { seg = null; }
   const usable = !!seg && seg.count > W * H * 0.01;
-  if (usable) { try { onEvent({ type: 'mask', w: W, h: H, outline: maskOutline(seg.confidenceFilteredMask, W, H) }); } catch (e) { /* cosmetic only */ } }
+  let head = null;                                                   // sharp hair + face outline: shown to the person, never scored
+  if (usable) { try { head = headOutline(segmenter, canvas, lm, cleanMask); } catch (e) { head = null; } }
+  if (usable) { try { onEvent({ type: 'mask', w: W, h: H, outline: head || maskOutline(seg.confidenceFilteredMask, W, H) }); } catch (e) { /* cosmetic only */ } }
   const lim = usable ? landmarksInMask(lm, seg.confidenceFilteredMask, W, H, ipd) : 0;
   const human = humanCheck(lm, W, H, { faces: first.faces, landmarksInMask: lim, maskUsable: usable });
   if (!human.human) throw new SymmetryError(human.reason);
@@ -391,7 +394,7 @@ export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) 
     faceProb: seg ? seg.faceProb : null,
     maskConfidence: usable ? seg.maskConfidence : 0, maskUsable: usable,
     segInfo: seg ? { faceClass: seg.faceClass, labelsOk: seg.labelsOk, hasConfidence: seg.hasConfidence } : null,
-    landmarksInMask: lim, human,
+    landmarksInMask: lim, human, headOutline: head,
     rollApplied: rotateBy,
   };
 }
