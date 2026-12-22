@@ -133,7 +133,11 @@ export default function SkullOracle({ title = '', body = '', score = null, mood 
   useEffect(() => {
     if (!title && !body) { setN(0); setOpen(false); return undefined; }
     setOpen(true);
-    if (reducedMotion()) { setN(full.length); return undefined; }
+    if (reducedMotion()) {
+      setN(full.length);
+      const h = setTimeout(() => doneRef.current && doneRef.current(), 1500);
+      return () => clearTimeout(h);
+    }
     let i = 0, pause = 0;
     setN(0); setSpeaking(true);
     const per = Math.max(1, Math.ceil(full.length / 240));
@@ -168,7 +172,7 @@ export default function SkullOracle({ title = '', body = '', score = null, mood 
   const tN = Math.min(n, T), bN = Math.max(0, n - T - 1);
   return (
     <div className={'oracle' + (speaking ? ' is-speaking' : '') + (open ? ' has-cloud' : '')}>
-      <div className={'skull oracle-skull' + (speaking ? ' is-speaking' : '')}>
+      <div className={'skull oracle-skull' + (speaking ? ' is-speaking' : '')} onClick={() => skip.current && skip.current()}>
         <div className="skull-stage" ref={stageRef}>
           <span className="skull-ring" aria-hidden="true" />
           <span className="skull-wave" aria-hidden="true" />
