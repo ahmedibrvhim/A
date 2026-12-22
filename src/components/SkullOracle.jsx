@@ -75,7 +75,7 @@ function CloudShape({ w, h }) {
 
 const Typed = ({ text, n }) => (<>{text.slice(0, n)}<span className="oracle-hide">{text.slice(n)}</span></>);
 
-export default function SkullOracle({ title = '', body = '', score = null, mood = 'calm', speakKey = 0, busy = false, fmt = (v) => v.toFixed(1), onDone, onTap, tapLabel, delay = 0 }) {
+export default function SkullOracle({ title = '', body = '', score = null, mood = 'calm', speakKey = 0, busy = false, fmt = (v) => v.toFixed(1), onDone, onTap, tapLabel, hint, delay = 0 }) {
   const stageRef = useRef(null), mouthRef = useRef(null), browRef = useRef(null), bodyRef = useRef(null);
   const sheet = useRef(null), brows = useRef(null);
   const jaw = useRef(0), shown = useRef(0), frame = useRef(0), raf = useRef(0), skip = useRef(null);
@@ -186,6 +186,7 @@ export default function SkullOracle({ title = '', body = '', score = null, mood 
           <span className="oracle-puff p1" aria-hidden="true" /><span className="oracle-puff p2" aria-hidden="true" /><span className="oracle-puff p3" aria-hidden="true" />
           <span className="oracle-wisp w1" aria-hidden="true" /><span className="oracle-wisp w2" aria-hidden="true" /><span className="oracle-wisp w3" aria-hidden="true" /><span className="oracle-wisp w4" aria-hidden="true" />
         </div>
+        {hint && <span className="oracle-hint" aria-hidden="true">{hint}</span>}
       </div>
 
       {open && (
