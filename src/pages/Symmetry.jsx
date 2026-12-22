@@ -7,6 +7,7 @@ import ScanFrame, { ORDER, TL } from '../components/ScanFrame.jsx';
 import { analyzeFile, loadModels, subscribeModelProgress } from '../symmetry/pipeline.js';
 import { createSession } from '../symmetry/session.js';
 import { scoreFace } from '../symmetry/score.js';
+import SymmetryDetails from '../components/SymmetryDetails.jsx';
 import { tierOf } from '../symmetry/math.js';
 import './symmetry.css';
 
@@ -34,6 +35,7 @@ function SymmetryTool() {
   const [pct, setPct] = useState(0);
   const [mdl, setMdl] = useState({ phase: 'idle', fraction: 0 });   // real download / start-up progress of the scanner models
   const [errCode, setErrCode] = useState(null);
+  const [snap, setSnap] = useState(null);                 // latest editor output (null until the editor is opened)
   const [src, setSrc] = useState(null);
   const [data, setData] = useState(null);                 // { analysis, session, res }
   const [say, setSay] = useState({ key: 0, title: '', body: '', mood: 'calm' });
@@ -108,7 +110,7 @@ function SymmetryTool() {
   async function handleFile(file) {
     if (!file) return;
     const id = ++run.current;
-    setErrCode(null); setData(null); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); tFace.current = null; setMatch(null); done.current = false; setPct(0); setView('points');
+    setErrCode(null); setData(null); setSnap(null); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); tFace.current = null; setMatch(null); done.current = false; setPct(0); setView('points');
     setSrc(URL.createObjectURL(file));
     setPhase('busy'); setStage('models');
     const t0 = performance.now();
@@ -136,16 +138,24 @@ function SymmetryTool() {
   }
   const onPick = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; handleFile(f); };
   const onDrop = (e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files && e.dataTransfer.files[0]; handleFile(f); };
-  const again = () => { run.current++; setPhase('idle'); setData(null); setSrc(null); };
+  const again = () => { run.current++; setPhase('idle'); setData(null); setSnap(null); setSrc(null); };
   useEffect(() => {
     if (!zoomGuide) return undefined;
     const k = (e) => { if (e.key === 'Escape') setZoomGuide(false); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [zoomGuide]);
 
-  const res = data && data.res;
-  const q = data && data.session.quality;
+  const res = data && (snap || data.res);
+  const q = data && ((snap && snap.quality) || data.session.quality);
   const rows = useMemo(() => (res ? ORDER.filter((r) => res.regions[r] != null).map((r) => ({ r, v: res.regions[r] })) : []), [res]);
+  // one current state for everything on screen: the editor's latest output once it is open, else the original scan
+  const live = useMemo(() => {
+    if (!data) return null;
+    const x = snap && snap.state;
+    if (!x) return { analysis: data.analysis, session: data.session };
+    return { analysis: { ...data.analysis, confidenceFilteredMask: x.mask, validity: x.valid, maskUsable: x.maskUsable }, session: { ...data.session, pins: x.pins, mid: x.mid } };
+  }, [data, snap]);
+  const edited = !!(snap && data && ((snap.quality && snap.quality.manual) || Math.abs(snap.total - data.res.total) > 1e-6));
   const stageIdx = stageAt(tl);
   const lvl = scan.level && Math.abs(scan.level.angle) >= 0.25 ? Math.abs(scan.level.angle) : 0;
 
@@ -241,11 +251,12 @@ function SymmetryTool() {
         {phase === 'ready' && res && (
           <section className="sym-report">
             <p className="sym-human" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{t('sym.human.ok')}</p>
+            {edited && <p className="sym-edited" role="status">{t('sym.edited')}</p>}
             <div className="sym-report-grid">
               <div className="sym-report-photo">
-                <ScanFrame mode="done" view={view} onMatch={setMatch} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
+                <ScanFrame mode="done" view={view} onMatch={setMatch} analysis={live.analysis} session={live.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
                 <div className="sym-views" role="group" aria-label={t('sym.view.title')}>
-                  {['points', 'mask', 'left', 'right', 'flip'].filter((v) => v !== 'mask' || data.analysis.maskUsable).map((v) => (
+                  {['points', 'mask', 'left', 'right', 'flip'].filter((v) => v !== 'mask' || live.analysis.maskUsable).map((v) => (
                     <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{t('sym.view.' + v)}</button>
                   ))}
                 </div>
@@ -277,10 +288,11 @@ function SymmetryTool() {
             {q && (
               <p className={'sym-qline q-' + q.tier} role={q.tier === 'poor' ? 'alert' : 'status'}>
                 <span className="dot" aria-hidden="true" />
-                <b>{t('sym.q.title')}: {t('sym.q.' + q.tier)}</b>
+                <b>{t('sym.q.title')}: {t('sym.rel.' + q.tier)}</b>
                 {q.tips[0] && q.tier !== 'good' && <span> — {t(q.tips[0].key, q.tips[0].params)}</span>}
               </p>
             )}
+            <SymmetryDetails key={data.analysis.canvas.width + ':' + run.current} analysis={data.analysis} session={data.session} current={res} snap={snap} onSnap={setSnap} regionLabel={regionLabel} numFmt={num} />
             <div className="sym-again"><button type="button" className="btn btn-primary" onClick={again}>{t('sym.again')}</button></div>
           </section>
         )}

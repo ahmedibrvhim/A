@@ -88,6 +88,7 @@ function Layers({ world, info, late, tl, scan }) {
 }
 
 export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, onMatch, analysis, session, regions, colorOf, label, view = 'points' }) {
+  const drawn = useRef(null);
   const cv = useRef(null);
   const padRef = useRef(null);
   const [nat, setNat] = useState(null);
@@ -101,7 +102,10 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
     const k = (SIZE * dpr) / side, X = (p) => (p.x - (cx - side / 2)) * k, Y = (p) => (p.y - (cy - side / 2)) * k;
     const pins = session.pins.filter((p) => p.enabled);
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let raf = 0, matchSent = false; const t0 = performance.now(), DUR = reduce || view !== 'points' ? 1 : 1700;
+    // the draw-in plays once per photo and view; redraws caused by edits are immediate (no flicker while dragging)
+    const prev = drawn.current, redraw = !!prev && prev.canvas === analysis.canvas && prev.view === view && prev.session !== session;
+    drawn.current = { canvas: analysis.canvas, view, session };
+    let raf = 0, matchSent = false; const t0 = performance.now(), DUR = redraw || reduce || view !== 'points' ? 1 : 1700;
     // photo grown by an edge-replicated border: a crop that overhangs the photo never shows black
     const P = Math.min(1200, Math.ceil(side / 2));
     if (!padRef.current || padRef.current.src !== analysis.canvas || padRef.current.P !== P) padRef.current = { src: analysis.canvas, P, canvas: padCanvas(analysis.canvas, P) };

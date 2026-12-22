@@ -16,6 +16,7 @@
   @mediapipe/tasks-vision is loaded lazily (dynamic import). Nothing in the editor ever calls this file again: edits only recompute maths.
 */
 import { humanCheck } from './human.js';
+import { guidedFilter } from './contour.js';
 import {
   ANCHORS, cheekNoseRatio, eulerFromMatrix, makeRotation, poseFromAngles, rollCrossCheck, rollFromEyes, rotationFromMatrix, unrotate3D,
 } from './math.js';
@@ -113,7 +114,7 @@ export function loadModels() {
         FaceLandmarker.createFromOptions(fileset, {
           baseOptions: { modelAssetBuffer: lmFile.bytes, delegate: 'CPU' },
           runningMode: 'IMAGE', numFaces: 2, minFaceDetectionConfidence: 0.7, minFacePresenceConfidence: 0.7,
-          outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false,
+          outputFacialTransformationMatrixes: true, outputFaceBlendshapes: true,
         }),
         ImageSegmenter.createFromOptions(fileset, {
           baseOptions: { modelAssetBuffer: segFile.bytes, delegate: 'CPU' },
@@ -183,7 +184,8 @@ function detect(landmarker, canvas) {
   const res = landmarker.detect(canvas);
   if (!res.faceLandmarks || !res.faceLandmarks.length) return null;
   const mats = res.facialTransformationMatrixes || [];
-  return { faces: res.faceLandmarks.length, lm: toPx(res.faceLandmarks[0], canvas.width, canvas.height), matrix: mats[0] ? Array.from(mats[0].data) : null };
+  return { faces: res.faceLandmarks.length, lm: toPx(res.faceLandmarks[0], canvas.width, canvas.height), matrix: mats[0] ? Array.from(mats[0].data) : null,
+    blend: Object.fromEntries((res.faceBlendshapes?.[0]?.categories || []).map((c) => [c.categoryName, c.score])) };
 }
 
 // ───────────────────────── mask clean-up ─────────────────────────
@@ -215,7 +217,12 @@ function cleanMask(raw, W, H, seedX, seedY) {
   let id = 0;
   const border = (p) => { const x = p % W, y = (p / W) | 0; return x === 0 || y === 0 || x === W - 1 || y === H - 1; };
   for (let p = 0; p < N; p++) if (!out[p] && !label[p] && border(p)) { id++; flood(p, id, out, 0); }
-  for (let p = 0; p < N; p++) if (!out[p] && !label[p]) out[p] = 1;
+  let area = 0;
+  for (let p = 0; p < N; p++) area += out[p];
+  for (let p = 0; p < N; p++) if (!out[p] && !label[p]) {
+    id++;
+    if (flood(p, id, out, 0) <= 0.03 * area) for (let q = p; q < N; q++) if (label[q] === id) out[q] = 1;     // large holes (hair, occluders) stay open
+  }
   return out;
 }
 
@@ -223,6 +230,19 @@ const resample = (src, mw, mh, W, H, Type) => {
   if (mw === W && mh === H) return src;
   const out = new Type(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out[y * W + x] = src[Math.min(mh - 1, ((y * mh) / H) | 0) * mw + Math.min(mw - 1, ((x * mw) / W) | 0)];
+  return out;
+};
+
+const resampleLinear = (src, mw, mh, W, H) => {
+  if (mw === W && mh === H) return src;
+  const out = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    const v = Math.max(0, Math.min(mh - 1, ((y + 0.5) * mh) / H - 0.5)), y0 = v | 0, y1 = Math.min(mh - 1, y0 + 1), fy = v - y0;
+    for (let x = 0; x < W; x++) {
+      const u = Math.max(0, Math.min(mw - 1, ((x + 0.5) * mw) / W - 0.5)), x0 = u | 0, x1 = Math.min(mw - 1, x0 + 1), fx = u - x0;
+      out[y * W + x] = (src[y0 * mw + x0] * (1 - fx) + src[y0 * mw + x1] * fx) * (1 - fy) + (src[y1 * mw + x0] * (1 - fx) + src[y1 * mw + x1] * fx) * fy;
+    }
+  }
   return out;
 };
 
@@ -246,7 +266,7 @@ function segmentFace(segmenter, canvas, seed) {
   const cats = resample(cm.getAsUint8Array().slice(), cm.width, cm.height, W, H, Uint8Array);
   let prob = null;
   const cMask = res.confidenceMasks && res.confidenceMasks[faceIdx];
-  if (cMask) prob = resample(cMask.getAsFloat32Array().slice(), cMask.width, cMask.height, W, H, Float32Array);
+  if (cMask) prob = resampleLinear(cMask.getAsFloat32Array().slice(), cMask.width, cMask.height, W, H);
   if (res.confidenceMasks) res.confidenceMasks.forEach((m) => m.close && m.close());
   cm.close && cm.close();
   res.close && res.close();
@@ -256,14 +276,22 @@ function segmentFace(segmenter, canvas, seed) {
   const hasConfidence = !!prob;
   if (!prob) { prob = new Float32Array(N); for (let i = 0; i < N; i++) prob[i] = rawAutoMask[i]; }
 
+  let refined = prob;
+  if (hasConfidence) {
+    try {
+      const d = canvas.getContext('2d').getImageData(0, 0, W, H).data, guide = new Float32Array(N);
+      for (let i = 0; i < N; i++) guide[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
+      refined = guidedFilter(guide, prob, W, H);
+    } catch (e) { refined = prob; }
+  }
   const pre = new Uint8Array(N);
-  for (let i = 0; i < N; i++) pre[i] = rawAutoMask[i] && prob[i] >= CONFIG.faceConfidence ? 1 : 0;
+  for (let i = 0; i < N; i++) pre[i] = rawAutoMask[i] && refined[i] >= CONFIG.faceConfidence ? 1 : 0;      // may only trim the model's face class, never grow it
   const filtered = cleanMask(pre, W, H, seed.x, seed.y);
 
   const validity = new Uint8Array(N).fill(1);
   let sum = 0, cnt = 0;
   for (let i = 0; i < N; i++) {
-    if (!filtered[i] && prob[i] > CONFIG.uncertainLow && prob[i] < CONFIG.faceConfidence) validity[i] = 0;
+    if (!filtered[i] && ((prob[i] > CONFIG.uncertainLow && prob[i] < CONFIG.faceConfidence) || (rawAutoMask[i] && refined[i] < CONFIG.faceConfidence))) validity[i] = 0;
     if (filtered[i]) { sum += prob[i]; cnt++; }
   }
   return { rawAutoMask, confidenceFilteredMask: filtered, validity, faceProb: prob, maskConfidence: cnt ? sum / cnt : 0, faceClass: faceIdx, labelsOk, hasConfidence, count: cnt };
@@ -381,7 +409,7 @@ export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) 
   const empty = new Uint8Array(W * H);
 
   return {
-    canvas, width: W, height: H, scale, transform: T, rotateBy,
+    canvas, blend: second ? second.blend : first.blend, width: W, height: H, scale, transform: T, rotateBy,
     lm, unrot, ipd, ipdOrig: ipd / (scale || 1), drift,
     matrix, angles, originalAngles: angles1, eyeRoll, rollCheck, poseReliable,
     pose,
