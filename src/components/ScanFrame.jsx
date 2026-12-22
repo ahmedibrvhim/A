@@ -19,15 +19,18 @@ const ORDER = ['brows', 'eyes', 'nose', 'cheeks', 'mouth', 'jaw', 'chin'];
 export const TL = { human: 0.18, level: 0.34, mask: 0.6, mid: 0.8 };
 
 // Where to place a photo (nat = its pixel size) inside the square disc so the face fills it. All numbers are % of the disc size.
+// The scanner shows the whole head (hair to chin), so its crop is much wider than the face landmarks, which stop at the forehead.
 function framing(nat, face) {
   if (!nat) return null;
-  // same crop the results use (landmark box + 22% / 18% padding, then x1.12), but never wider than the photo itself so no empty bars show
-  const side = face ? Math.min(Math.max(face.w * nat.w * 1.44, face.h * nat.h * 1.36) * 1.12, Math.min(nat.w, nat.h)) : Math.min(nat.w, nat.h);
-  const cx = face ? face.cx : 0.5, cy = face ? face.cy : 0.5;
+  // may be wider than the photo's short side: the gap is then filled by a blurred copy of the photo (.scan-backdrop)
+  const fw = face ? face.w * nat.w : 0, fh = face ? face.h * nat.h : 0;
+  const side = face ? Math.min(Math.max(fw * 1.85, fh * 2), Math.max(nat.w, nat.h)) : Math.max(nat.w, nat.h);
+  // the centre is lifted above the face so there is room for the hair
+  const cx = face ? face.cx : 0.5, cy = face ? face.cy - face.h * 0.16 : 0.5;
   const W = (nat.w / side) * 100, H = (nat.h / side) * 100;
   const fit = (pos, size) => (size >= 100 ? Math.min(0, Math.max(100 - size, pos)) : (100 - size) / 2);
   const left = fit(50 - cx * W, W), top = fit(50 - cy * H, H);
-  const lock = face ? { l: left + (cx - face.w / 2) * W, t: top + (cy - face.h / 2) * H, w: face.w * W, h: face.h * H } : null;
+  const lock = face ? { l: left + (face.cx - face.w / 2) * W, t: top + (face.cy - face.h / 2) * H, w: face.w * W, h: face.h * H } : null;
   return { left, top, W, H, lock };
 }
 
@@ -173,6 +176,7 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
       <div className="scan-disc">
         {mode === 'scan' ? (
           <>
+            <img className="scan-backdrop" src={src} alt="" aria-hidden="true" draggable="false" />
             <div className={'scan-world w0' + (w1 ? ' gone' : '')} style={fr0 ? { left: fr0.left + '%', top: fr0.top + '%', width: fr0.W + '%', height: fr0.H + '%' } : { opacity: 0 }}>
               <img src={src} alt="" draggable="false" onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
               {w0 && info0 && <Layers world={w0} info={info0} late={!w1} tl={tl} scan={scan} />}
@@ -190,6 +194,11 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
       <i className="scan-ring r1" /><i className="scan-ring r2" />
       {mode === 'scan' && (
         <svg className="scan-progress" viewBox="0 0 100 100" aria-hidden="true">
+          <defs>
+            <linearGradient id="scan-ember" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#ffd9a8" /><stop offset=".45" stopColor="#ff6a3d" /><stop offset="1" stopColor="#b3122f" />
+            </linearGradient>
+          </defs>
           <circle className="trk" cx="50" cy="50" r="48" />
           <circle className="bar" cx="50" cy="50" r="48" pathLength="100" strokeDasharray={Math.max(0.5, Math.min(100, pct)) + ' 100'} transform="rotate(-90 50 50)" />
         </svg>

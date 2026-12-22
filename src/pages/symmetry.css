@@ -381,3 +381,33 @@
 /* results picture: the four red ring ticks are placed with calc(var(--sz) / -2), but here --sz is a percentage that resolves against the tick itself,
    so all four collapse onto the centre of the face and draw a red "+". The ring already has its own border, so the ticks are simply not shown here. */
 .sym-report-photo .scan-tick { display: none; }
+
+/* ════════ v6: open on the skull · whole head in the scanner · soft ember ring ════════ */
+.sym-page .sym-main { padding-top: 18px; }
+
+/* blurred copy of the photo behind it, so a zoomed-out head never leaves black bars */
+.scan-disc img.scan-backdrop { position: absolute; inset: 0; object-fit: cover; scale: 1.15; filter: blur(16px) brightness(.45) saturate(.8); }
+
+/* ring: one smooth ember arc with a soft halo; no hard red border, no tick marks */
+.scan-scan .scan-ring.r1 { border: 0; box-shadow: 0 0 34px rgba(255,90,50,.28), 0 0 80px rgba(139,0,0,.3); animation: scanHalo 2.6s ease-in-out infinite; }
+.scan-scan .scan-tick { display: none; }
+.scan-scan .scan-disc { box-shadow: 0 0 0 1px rgba(255,217,168,.18); }
+.scan-scan .scan-progress .trk { stroke: rgba(255,217,168,.12); stroke-width: 1; }
+.scan-scan .scan-progress .bar { stroke: url(#scan-ember); stroke-width: 1.8; filter: drop-shadow(0 0 2px rgba(255,120,70,.8)); transition: none; }
+@keyframes scanHalo { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+
+/* lines on the face: thin, warm white */
+.sv-dots circle { fill: #fff3e2; stroke: none; }
+.sv-eye { stroke: rgba(255,230,200,.8); stroke-width: 1px; stroke-dasharray: 3 5; filter: none; }
+.sv-mask { stroke: rgba(255,230,200,.85); stroke-width: 1.2px; filter: drop-shadow(0 0 2px rgba(255,140,90,.7)); }
+.sv-mask-fill { fill: rgba(255,120,70,.07); }
+.sv-mid { stroke: #ffd9a8; stroke-width: 1.3px; filter: drop-shadow(0 0 3px rgba(255,120,70,.8)); }
+.sv-pair line { stroke: rgba(255,240,222,.5); stroke-width: 1px; }
+.scan-lock { --c: rgba(255,230,200,.6); filter: none; }
+@media (prefers-reduced-motion: reduce) { .scan-scan .scan-ring.r1 { animation: none; } }
+
+/* phone, while scanning: skull at the top and the whole scan circle on the same screen */
+@media (max-width: 760px) {
+  .sym-page .sym-main.is-busy { gap: 8px; }
+  .sym-main.is-busy .scan { --sz: clamp(220px, calc(100svh - 530px), min(78vw, 340px)); }
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLang } from '../i18n/LangContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -54,12 +54,9 @@ function SymmetryTool() {
 
   useEffect(() => subscribeModelProgress(setMdl), []);
 
-  // when a scan starts, bring the skull, his words and the scanner into view together
-  const mainRef = useRef(null);
-  useEffect(() => {
-    if (phase !== 'busy') return;
-    const id = requestAnimationFrame(() => { try { mainRef.current && mainRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ } });
-    return () => cancelAnimationFrame(id);
+  // every step (guide, upload, scan, result) opens with the skull at the top of the screen, never half-way down the page
+  useLayoutEffect(() => {
+    try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
   }, [phase]);
 
   const verdict = useCallback((res, quality) => {
@@ -81,23 +78,27 @@ function SymmetryTool() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, lang, data]);
 
-  // the scan is a timeline that starts when the face is found (so every step is visible even on a fast device).
-  // progress: the real model download while the models load, then tied to the timeline; never reaches 100% before the analysis is done.
+  // Progress is one smooth, never-jumping value:
+  //   1. while the photo is analysed it creeps from 0 towards 30%
+  //   2. when the analysis is finished the visible scan timeline plays and carries it on to 100%
+  // The analysis freezes the screen for moments, so each frame may only advance by a small step (never by wall-clock time).
   const done = useRef(false);
-  const mdlRef = useRef(0);
-  mdlRef.current = mdl.fraction;
-  const tFace = useRef(null);
+  const finish = useRef(null);
+  const mdlRef = useRef(mdl);
+  mdlRef.current = mdl;
   useEffect(() => {
     if (phase !== 'busy') return undefined;
-    const t0 = performance.now(); let raf = 0;
-    const tick = () => {
-      const now = performance.now();
-      if (tFace.current == null) { setTl(-1); setPct(18 * mdlRef.current); }
-      else {
-        const f = Math.min(1, (now - tFace.current) / SHOW_MS);
-        setTl(f);
-        const base = 18 + 82 * f;
-        setPct(done.current ? base : Math.min(92, base));
+    let raf = 0, last = performance.now(), p = 0, f = 0, from = 0;
+    const tick = (now) => {
+      const dt = Math.max(0, Math.min(40, now - last)); last = now;
+      if (!done.current) {
+        const m = mdlRef.current, cap = m.phase === 'download' ? 30 * m.fraction : 30;
+        p += Math.max(0, cap - p) * (dt / 2600);
+        from = p; setTl(-1); setPct(p);
+      } else {
+        f = Math.min(1, f + dt / SHOW_MS);
+        setTl(f); setPct(from + (100 - from) * f);
+        if (f >= 1) { if (finish.current) finish.current(); return; }
       }
       raf = requestAnimationFrame(tick);
     };
@@ -108,14 +109,13 @@ function SymmetryTool() {
   async function handleFile(file) {
     if (!file) return;
     const id = ++run.current;
-    setErrCode(null); setData(null); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); tFace.current = null; setMatch(null); done.current = false; setPct(0); setView('points');
+    setErrCode(null); setData(null); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); setMatch(null); done.current = false; finish.current = null; setPct(0); setView('points');
     setSrc(URL.createObjectURL(file));
     setPhase('busy'); setStage('models');
-    const t0 = performance.now();
     try {
       const analysis = await analyzeFile(file, setStage, (e) => {
         if (id !== run.current) return;
-        if (e.type === 'face') { if (tFace.current == null) tFace.current = performance.now(); setScan((v) => ({ ...v, face: e })); }
+        if (e.type === 'face') setScan((v) => ({ ...v, face: e }));
         else if (e.type === 'level') setScan((v) => ({ ...v, level: e }));
         else if (e.type === 'mask') setScan((v) => ({ ...v, mask: e }));
       });
@@ -124,8 +124,11 @@ function SymmetryTool() {
       const res = scoreFace(analysis, session);
       if (res.total == null) { const e = new Error('no score'); e.code = 'SEGMENT'; throw e; }
       setScan((v) => ({ ...v, plan: { w: analysis.width, h: analysis.height, mid: session.mid, pins: session.pins.filter((p) => p.enabled).map((p) => ({ l: p.l, r: p.r })) } }));
+      if (id !== run.current) return;
+      const played = new Promise((resolve) => { finish.current = resolve; });
       done.current = true;
-      await sleep(Math.max(400, (tFace.current == null ? t0 : tFace.current) + SHOW_MS + 700 - performance.now()));
+      await played;                                          // the whole scan has been shown, up to 100%
+      await sleep(600);
       if (id !== run.current) return;
       setData({ analysis, session, res }); setPhase('ready'); setStage(null);
     } catch (e) {
@@ -146,17 +149,15 @@ function SymmetryTool() {
   const res = data && data.res;
   const q = data && data.session.quality;
   const rows = useMemo(() => (res ? ORDER.filter((r) => res.regions[r] != null).map((r) => ({ r, v: res.regions[r] })) : []), [res]);
-  const stageIdx = stageAt(tl);
+  const stageIdx = tl < 0 ? (mdl.phase === 'ready' ? 1 : 0) : stageAt(tl);
   const lvl = scan.level && Math.abs(scan.level.angle) >= 0.25 ? Math.abs(scan.level.angle) : 0;
 
   return (
     <div className={'sym-page' + (phase === 'busy' ? ' is-busy' : '')}>
-      <header className="container page-head sym-head">
-        <h1>{t('sym.title')}</h1>
-        <p className="muted sym-sub">{t('sym.sub')}</p>
-      </header>
+      {/* the page opens straight on the skull: the title is kept for screen readers and search only */}
+      <h1 className="sym-sr">{t('sym.title')}</h1>
 
-      <div ref={mainRef} className={"container sym-main" + (phase === "busy" ? " is-busy" : "")}>
+      <div className={"container sym-main" + (phase === "busy" ? " is-busy" : "")}>
         <SkullOracle
           title={say.title} body={say.body} mood={say.mood} speakKey={say.key}
           score={phase === 'ready' && res ? res.total : null} busy={phase === 'busy'} fmt={(v) => num(v, 1)}
