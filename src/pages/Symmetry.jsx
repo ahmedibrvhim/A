@@ -9,6 +9,7 @@ import { createSession } from '../symmetry/session.js';
 import { scoreFace } from '../symmetry/score.js';
 import { tierOf } from '../symmetry/math.js';
 import { FEATURES } from '../symmetry/features.js';
+import { featureMismatch } from '../symmetry/mismatch.js';
 import './symmetry.css';
 
 /*
@@ -17,7 +18,7 @@ import './symmetry.css';
   (a visible timeline: landmarks, levelling, face outline, midline) -> final score in the skull's cloud + one symmetry score per facial feature + views.
 */
 const MOOD_BY_TIER = ['surprised', 'calm', 'calm', 'stern', 'menace'];
-const SHOW_MS = 5200;                                      // length of the visible scan timeline (starts when the face is found)
+const SHOW_MS = 7000;                                      // length of the visible scan timeline (starts when the face is found)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const colorOf = (v) => (v == null ? '#777' : v >= 85 ? '#2ecc71' : v >= 70 ? '#f0b429' : '#dc143c');
 const band = (v) => (v >= 90 ? 0 : v >= 80 ? 1 : v >= 70 ? 2 : v >= 60 ? 3 : 4);
@@ -216,6 +217,7 @@ function SymmetryTool() {
   if (stepKey === 'models' && (mdl.phase === 'download' || mdl.phase === 'init')) stepKey += mdl.phase === 'download' ? '.dl' : '.init';
   // real download progress of the scanner files (the pipeline reports the download as the first 90% of loading)
   const dlPct = stepKey === 'models.dl' ? Math.min(100, Math.round((mdl.fraction / 0.9) * 100)) : null;
+  const gaps = useMemo(() => (data ? featureMismatch(data.analysis, data.session.mid) : {}), [data]);
   const rows = useMemo(() => (res ? ORDER.filter((r) => res.regions[r] != null).map((r) => ({ r, v: res.regions[r] })) : []), [res]);
 
   return (
@@ -308,8 +310,12 @@ function SymmetryTool() {
             <ScanFrame mode="scan" src={src} pct={pct} tl={tl} scan={scan} label={t('sym.scan.alt')} />
             <div className="sym-scan-status">
               <b key={stepKey}>{t('sym.stage.' + stepKey)}{dlPct != null && <span className="sym-dl" dir="ltr"> {dlPct.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}%</span>}</b>
-              <ol className="sym-dots" aria-hidden="true">
-                {STEPS.map((k, i) => <li key={k} className={i < stepNo ? 'done' : i === stepNo ? 'now' : ''} />)}
+              <ol className="sym-scan-list">
+                {STEPS.map((k, i) => (
+                  <li key={k} className={i < stepNo ? 'done' : i === stepNo ? 'now' : ''} aria-current={i === stepNo ? 'step' : undefined}>
+                    <i aria-hidden="true">{i < stepNo ? '✓' : num(i + 1, 0)}</i>{t('sym.stage.' + k)}
+                  </li>
+                ))}
               </ol>
               <span className="sym-scan-badges">
                 {tl >= TL.level && <span className="sym-human">✓ {t('sym.human.ok')}</span>}
@@ -339,7 +345,8 @@ function SymmetryTool() {
                 {view === 'mask' && (
                   <ul className="sym-parts" aria-label={t('sym.legend.title')}>
                     <li><i style={{ background: '#fff' }} />{t('sym.legend.head')}</li>
-                    {FEATURES.map((f) => <li key={f.id}><i style={{ background: f.color }} />{regionLabel(f.id)}</li>)}
+                    {FEATURES.map((f) => <li key={f.id}><i style={{ background: f.color }} />{regionLabel(f.id)}{gaps[f.id] != null && <span dir="ltr"> {num(gaps[f.id], 0)}%</span>}</li>)}
+                    <li>{t('sym.legend.mirror')}</li>
                   </ul>
                 )}
               </div>

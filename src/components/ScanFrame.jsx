@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawHalfComposite, padCanvas } from '../symmetry/composite.js';
+import { mirroredLoops } from '../symmetry/mismatch.js';
 import { FACE_OVAL, FEATURES } from '../symmetry/features.js';
 
 /*
@@ -75,6 +76,26 @@ function smoothPath(pts) {
 }
 
 // mask view: the head is outlined first, then every scored feature in its own colour, one after another (tt = 0..1)
+// the midline, each feature's mirror image (dashed) and, in white, the parts with no partner on the other side
+function drawMirror(ctx, analysis, mid, X, Y, alpha, dpr) {
+  if (alpha <= 0) return;
+  const path = (loops) => { const p = new Path2D(); loops.forEach((l) => p.addPath(smoothPath(l.map(([x, y]) => [X({ x }), Y({ y })])))); return p; };
+  const diff = document.createElement('canvas'); diff.width = ctx.canvas.width; diff.height = ctx.canvas.height;
+  const d = diff.getContext('2d');
+  ctx.save(); ctx.globalAlpha = alpha;
+  for (const f of FEATURES) {
+    const { own, mirror } = mirroredLoops(analysis, f, mid), a = path(own), b = path(mirror);
+    d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, diff.width, diff.height);
+    d.fillStyle = 'rgba(255,255,255,.75)'; d.fill(a);
+    d.globalCompositeOperation = 'destination-out'; d.fillStyle = '#000'; d.fill(b);
+    ctx.drawImage(diff, 0, 0);
+    ctx.setLineDash([3 * dpr, 3 * dpr]); ctx.strokeStyle = '#fff'; ctx.lineWidth = dpr; ctx.stroke(b);
+  }
+  ctx.setLineDash([]); ctx.strokeStyle = '#dc143c'; ctx.lineWidth = 2 * dpr;
+  ctx.beginPath(); ctx.moveTo(X(mid.A), Y(mid.A)); ctx.lineTo(X(mid.B), Y(mid.B)); ctx.stroke();
+  ctx.restore();
+}
+
 function drawSegments(ctx, analysis, X, Y, tt, dpr) {
   const lm = analysis.lm, at = (i) => [X(lm[i]), Y(lm[i])];
   const trace = (pts, part, color, width) => {                    // outline drawn progressively
@@ -90,8 +111,9 @@ function drawSegments(ctx, analysis, X, Y, tt, dpr) {
   FEATURES.forEach((f, i) => {
     const a = Math.max(0, Math.min(1, (tt - 0.35 - i * 0.085) / 0.14));
     if (!a) return;
-    for (const loop of f.loops) {
-      const path = smoothPath(loop.map(at));
+    const fine = analysis.featureLoops && analysis.featureLoops[f.id];
+    for (const [j, loop] of f.loops.entries()) {
+      const path = smoothPath(fine ? fine[j].map(([x, y]) => [X({ x }), Y({ y })]) : loop.map(at));
       ctx.globalAlpha = a * 0.3; ctx.fillStyle = f.color; ctx.fill(path);
       ctx.globalAlpha = a; ctx.strokeStyle = f.color; ctx.lineWidth = 1.6 * dpr; ctx.stroke(path);
     }
@@ -103,7 +125,7 @@ function drawSegments(ctx, analysis, X, Y, tt, dpr) {
 function Layers({ world, info, late, tl, scan }) {
   const { w, h, box } = world;
   const unit = Math.max(box ? box.w * w : w * 0.3, box ? box.h * h : h * 0.3);
-  const r = unit * 0.0075, pts = info && info.pts, eyes = info && info.eyes;
+  const r = unit * 0.011, pts = info && info.pts, eyes = info && info.eyes;
   const plan = late && scan && scan.plan, mask = late && scan && scan.mask;
   let eye = null;
   if (eyes && tl >= TL.human) {
@@ -186,6 +208,7 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, an
       if (view === 'mask') {
         ctx.fillStyle = 'rgba(6,6,8,.38)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         drawSegments(ctx, analysis, (p) => X(p), (p) => Y(p), tt, dpr);
+        drawMirror(ctx, analysis, m, X, Y, (tt - 0.85) / 0.15, dpr);
       }
       // points view only: each pair joined by one unbroken line, the midline over it, then the points
       if (view === 'points') {

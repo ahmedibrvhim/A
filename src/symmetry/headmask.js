@@ -129,3 +129,95 @@ export function headOutline(segmenter, canvas, lm, clean) {
   if (count < SIZE * SIZE * 0.03) return null;
   return smoothLoop(traceContour(soft, SIZE)).map(([x, y]) => [Math.round((left + x / k) * 10) / 10, Math.round((top + y / k) * 10) / 10]);
 }
+
+// filled (and optionally grown / shrunk by `grow` pixels) polygon as a 0..1 field of n x n
+function raster(pts, n, grow = 0) {
+  const c = document.createElement('canvas'); c.width = n; c.height = n;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+  g.fillStyle = '#fff'; g.fill();
+  if (grow) { g.globalCompositeOperation = grow > 0 ? 'source-over' : 'destination-out'; g.strokeStyle = '#fff'; g.lineWidth = Math.abs(grow) * 2; g.lineJoin = 'round'; g.stroke(); }
+  const d = g.getImageData(0, 0, n, n).data, out = new Float32Array(n * n);
+  for (let i = 0; i < out.length; i++) out[i] = d[4 * i + 3] / 255;
+  return out;
+}
+
+// square crop of the photo, resampled to n x n (mirrored when flip is true)
+function cropSquare(canvas, left, top, side, n, flip = false) {
+  const c = document.createElement('canvas'); c.width = n; c.height = n;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.imageSmoothingQuality = 'high';
+  if (flip) { g.translate(n, 0); g.scale(-1, 1); }
+  const k = n / side;
+  g.drawImage(canvas, -left * k, -top * k, canvas.width * k, canvas.height * k);
+  return c;
+}
+
+const grayData = (c, n) => {
+  const d = c.getContext('2d').getImageData(0, 0, n, n).data, g = new Float32Array(n * n);
+  for (let i = 0; i < g.length; i++) g[i] = (0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]) / 255;
+  return g;
+};
+
+const bilinear = (data, w, h, fx, fy) => {
+  const x = Math.max(0, Math.min(w - 1.001, fx)), y = Math.max(0, Math.min(h - 1.001, fy));
+  const ix = x | 0, iy = y | 0, dx = x - ix, dy = y - iy, o = iy * w + ix;
+  return (data[o] * (1 - dx) + data[o + 1] * dx) * (1 - dy) + (data[o + w] * (1 - dx) + data[o + w + 1] * dx) * dy;
+};
+
+/*
+  Face-skin probability for SCORING, at photo resolution.
+  The model runs on a crop framed by the landmarks (so distance / framing of the selfie no longer matter), twice: as is and mirrored
+  (cancels the model's own left/right bias). The result is snapped to the photo's edges and limited to a slightly grown face oval
+  (neck and ears can't leak in). Returns a Float32Array of canvas.width x canvas.height, or null.
+*/
+export function faceProbability(segmenter, canvas, lm, faceIdx, ovalIds) {
+  const xs = lm.map((p) => p.x), ys = lm.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const side = Math.max(x1 - x0, y1 - y0) * 1.45, left = (x0 + x1) / 2 - side / 2, top = (y0 + y1) / 2 - side / 2, k = SIZE / side;
+  const prob = new Float32Array(SIZE * SIZE);
+  for (const flip of [false, true]) {
+    const res = segmenter.segment(cropSquare(canvas, left, top, side, SIZE, flip));
+    const masks = res.confidenceMasks || [], m = masks[faceIdx];
+    const data = m && m.getAsFloat32Array().slice(), mw = m && m.width, mh = m && m.height;
+    masks.forEach((q) => q.close && q.close());
+    if (res.categoryMask && res.categoryMask.close) res.categoryMask.close();
+    res.close && res.close();
+    if (!data) return null;
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+      const sx = flip ? SIZE - 1 - x : x;
+      prob[y * SIZE + x] += 0.5 * bilinear(data, mw, mh, ((sx + 0.5) * mw) / SIZE - 0.5, ((y + 0.5) * mh) / SIZE - 0.5);
+    }
+  }
+  const soft = guidedFilter(grayData(cropSquare(canvas, left, top, side, SIZE), SIZE), prob, SIZE, 5, 8e-4);
+  const oval = raster(ovalIds.map((i) => [(lm[i].x - left) * k, (lm[i].y - top) * k]), SIZE, (x1 - x0) * k * 0.035);
+  for (let i = 0; i < soft.length; i++) soft[i] *= oval[i];
+  const W = canvas.width, H = canvas.height, out = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const cx = (x + 0.5 - left) * k - 0.5, cy = (y + 0.5 - top) * k - 0.5;
+    if (cx >= 0 && cy >= 0 && cx <= SIZE - 1 && cy <= SIZE - 1) out[y * W + x] = bilinear(soft, SIZE, SIZE, cx, cy);
+  }
+  return out;
+}
+
+// Brows, eyes and lips have visible edges: snap their landmark outline to the pixels, never further than a small band from it.
+const EDGE_FEATURES = { brows: 0.16, eyes: 0.06, mouth: 0.09 };       // band as a fraction of the feature's width
+export function featureOutlines(canvas, lm, features) {
+  const out = {}, N = 256;
+  for (const f of features) {
+    const band = EDGE_FEATURES[f.id];
+    if (!band) continue;
+    out[f.id] = f.loops.map((ids) => {
+      const xs = ids.map((i) => lm[i].x), ys = ids.map((i) => lm[i].y);
+      const w = Math.max(...xs) - Math.min(...xs);
+      const side = w * 1.4, left = (Math.max(...xs) + Math.min(...xs)) / 2 - side / 2, top = (Math.max(...ys) + Math.min(...ys)) / 2 - side / 2, k = N / side;
+      const pts = ids.map((i) => [(lm[i].x - left) * k, (lm[i].y - top) * k]), m = w * k * band;
+      const base = raster(pts, N), outer = raster(pts, N, m), inner = raster(pts, N, -m * 0.6);
+      const soft = guidedFilter(grayData(cropSquare(canvas, left, top, side, N), N), base, N, 6, 6e-4);
+      for (let i = 0; i < soft.length; i++) soft[i] = Math.min(outer[i], Math.max(inner[i], soft[i]));
+      const loop = smoothLoop(traceContour(soft, N), 2);
+      return (loop.length > 8 ? loop : pts).map(([x, y]) => [left + x / k, top + y / k]);
+    });
+  }
+  return out;
+}

@@ -15,10 +15,11 @@
 
   @mediapipe/tasks-vision is loaded lazily (dynamic import). Nothing in the editor ever calls this file again: edits only recompute maths.
 */
-import { headOutline } from './headmask.js';
+import { faceProbability, featureOutlines, headOutline } from './headmask.js';
+import { FACE_OVAL, FEATURES } from './features.js';
 import { humanCheck } from './human.js';
 import {
-  ANCHORS, cheekNoseRatio, eulerFromMatrix, makeRotation, poseFromAngles, rollCrossCheck, rollFromEyes, rotationFromMatrix, unrotate3D,
+  ANCHORS, PAIRS, cheekNoseRatio, eulerFromMatrix, makeRotation, poseFromAngles, rollCrossCheck, rollFromEyes, rotationFromMatrix, unrotate3D,
 } from './math.js';
 
 // Keep this version equal to the one pinned in package.json: the WASM runtime must match the JS bundle.
@@ -231,7 +232,7 @@ const resample = (src, mw, mh, W, H, Type) => {
   Three mask buffers (the editor adds the fourth, user-edited one):
     rawAutoMask, confidenceFilteredMask, validity   (+ faceProb, the Float32 P(face-skin) map)
 */
-function segmentFace(segmenter, canvas, seed) {
+function segmentFace(segmenter, canvas, seed, lm) {
   const W = canvas.width, H = canvas.height, N = W * H;
   const res = segmenter.segment(canvas);
   const cm = res.categoryMask;
@@ -254,19 +255,29 @@ function segmentFace(segmenter, canvas, seed) {
 
   const rawAutoMask = new Uint8Array(N);
   for (let i = 0; i < N; i++) rawAutoMask[i] = cats[i] === faceIdx ? 1 : 0;
+  // sharper, repeatable probability from a face crop; the whole-photo result stays as the fallback
+  let fine = null;
+  try { fine = faceProbability(segmenter, canvas, lm, faceIdx, FACE_OVAL); } catch (e) { fine = null; }
+  if (fine) { prob = fine; for (let i = 0; i < N; i++) rawAutoMask[i] = fine[i] >= 0.5 ? 1 : 0; }
+  const minP = fine ? 0.5 : CONFIG.faceConfidence;
   const hasConfidence = !!prob;
   if (!prob) { prob = new Float32Array(N); for (let i = 0; i < N; i++) prob[i] = rawAutoMask[i]; }
 
   const pre = new Uint8Array(N);
-  for (let i = 0; i < N; i++) pre[i] = rawAutoMask[i] && prob[i] >= CONFIG.faceConfidence ? 1 : 0;
+  for (let i = 0; i < N; i++) pre[i] = rawAutoMask[i] && prob[i] >= minP ? 1 : 0;
   const filtered = cleanMask(pre, W, H, seed.x, seed.y);
 
   const validity = new Uint8Array(N).fill(1);
   let sum = 0, cnt = 0;
   for (let i = 0; i < N; i++) {
-    if (!filtered[i] && prob[i] > CONFIG.uncertainLow && prob[i] < CONFIG.faceConfidence) validity[i] = 0;
+    if (!filtered[i] && prob[i] > CONFIG.uncertainLow && prob[i] < minP) validity[i] = 0;
     if (filtered[i]) { sum += prob[i]; cnt++; }
   }
+  // forehead above the brows depends on the hairstyle that day: shown, but left out of the score
+  const browTop = Math.min(...[70, 63, 105, 66, 107, 336, 296, 334, 293, 300].map((i) => lm[i].y));
+  const cut = Math.max(0, Math.min(H, Math.floor(browTop - 0.03 * (lm[152].y - lm[10].y))));
+  validity.fill(0, 0, cut * W);
+
   return { rawAutoMask, confidenceFilteredMask: filtered, validity, faceProb: prob, maskConfidence: cnt ? sum / cnt : 0, faceClass: faceIdx, labelsOk, hasConfidence, count: cnt };
 }
 
@@ -282,11 +293,12 @@ function landmarksInMask(lm, mask, W, H, ipd) {
   return ok / ids.length;
 }
 
-// data for the scan animation (never used for scoring)
+// data for the scan animation (never used for scoring): only the measured mirror pairs and the midline, ordered top to bottom
+const KEY_POINTS = [...PAIRS.filter((p) => !p.optional).flatMap((p) => [p.l, p.r]), ANCHORS.glabella, ANCHORS.bridge, ANCHORS.nose, ANCHORS.philtrum, ANCHORS.chin];
 function faceInfo(lm, W, H) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of lm) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
-  const pts = []; for (let i = 0; i < lm.length; i += 2) pts.push(Math.round(lm[i].x * 10) / 10, Math.round(lm[i].y * 10) / 10);
+  const pts = []; for (const i of KEY_POINTS) pts.push(Math.round(lm[i].x * 10) / 10, Math.round(lm[i].y * 10) / 10);
   const eye = (i) => [lm[i].x, lm[i].y];
   return { w: W, h: H, box: { cx: (x0 + x1) / 2 / W, cy: (y0 + y1) / 2 / H, w: (x1 - x0) / W, h: (y1 - y0) / H }, pts, eyes: [eye(33), eye(263)] };
 }
@@ -373,7 +385,7 @@ export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) 
   onStage('segment');
   await new Promise((r) => setTimeout(r, 0));
   let seg = null;
-  try { seg = segmentFace(segmenter, canvas, lm[ANCHORS.nose]); } catch (e) { seg = null; }
+  try { seg = segmentFace(segmenter, canvas, lm[ANCHORS.nose], lm); } catch (e) { seg = null; }
   const usable = !!seg && seg.count > W * H * 0.01;
   let head = null;                                                   // sharp hair + face outline: shown to the person, never scored
   if (usable) { try { head = headOutline(segmenter, canvas, lm, cleanMask); } catch (e) { head = null; } }
@@ -381,6 +393,8 @@ export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) 
   const lim = usable ? landmarksInMask(lm, seg.confidenceFilteredMask, W, H, ipd) : 0;
   const human = humanCheck(lm, W, H, { faces: first.faces, landmarksInMask: lim, maskUsable: usable });
   if (!human.human) throw new SymmetryError(human.reason);
+  let featureLoops = null;
+  try { featureLoops = featureOutlines(canvas, lm, FEATURES); } catch (e) { featureLoops = null; }
   const empty = new Uint8Array(W * H);
 
   return {
@@ -394,7 +408,7 @@ export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) 
     faceProb: seg ? seg.faceProb : null,
     maskConfidence: usable ? seg.maskConfidence : 0, maskUsable: usable,
     segInfo: seg ? { faceClass: seg.faceClass, labelsOk: seg.labelsOk, hasConfidence: seg.hasConfidence } : null,
-    landmarksInMask: lim, human, headOutline: head,
+    landmarksInMask: lim, human, headOutline: head, featureLoops,
     rollApplied: rotateBy,
   };
 }
