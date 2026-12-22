@@ -16,9 +16,7 @@ import './symmetry.css';
   (a visible timeline: landmarks, levelling, face outline, midline) -> final score in the skull's cloud + one symmetry score per facial feature + views.
 */
 const MOOD_BY_TIER = ['surprised', 'calm', 'calm', 'stern', 'menace'];
-const STEPS = ['models', 'landmarks', 'human', 'straighten', 'segment', 'midline'];
 const SHOW_MS = 5200;                                      // length of the visible scan timeline (starts when the face is found)
-const stageAt = (tl) => (tl < 0 ? 0 : tl < TL.human ? 1 : tl < TL.level ? 2 : tl < TL.mask ? 3 : tl < TL.mid ? 4 : 5);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const colorOf = (v) => (v == null ? '#777' : v >= 85 ? '#2ecc71' : v >= 70 ? '#f0b429' : '#dc143c');
 const band = (v) => (v >= 90 ? 0 : v >= 80 ? 1 : v >= 70 ? 2 : v >= 60 ? 3 : 4);
@@ -40,6 +38,7 @@ function SymmetryTool() {
   const [drag, setDrag] = useState(false);
   const [view, setView] = useState('points');             // points | mask | left | right | flip
   const run = useRef(0);
+  const reportRef = useRef(null);
 
   const speak = useCallback((title, body, mood = 'calm') => setSay((s) => ({ key: s.key + 1, title, body, mood })), []);
   const num = useCallback((v, d = 1) => (v == null ? '—' : v.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: d, minimumFractionDigits: d })), [lang]);
@@ -149,8 +148,6 @@ function SymmetryTool() {
   const res = data && data.res;
   const q = data && data.session.quality;
   const rows = useMemo(() => (res ? ORDER.filter((r) => res.regions[r] != null).map((r) => ({ r, v: res.regions[r] })) : []), [res]);
-  const stageIdx = tl < 0 ? (mdl.phase === 'ready' ? 1 : 0) : stageAt(tl);
-  const lvl = scan.level && Math.abs(scan.level.angle) >= 0.25 ? Math.abs(scan.level.angle) : 0;
 
   return (
     <div className={'sym-page' + (phase === 'busy' ? ' is-busy' : '')}>
@@ -158,10 +155,23 @@ function SymmetryTool() {
       <h1 className="sym-sr">{t('sym.title')}</h1>
 
       <div className={"container sym-main" + (phase === "busy" ? " is-busy" : "")}>
-        <SkullOracle
-          title={say.title} body={say.body} mood={say.mood} speakKey={say.key}
-          score={phase === 'ready' && res ? res.total : null} busy={phase === 'busy'} fmt={(v) => num(v, 1)}
-        />
+        {/* while scanning only the photo frame is on screen: no skull, no cloud */}
+        {phase !== 'busy' && (
+          <div className={'sym-hero' + (phase === 'ready' ? ' is-ready' : '')}>
+            <SkullOracle
+              title={say.title} body={say.body} mood={say.mood} speakKey={say.key}
+              score={phase === 'ready' && res ? res.total : null} fmt={(v) => num(v, 1)}
+            />
+            {phase === 'ready' && res && (
+              <button type="button" className="sym-cue" onClick={() => reportRef.current && reportRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+                <span>{t('sym.scroll')}</span>
+                <svg width="28" height="34" viewBox="0 0 28 34" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 4l9 8 9-8" /><path d="M5 13l9 8 9-8" /><path d="M5 22l9 8 9-8" />
+                </svg>
+              </button>
+            )}
+          </div>
+        )}
 
         {phase === 'guide' && (
           <section className="sym-guide" aria-labelledby="sym-guide-h">
@@ -231,17 +241,11 @@ function SymmetryTool() {
         {phase === 'busy' && (
           <section className="sym-scanner" aria-live="polite">
             <ScanFrame mode="scan" src={src} pct={pct} tl={tl} scan={scan} label={t('sym.scan.alt')} />
-            <div className="sym-scan-status">
-              <b>{STEPS[stageIdx] === 'models' && mdl.phase === 'download' ? t('sym.stage.models.dl') : STEPS[stageIdx] === 'models' && mdl.phase === 'init' ? t('sym.stage.models.init') : t('sym.stage.' + STEPS[stageIdx])}{STEPS[stageIdx] === 'models' && mdl.phase === 'download' && <em className="sym-lvl" dir="ltr">{Math.round(mdl.fraction / 0.9 * 100)}%</em>}{STEPS[stageIdx] === 'straighten' && scan.level && <em className="sym-lvl" dir="ltr">{lvl ? num(lvl, 1) + '°' : '0°'}</em>}</b>
-              <div className="sym-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}><i style={{ width: pct + '%' }} /></div>
-              <ol className="sym-dots">{STEPS.map((s, i) => <li key={s} className={i < stageIdx ? 'done' : i === stageIdx ? 'now' : ''} />)}</ol>
-            </div>
           </section>
         )}
 
         {phase === 'ready' && res && (
-          <section className="sym-report">
-            <p className="sym-human" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{t('sym.human.ok')}</p>
+          <section className="sym-report" ref={reportRef}>
             <div className="sym-report-grid">
               <div className="sym-report-photo">
                 <ScanFrame mode="done" view={view} onMatch={setMatch} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />

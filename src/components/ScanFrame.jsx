@@ -18,20 +18,45 @@ import { drawHalfComposite, maskSymmetryOverlay, padCanvas } from '../symmetry/c
 const ORDER = ['brows', 'eyes', 'nose', 'cheeks', 'mouth', 'jaw', 'chin'];
 export const TL = { human: 0.18, level: 0.34, mask: 0.6, mid: 0.8 };
 
-// Where to place a photo (nat = its pixel size) inside the square disc so the face fills it. All numbers are % of the disc size.
-// The scanner shows the whole head (hair to chin), so its crop is much wider than the face landmarks, which stop at the forehead.
+// Where to place a photo (nat = its pixel size) inside the square disc. All numbers are % of the disc size.
+// Once the face is found it is zoomed to fill the disc, hair to chin, and kept in the exact centre.
+// Parts of the disc that fall outside the photo are filled with the nearest edge pixel (see EdgeFill).
 function framing(nat, face) {
   if (!nat) return null;
-  // may be wider than the photo's short side: the gap is then filled by a blurred copy of the photo (.scan-backdrop)
   const fw = face ? face.w * nat.w : 0, fh = face ? face.h * nat.h : 0;
-  const side = face ? Math.min(Math.max(fw * 1.85, fh * 2), Math.max(nat.w, nat.h)) : Math.max(nat.w, nat.h);
-  // the centre is lifted above the face so there is room for the hair
-  const cx = face ? face.cx : 0.5, cy = face ? face.cy - face.h * 0.16 : 0.5;
+  const side = face ? Math.max(fh * 1.6, fw * 1.65) : Math.min(nat.w, nat.h);
+  // the face box starts at the forehead, so the centre is lifted to make room for the hair
+  const cx = face ? face.cx : 0.5, cy = face ? face.cy - face.h * 0.15 : 0.5;
   const W = (nat.w / side) * 100, H = (nat.h / side) * 100;
-  const fit = (pos, size) => (size >= 100 ? Math.min(0, Math.max(100 - size, pos)) : (100 - size) / 2);
-  const left = fit(50 - cx * W, W), top = fit(50 - cy * H, H);
+  const left = 50 - cx * W, top = 50 - cy * H;
   const lock = face ? { l: left + (face.cx - face.w / 2) * W, t: top + (face.cy - face.h / 2) * H, w: face.w * W, h: face.h * H } : null;
   return { left, top, W, H, lock };
+}
+
+// The photo grown by a border that repeats its nearest edge pixel, drawn behind the sharp photo.
+function EdgeFill({ url }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    let on = true;
+    const img = new Image();
+    img.onload = () => {
+      const c = ref.current;
+      if (!on || !c) return;
+      const k = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight));
+      const base = document.createElement('canvas');
+      base.width = Math.max(1, Math.round(img.naturalWidth * k)); base.height = Math.max(1, Math.round(img.naturalHeight * k));
+      base.getContext('2d').drawImage(img, 0, 0, base.width, base.height);
+      const P = Math.min(1200, Math.max(base.width, base.height));
+      const padded = padCanvas(base, P);
+      c.width = padded.width; c.height = padded.height;
+      c.getContext('2d').drawImage(padded, 0, 0);
+      const x = (P / base.width) * 100, y = (P / base.height) * 100;
+      Object.assign(c.style, { left: -x + '%', top: -y + '%', width: 100 + 2 * x + '%', height: 100 + 2 * y + '%' });
+    };
+    img.src = url;
+    return () => { on = false; };
+  }, [url]);
+  return <canvas ref={ref} className="scan-edge" aria-hidden="true" />;
 }
 
 const f1 = (v) => Math.round(v * 10) / 10;
@@ -176,13 +201,14 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
       <div className="scan-disc">
         {mode === 'scan' ? (
           <>
-            <img className="scan-backdrop" src={src} alt="" aria-hidden="true" draggable="false" />
             <div className={'scan-world w0' + (w1 ? ' gone' : '')} style={fr0 ? { left: fr0.left + '%', top: fr0.top + '%', width: fr0.W + '%', height: fr0.H + '%' } : { opacity: 0 }}>
+              <EdgeFill url={src} />
               <img src={src} alt="" draggable="false" onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
               {w0 && info0 && <Layers world={w0} info={info0} late={!w1} tl={tl} scan={scan} />}
             </div>
             {w1 && fr1 && (
               <div className="scan-world w1" style={{ left: fr1.left + '%', top: fr1.top + '%', width: fr1.W + '%', height: fr1.H + '%', '--spin': f1(scan.level.spin) + 'deg', transformOrigin: origin(w1.box) }}>
+                <EdgeFill url={scan.level.url} />
                 <img src={scan.level.url} alt="" draggable="false" />
                 <Layers world={w1} info={info1} late tl={tl} scan={scan} />
               </div>
