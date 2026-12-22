@@ -47,8 +47,7 @@ function SymmetryTool() {
   const [data, setData] = useState(null);                 // { analysis, session, res }
   const [say, setSay] = useState({ key: 0, title: '', body: '', mood: 'calm' });
   const [drag, setDrag] = useState(false);
-  const [view, setView] = useState('points');             // points | mask | left | right
-  const [flip, setFlip] = useState(false);                // inverted photo: its own mode, nothing drawn on it, same button goes back
+  const [view, setView] = useState('points');             // points | mask | left | right | flip (inverted) | orig (the same button, pressed again)
   const [revealed, setRevealed] = useState(false);        // results are shown once the skull has finished (or is tapped)
   const run = useRef(0);
   const reportRef = useRef(null);
@@ -171,7 +170,7 @@ function SymmetryTool() {
   async function handleFile(file) {
     if (!file) return;
     const id = ++run.current;
-    setErrCode(null); setData(null); setRevealed(false); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); setMatch(null); done.current = false; finish.current = null; setPct(0); setView('points'); setFlip(false);
+    setErrCode(null); setData(null); setRevealed(false); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); setMatch(null); done.current = false; finish.current = null; setPct(0); setView('points');
     setSrc(URL.createObjectURL(file));
     setPhase('busy'); setStage('models');
     try {
@@ -324,19 +323,20 @@ function SymmetryTool() {
           <section className="sym-report" ref={reportRef}>
             <div className="sym-report-grid">
               <div className="sym-report-photo">
-                <ScanFrame mode="done" view={flip ? 'flip' : view} onMatch={setMatch} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
+                <ScanFrame mode="done" view={view} onMatch={setMatch} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
                 <div className="sym-views" role="group" aria-label={t('sym.view.title')}>
-                  {['points', 'mask', 'left', 'right'].filter((v) => v !== 'mask' || data.analysis.maskUsable).map((v) => (
-                    <button key={v} type="button" className={!flip && view === v ? 'on' : ''} aria-pressed={!flip && view === v} disabled={flip} onClick={() => setView(v)}>
-                      {VIEW_ICON[v]}<span>{t('sym.view.' + v)}</span>
-                    </button>
-                  ))}
+                  {['points', 'mask', 'left', 'right', 'flip'].filter((v) => v !== 'mask' || data.analysis.maskUsable).map((v) => {
+                    // the invert button holds two pictures: each press switches between inverted and original
+                    const on = view === v || (v === 'flip' && view === 'orig');
+                    return (
+                      <button key={v} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => setView(v === 'flip' && view === 'flip' ? 'orig' : v)}>
+                        {VIEW_ICON[v]}<span>{t('sym.view.' + (v === 'flip' && view === 'orig' ? 'orig' : v))}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <button type="button" className={'sym-invert' + (flip ? ' on' : '')} aria-pressed={flip} onClick={() => setFlip((v) => !v)}>
-                  {VIEW_ICON.flip}<span>{t(flip ? 'sym.view.normal' : 'sym.view.flip')}</span>
-                </button>
-                <p className="muted small sym-view-cap" aria-live="polite">{t('sym.view.cap.' + (flip ? 'flip' : view))}</p>
-                {view === 'mask' && !flip && (
+                <p className="muted small sym-view-cap" aria-live="polite">{t('sym.view.cap.' + view)}</p>
+                {view === 'mask' && (
                   <ul className="sym-legend" aria-label={t('sym.legend.title')}>
                     <li><i className="lg-line" />{t('sym.legend.outline')}</li>
                     <li><i className="lg-dash" />{t('sym.legend.mirror')}</li>
