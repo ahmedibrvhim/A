@@ -11,9 +11,9 @@ import { drawHalfComposite, maskSymmetryOverlay, padCanvas } from '../symmetry/c
                    0.60  the face outline (segmentation mask) is traced
                    0.80  the midline is drawn and every mirror pair is linked
                  The photo first fits the circle, then glides so the FACE fills it (`scan.face`), with lock-on brackets.
-    mode="done"  the straightened face, cropped to a circle, midline and every mirror pair marked. Areas outside the photo repeat the
+    mode="done"  "points" view = the finished scan itself; mask / left / right / flip are drawn with the same framing. Areas outside the photo repeat the
                  nearest edge pixel (never black).
-  props: src (object URL), pct, tl, scan {face, level, mask, plan}, onMatch, analysis + session + regions (done), colorOf, view
+  props: src (object URL), pct, tl, scan {face, level, mask, plan}, onMatch, analysis + session (done), view
 */
 const ORDER = ['brows', 'eyes', 'nose', 'cheeks', 'mouth', 'jaw', 'chin'];
 export const TL = { human: 0.18, level: 0.34, mask: 0.6, mid: 0.8 };
@@ -115,107 +115,95 @@ function Layers({ world, info, late, tl, scan }) {
   );
 }
 
-export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, onMatch, analysis, session, regions, colorOf, label, view = 'points' }) {
+// same face box the scanner locks on to (min / max of the landmarks, as fractions of the photo)
+function faceBox(lm, W, H) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of lm) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  return { cx: (x0 + x1) / 2 / W, cy: (y0 + y1) / 2 / H, w: (x1 - x0) / W, h: (y1 - y0) / H };
+}
+
+export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, onMatch, analysis, session, label, view = 'points' }) {
   const cv = useRef(null);
   const padRef = useRef(null);
   const [nat, setNat] = useState(null);
 
+  // results: the "points" view is the finished scan itself; the other views are drawn here with the SAME framing and photo tone
+  const live = mode === 'scan' || view === 'points';
+  const T1 = mode === 'done' ? 1 : tl;
+
   useEffect(() => {
-    if (mode !== 'done' || !analysis || !session || !cv.current) return undefined;
+    if (live || !analysis || !session || !cv.current) return;
     const canvas = cv.current, SIZE = 520, dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = SIZE * dpr; canvas.height = SIZE * dpr;
     const ctx = canvas.getContext('2d');
-    const { x, y, w, h } = session.crop, side = Math.max(w, h) * 1.12, cx = x + w / 2, cy = y + h / 2;
-    const k = (SIZE * dpr) / side, X = (p) => (p.x - (cx - side / 2)) * k, Y = (p) => (p.y - (cy - side / 2)) * k;
-    const pins = session.pins.filter((p) => p.enabled);
-    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let raf = 0, matchSent = false; const t0 = performance.now(), DUR = reduce || view !== 'points' ? 1 : 1700;
+    const W = analysis.width, H = analysis.height, box = faceBox(analysis.lm, W, H);
+    const fr = framing({ w: W, h: H }, box);
+    const side = (W / fr.W) * 100, x0 = (-fr.left / 100) * side, y0 = (-fr.top / 100) * side;
+    const k = (SIZE * dpr) / side, X = (p) => (p.x - x0) * k, Y = (p) => (p.y - y0) * k;
     // photo grown by an edge-replicated border: a crop that overhangs the photo never shows black
     const P = Math.min(1200, Math.ceil(side / 2));
     if (!padRef.current || padRef.current.src !== analysis.canvas || padRef.current.P !== P) padRef.current = { src: analysis.canvas, P, canvas: padCanvas(analysis.canvas, P) };
-    const padded = padRef.current.canvas;
+    const padded = padRef.current.canvas, m = session.mid;
 
-    const draw = (tt) => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.save();
-      ctx.beginPath(); ctx.arc(canvas.width / 2, canvas.height / 2, canvas.width / 2, 0, Math.PI * 2); ctx.clip();
-      ctx.fillStyle = '#0b0b0d'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      const m = session.mid, x0 = cx - side / 2, y0 = cy - side / 2;
-      ctx.save(); ctx.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
-      if (view === 'left') drawHalfComposite(ctx, padded, m, +1, P);
-      else if (view === 'right') drawHalfComposite(ctx, padded, m, -1, P);
-      else ctx.drawImage(padded, -P, -P);
-      ctx.restore();
-      ctx.fillStyle = view === 'mask' ? 'rgba(6,6,8,.62)' : 'rgba(0,0,0,.28)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      if (view === 'mask' && analysis.maskUsable) {
-        const n = Math.min(720, canvas.width), off = document.createElement('canvas'); off.width = n; off.height = n;
-        const ov = maskSymmetryOverlay(analysis.confidenceFilteredMask, analysis.validity, analysis.width, analysis.height, m, x0, y0, side, n);
-        off.getContext('2d').putImageData(ov.image, 0, 0);
-        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
-        if (onMatch && !matchSent) { matchSent = true; onMatch(ov.match); }
-      }
-      // midline (every view)
-      const mt = view === 'points' ? Math.min(1, tt * 2.2) : 1;
-      ctx.strokeStyle = 'rgba(220,20,60,.95)'; ctx.lineWidth = 2 * dpr; ctx.setLineDash([]);
-      ctx.shadowColor = 'rgba(220,20,60,.9)'; ctx.shadowBlur = 10 * dpr;
-      ctx.beginPath(); ctx.moveTo(X(m.A), Y(m.A)); ctx.lineTo(X(m.A) + (X(m.B) - X(m.A)) * mt, Y(m.A) + (Y(m.B) - Y(m.A)) * mt); ctx.stroke();
-      ctx.shadowBlur = 0;
-      // pairs (points view only)
-      if (view === 'points') pins.forEach((p, i) => {
-        const a = Math.max(0, Math.min(1, (tt - 0.25 - (i / pins.length) * 0.6) * 6));
-        if (a <= 0) return;
-        const col = colorOf(regions[p.region]);
-        ctx.globalAlpha = a;
-        ctx.strokeStyle = col; ctx.lineWidth = 1.2 * dpr; ctx.setLineDash([3 * dpr, 4 * dpr]);
-        ctx.beginPath();
-        for (const sg of gapSegments({ x: X(p.l), y: Y(p.l) }, { x: X(p.r), y: Y(p.r) }, { x: X(m.A), y: Y(m.A) }, { x: X(m.B), y: Y(m.B) }, 9 * dpr)) { ctx.moveTo(sg[0], sg[1]); ctx.lineTo(sg[2], sg[3]); }
-        ctx.stroke(); ctx.setLineDash([]);
-        for (const q of [p.l, p.r]) {
-          ctx.fillStyle = '#0b0b0d'; ctx.beginPath(); ctx.arc(X(q), Y(q), 5.2 * dpr, 0, 7); ctx.fill();
-          ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(q), Y(q), 3.6 * dpr, 0, 7); ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-      });
-      ctx.restore();
-    };
-    const step = (now) => { const tt = Math.min(1, (now - t0) / DUR); draw(tt); if (tt < 1) raf = requestAnimationFrame(step); };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [mode, analysis, session, regions, colorOf, view, onMatch]);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(canvas.width / 2, canvas.height / 2, canvas.width / 2, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#0b0b0d'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.save(); ctx.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+    ctx.filter = 'grayscale(.3) contrast(1.08) brightness(.92)';          // same tone as the scanning photo
+    if (view === 'left') drawHalfComposite(ctx, padded, m, +1, P);
+    else if (view === 'right') drawHalfComposite(ctx, padded, m, -1, P);
+    else ctx.drawImage(padded, -P, -P);
+    ctx.restore();
+    if (view === 'mask' && analysis.maskUsable) {
+      ctx.fillStyle = 'rgba(6,6,8,.62)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const n = Math.min(720, canvas.width), off = document.createElement('canvas'); off.width = n; off.height = n;
+      const ov = maskSymmetryOverlay(analysis.confidenceFilteredMask, analysis.validity, W, H, m, x0, y0, side, n);
+      off.getContext('2d').putImageData(ov.image, 0, 0);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
+      if (onMatch) onMatch(ov.match);
+    }
+    ctx.strokeStyle = '#dc143c'; ctx.lineWidth = 2.6 * dpr; ctx.shadowColor = 'rgba(220,20,60,.95)'; ctx.shadowBlur = 8 * dpr;
+    ctx.beginPath(); ctx.moveTo(X(m.A), Y(m.A)); ctx.lineTo(X(m.B), Y(m.B)); ctx.stroke();
+    ctx.restore();
+  }, [live, analysis, session, view, onMatch]);
 
   // ── scan mode: worlds = photo + its vector layers, placed so the face fills the disc ──
   let w0 = null, w1 = null, fr0 = null, fr1 = null, active = 0, lock = null, info0 = null, info1 = null;
-  if (mode === 'scan') {
-    const F = scan && scan.face, L = scan && scan.level, showL = !!L && tl >= TL.level;
+  if (live && scan) {
+    const F = scan.face, L = scan.level, showL = !!L && T1 >= TL.level;
     w0 = F ? { w: F.w, h: F.h, box: F.box } : nat ? { w: nat.w, h: nat.h, box: null } : null;
     w1 = showL && L.url ? { w: L.w, h: L.h, box: L.box } : null;
     fr0 = w0 && framing(w0, w0.box); fr1 = w1 && framing(w1, w1.box);
     active = w1 ? 1 : 0;
     info0 = showL && !w1 ? L : F; info1 = L;
     lock = (w1 ? fr1 : fr0) && (w1 ? fr1 : fr0).lock;
+  } else if (mode === 'done' && analysis && view !== 'flip') {
+    lock = framing({ w: analysis.width, h: analysis.height }, faceBox(analysis.lm, analysis.width, analysis.height)).lock;
   }
   const origin = (b) => (b ? `${f1(b.cx * 100)}% ${f1(b.cy * 100)}%` : '50% 50%');
 
   return (
     <div className={'scan scan-' + mode} role="img" aria-label={label}>
       <div className="scan-disc">
-        {mode === 'scan' ? (
+        {live ? (
           <>
-            <div className={'scan-world w0' + (w1 ? ' gone' : '')} style={fr0 ? { left: fr0.left + '%', top: fr0.top + '%', width: fr0.W + '%', height: fr0.H + '%' } : { opacity: 0 }}>
-              <EdgeFill url={src} />
-              <img src={src} alt="" draggable="false" onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
-              {w0 && info0 && <Layers world={w0} info={info0} late={!w1} tl={tl} scan={scan} />}
-            </div>
+            {!(mode === 'done' && w1) && (
+              <div className={'scan-world w0' + (w1 ? ' gone' : '')} style={fr0 ? { left: fr0.left + '%', top: fr0.top + '%', width: fr0.W + '%', height: fr0.H + '%' } : { opacity: 0 }}>
+                <EdgeFill url={src} />
+                <img src={src} alt="" draggable="false" onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
+                {w0 && info0 && <Layers world={w0} info={info0} late={!w1} tl={T1} scan={scan} />}
+              </div>
+            )}
             {w1 && fr1 && (
-              <div className="scan-world w1" style={{ left: fr1.left + '%', top: fr1.top + '%', width: fr1.W + '%', height: fr1.H + '%', '--spin': f1(scan.level.spin) + 'deg', transformOrigin: origin(w1.box) }}>
+              <div className="scan-world w1" style={{ left: fr1.left + '%', top: fr1.top + '%', width: fr1.W + '%', height: fr1.H + '%', '--spin': (mode === 'done' ? 0 : f1(scan.level.spin)) + 'deg', transformOrigin: origin(w1.box) }}>
                 <EdgeFill url={scan.level.url} />
                 <img src={scan.level.url} alt="" draggable="false" />
-                <Layers world={w1} info={info1} late tl={tl} scan={scan} />
+                <Layers world={w1} info={info1} late tl={T1} scan={scan} />
               </div>
             )}
           </>
         ) : <canvas ref={cv} className={view === 'flip' ? 'flip' : ''} />}
-        {mode === 'scan' && lock && <i className="scan-lock" style={{ left: lock.l + '%', top: lock.t + '%', width: lock.w + '%', height: lock.h + '%' }} />}
+        {lock && <i className="scan-lock" style={{ left: lock.l + '%', top: lock.t + '%', width: lock.w + '%', height: lock.h + '%' }} />}
       </div>
       <i className="scan-ring r1" /><i className="scan-ring r2" />
       {mode === 'scan' && (

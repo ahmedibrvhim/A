@@ -75,7 +75,7 @@ function CloudShape({ w, h }) {
 
 const Typed = ({ text, n }) => (<>{text.slice(0, n)}<span className="oracle-hide">{text.slice(n)}</span></>);
 
-export default function SkullOracle({ title = '', body = '', score = null, mood = 'calm', speakKey = 0, busy = false, fmt = (v) => v.toFixed(1), onDone }) {
+export default function SkullOracle({ title = '', body = '', score = null, mood = 'calm', speakKey = 0, busy = false, fmt = (v) => v.toFixed(1), onDone, onTap, tapLabel, delay = 0 }) {
   const stageRef = useRef(null), mouthRef = useRef(null), browRef = useRef(null), bodyRef = useRef(null);
   const sheet = useRef(null), brows = useRef(null);
   const jaw = useRef(0), shown = useRef(0), frame = useRef(0), raf = useRef(0), skip = useRef(null);
@@ -132,13 +132,12 @@ export default function SkullOracle({ title = '', body = '', score = null, mood 
   // typewriter
   useEffect(() => {
     if (!title && !body) { setN(0); setOpen(false); return undefined; }
-    setOpen(true);
-    if (reducedMotion()) { setN(full.length); return undefined; }
-    let i = 0, pause = 0;
-    setN(0); setSpeaking(true);
+    if (reducedMotion()) { setOpen(true); setN(full.length); doneRef.current && doneRef.current(); return undefined; }
+    let i = 0, pause = 0, id = 0, wait = 0;
+    setN(0); setOpen(!delay);
     const per = Math.max(1, Math.ceil(full.length / 240));
-    const finish = () => { clearInterval(id); setN(full.length); setSpeaking(false); jaw.current = 0; doneRef.current && doneRef.current(); };
-    const id = setInterval(() => {
+    const finish = () => { clearTimeout(wait); clearInterval(id); setOpen(true); setN(full.length); setSpeaking(false); jaw.current = 0; doneRef.current && doneRef.current(); };
+    const start = () => { setOpen(true); setSpeaking(true); id = setInterval(() => {
       if (pause > 0) { pause--; jaw.current = 0; return; }
       i = Math.min(full.length, i + per); setN(i);
       const ch = full[i - 1] || ' ';
@@ -147,9 +146,10 @@ export default function SkullOracle({ title = '', body = '', score = null, mood 
       else if (/\s/.test(ch)) jaw.current = 0.05;
       else jaw.current = /[aeiouAEIOUاويىo]/.test(ch) ? 0.72 + 0.28 * rnd(i) : 0.3 + 0.3 * rnd(i + 7);
       if (i >= full.length) finish();
-    }, 34);
+    }, 34); };
+    wait = setTimeout(start, delay);
     skip.current = finish;
-    return () => { clearInterval(id); setSpeaking(false); jaw.current = 0; skip.current = null; };
+    return () => { clearTimeout(wait); clearInterval(id); setSpeaking(false); jaw.current = 0; skip.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speakKey]);
 
@@ -164,11 +164,15 @@ export default function SkullOracle({ title = '', body = '', score = null, mood 
     return () => ro && ro.disconnect();
   }, [open, score != null]);
 
+  const tap = () => { if (skip.current) skip.current(); if (onTap) onTap(); };
+  const tapKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } };
+  const tapProps = onTap ? { role: 'button', tabIndex: 0, 'aria-label': tapLabel, onClick: tap, onKeyDown: tapKey } : {};
+
   const T = title.length;
   const tN = Math.min(n, T), bN = Math.max(0, n - T - 1);
   return (
     <div className={'oracle' + (speaking ? ' is-speaking' : '') + (open ? ' has-cloud' : '')}>
-      <div className={'skull oracle-skull' + (speaking ? ' is-speaking' : '')}>
+      <div className={'skull oracle-skull' + (speaking ? ' is-speaking' : '') + (onTap ? ' is-tappable' : '')} {...tapProps}>
         <div className="skull-stage" ref={stageRef}>
           <span className="skull-ring" aria-hidden="true" />
           <span className="skull-wave" aria-hidden="true" />
@@ -185,7 +189,7 @@ export default function SkullOracle({ title = '', body = '', score = null, mood 
       </div>
 
       {open && (
-        <div className="oracle-cloud" onClick={() => skip.current && skip.current()}>
+        <div className="oracle-cloud" onClick={tap}>
           <CloudShape w={box.w} h={box.h} />
           <div className="oracle-cloud-body" ref={bodyRef}>
             {shownScore != null && (

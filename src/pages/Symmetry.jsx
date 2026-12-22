@@ -21,6 +21,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const colorOf = (v) => (v == null ? '#777' : v >= 85 ? '#2ecc71' : v >= 70 ? '#f0b429' : '#dc143c');
 const band = (v) => (v >= 90 ? 0 : v >= 80 ? 1 : v >= 70 ? 2 : v >= 60 ? 3 : 4);
 
+const Ico = ({ children }) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+);
+const VIEW_ICON = {
+  points: <Ico><path d="M12 3v18" /><circle cx="6" cy="9" r="1.8" /><circle cx="18" cy="9" r="1.8" /><circle cx="7.5" cy="16" r="1.8" /><circle cx="16.5" cy="16" r="1.8" /></Ico>,
+  mask: <Ico><path d="M5 9a7 7 0 0 1 14 0v3c0 5-4 9-7 9s-7-4-7-9z" /><path d="M9 11h.01M15 11h.01M10 16h4" /></Ico>,
+  left: <Ico><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" /><path d="M12 4a8 8 0 0 1 0 16" /></Ico>,
+  right: <Ico><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" /><path d="M12 4a8 8 0 0 0 0 16" /></Ico>,
+  flip: <Ico><path d="M12 3v18" strokeDasharray="2 3" /><path d="M9 7l-6 10h6zM15 7l6 10h-6z" /></Ico>,
+};
+
 function SymmetryTool() {
   const { t, lang } = useLang();
   const [phase, setPhase] = useState('guide');            // guide | idle | busy | error | ready
@@ -37,10 +48,14 @@ function SymmetryTool() {
   const [say, setSay] = useState({ key: 0, title: '', body: '', mood: 'calm' });
   const [drag, setDrag] = useState(false);
   const [view, setView] = useState('points');             // points | mask | left | right | flip
+  const [revealed, setRevealed] = useState(false);        // results are shown once the skull has finished (or is tapped)
   const run = useRef(0);
   const reportRef = useRef(null);
+  const heroRef = useRef(null);
+  const fitRef = useRef(null);
+  const revealTimer = useRef(0);
 
-  const speak = useCallback((title, body, mood = 'calm') => setSay((s) => ({ key: s.key + 1, title, body, mood })), []);
+  const speak = useCallback((title, body, mood = 'calm', verdictSaid = false) => setSay((s) => ({ key: s.key + 1, title, body, mood, verdict: verdictSaid })), []);
   const num = useCallback((v, d = 1) => (v == null ? '—' : v.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: d, minimumFractionDigits: d })), [lang]);
   const regionLabel = useCallback((r) => t('sym.region.' + r), [t]);
   useEffect(() => () => { if (src) URL.revokeObjectURL(src); }, [src]);
@@ -73,7 +88,7 @@ function SymmetryTool() {
     else if (phase === 'idle') speak(t('sym.hello.t'), t('sym.hello.b'), 'stern');
     else if (phase === 'busy') speak(t('sym.busy.t'), t('sym.busy.b'), 'stern');
     else if (phase === 'error') speak(t('sym.err.t'), t('sym.err.' + errCode), 'sad');
-    else if (phase === 'ready' && data) { const v = verdict(data.res, data.session.quality); speak(v.title, v.body, MOOD_BY_TIER[v.tier]); }
+    else if (phase === 'ready' && data) { const v = verdict(data.res, data.session.quality); speak(v.title, v.body, MOOD_BY_TIER[v.tier], true); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, lang, data]);
 
@@ -105,10 +120,57 @@ function SymmetryTool() {
     return () => cancelAnimationFrame(raf);
   }, [phase]);
 
+  // ── results: the skull talks first (page locked), then they open by themselves ──
+  const talking = phase === 'ready' && !!data && !revealed;
+  const reveal = useCallback(() => { clearTimeout(revealTimer.current); setRevealed(true); }, []);
+  const onSpoken = () => { if (phase === 'ready' && say.verdict && !revealed) { clearTimeout(revealTimer.current); revealTimer.current = setTimeout(reveal, 1200); } };
+  useEffect(() => () => clearTimeout(revealTimer.current), [data]);
+
+  // no scrolling while the skull is giving the result
+  useEffect(() => {
+    if (!talking) return undefined;
+    const root = document.documentElement, body = document.body;
+    const prev = [root.style.overflow, body.style.overflow];
+    root.style.overflow = 'hidden'; body.style.overflow = 'hidden';
+    const stopTouch = (e) => { if (e.touches.length < 2 && e.cancelable) e.preventDefault(); };
+    const stopWheel = (e) => { if (!e.ctrlKey) e.preventDefault(); };
+    const stopKey = (e) => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(e.key)) e.preventDefault(); };
+    document.addEventListener('touchmove', stopTouch, { passive: false });
+    document.addEventListener('wheel', stopWheel, { passive: false });
+    window.addEventListener('keydown', stopKey);
+    return () => {
+      root.style.overflow = prev[0]; body.style.overflow = prev[1];
+      document.removeEventListener('touchmove', stopTouch); document.removeEventListener('wheel', stopWheel); window.removeEventListener('keydown', stopKey);
+    };
+  }, [talking]);
+
+  // skull + cloud must fit one screen (nothing can be scrolled to), so shrink them on short screens
+  useLayoutEffect(() => {
+    const hero = heroRef.current, fit = fitRef.current;
+    if (!hero || !fit) return undefined;
+    if (phase !== 'ready') { fit.style.transform = ''; return undefined; }
+    const size = () => {
+      const k = Math.min(1, (hero.clientHeight - 56) / Math.max(1, fit.offsetHeight));
+      fit.style.transform = k < 1 ? `scale(${k})` : '';
+    };
+    size();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(size) : null;
+    if (ro) { ro.observe(fit); ro.observe(hero); }
+    return () => ro && ro.disconnect();
+  }, [phase]);
+
+  // glide down to the results as they animate in
+  useEffect(() => {
+    if (!revealed) return undefined;
+    const soft = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const id = setTimeout(() => { if (reportRef.current) reportRef.current.scrollIntoView({ behavior: soft ? 'smooth' : 'auto', block: 'start' }); }, 120);
+    return () => clearTimeout(id);
+  }, [revealed]);
+
   async function handleFile(file) {
     if (!file) return;
     const id = ++run.current;
-    setErrCode(null); setData(null); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); setMatch(null); done.current = false; finish.current = null; setPct(0); setView('points');
+    setErrCode(null); setData(null); setRevealed(false); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); setMatch(null); done.current = false; finish.current = null; setPct(0); setView('points');
     setSrc(URL.createObjectURL(file));
     setPhase('busy'); setStage('models');
     try {
@@ -138,7 +200,7 @@ function SymmetryTool() {
   }
   const onPick = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; handleFile(f); };
   const onDrop = (e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files && e.dataTransfer.files[0]; handleFile(f); };
-  const again = () => { run.current++; setPhase('idle'); setData(null); setSrc(null); };
+  const again = () => { run.current++; setPhase('idle'); setData(null); setRevealed(false); setSrc(null); };
   useEffect(() => {
     if (!zoomGuide) return undefined;
     const k = (e) => { if (e.key === 'Escape') setZoomGuide(false); };
@@ -147,6 +209,11 @@ function SymmetryTool() {
 
   const res = data && data.res;
   const q = data && data.session.quality;
+  // the line of text under the scanner: what is being done right now
+  const STEPS = ['landmarks', 'human', 'straighten', 'segment', 'midline'];
+  const stepNo = tl < 0 ? -1 : tl < TL.human ? 0 : tl < TL.level ? 1 : tl < TL.mask ? 2 : tl < TL.mid ? 3 : 4;
+  let stepKey = stepNo >= 0 ? STEPS[stepNo] : stage || 'models';
+  if (stepKey === 'models' && (mdl.phase === 'download' || mdl.phase === 'init')) stepKey += mdl.phase === 'download' ? '.dl' : '.init';
   const rows = useMemo(() => (res ? ORDER.filter((r) => res.regions[r] != null).map((r) => ({ r, v: res.regions[r] })) : []), [res]);
 
   return (
@@ -157,19 +224,16 @@ function SymmetryTool() {
       <div className={"container sym-main" + (phase === "busy" ? " is-busy" : "")}>
         {/* while scanning only the photo frame is on screen: no skull, no cloud */}
         {phase !== 'busy' && (
-          <div className={'sym-hero' + (phase === 'ready' ? ' is-ready' : '')}>
-            <SkullOracle
-              title={say.title} body={say.body} mood={say.mood} speakKey={say.key}
-              score={phase === 'ready' && res ? res.total : null} fmt={(v) => num(v, 1)}
-            />
-            {phase === 'ready' && res && (
-              <button type="button" className="sym-cue" onClick={() => reportRef.current && reportRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-                <span>{t('sym.scroll')}</span>
-                <svg width="28" height="34" viewBox="0 0 28 34" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M5 4l9 8 9-8" /><path d="M5 13l9 8 9-8" /><path d="M5 22l9 8 9-8" />
-                </svg>
-              </button>
-            )}
+          <div className={'sym-hero' + (phase === 'ready' ? ' is-ready' : '')} ref={heroRef}>
+            <div className="sym-hero-fit" ref={fitRef}>
+              <SkullOracle
+                title={say.title} body={say.body} mood={say.mood} speakKey={say.key}
+                score={phase === 'ready' && res ? res.total : null} fmt={(v) => num(v, 1)}
+                delay={phase === 'ready' ? 700 : 0} onDone={onSpoken}
+                onTap={talking && say.verdict ? reveal : undefined} tapLabel={t('sym.tap')}
+              />
+            </div>
+            {talking && <p className="sym-tap" aria-hidden="true">{t('sym.tap')}</p>}
           </div>
         )}
 
@@ -241,17 +305,29 @@ function SymmetryTool() {
         {phase === 'busy' && (
           <section className="sym-scanner" aria-live="polite">
             <ScanFrame mode="scan" src={src} pct={pct} tl={tl} scan={scan} label={t('sym.scan.alt')} />
+            <div className="sym-scan-status">
+              <b key={stepKey}>{t('sym.stage.' + stepKey)}</b>
+              <ol className="sym-dots" aria-hidden="true">
+                {STEPS.map((k, i) => <li key={k} className={i < stepNo ? 'done' : i === stepNo ? 'now' : ''} />)}
+              </ol>
+              <span className="sym-scan-badges">
+                {tl >= TL.level && <span className="sym-human">✓ {t('sym.human.ok')}</span>}
+                {tl >= TL.level && scan.level && Math.abs(scan.level.angle) >= 0.5 && <em className="sym-lvl" dir="ltr">{num(Math.abs(scan.level.angle), 1)}°</em>}
+              </span>
+            </div>
           </section>
         )}
 
-        {phase === 'ready' && res && (
+        {phase === 'ready' && res && revealed && (
           <section className="sym-report" ref={reportRef}>
             <div className="sym-report-grid">
               <div className="sym-report-photo">
-                <ScanFrame mode="done" view={view} onMatch={setMatch} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
+                <ScanFrame mode="done" view={view} src={src} scan={scan} onMatch={setMatch} analysis={data.analysis} session={data.session} label={t('sym.scan.alt')} />
                 <div className="sym-views" role="group" aria-label={t('sym.view.title')}>
                   {['points', 'mask', 'left', 'right', 'flip'].filter((v) => v !== 'mask' || data.analysis.maskUsable).map((v) => (
-                    <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{t('sym.view.' + v)}</button>
+                    <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>
+                      {VIEW_ICON[v]}<span>{t('sym.view.' + v)}</span>
+                    </button>
                   ))}
                 </div>
                 <p className="muted small sym-view-cap" aria-live="polite">{t('sym.view.cap.' + view)}</p>
@@ -265,14 +341,13 @@ function SymmetryTool() {
                 )}
               </div>
               <div className="sym-report-feats card">
-                <h2 className="card-title">{t('sym.res.features')}</h2>
+                <h2 className="sym-feats-h">{t('sym.res.features')}</h2>
                 <ul className="sym-feats">
                   {rows.map(({ r, v }, i) => (
                     <li key={r} style={{ '--d': i * 90 + 'ms' }}>
-                      <span className="n">{regionLabel(r)}</span>
-                      <b dir="ltr" style={{ color: colorOf(v) }}>{num(v, 1)}%</b>
+                      <span className="n">{regionLabel(r)}<em>{t('sym.band.' + band(v))}</em></span>
                       <div className="bar"><i style={{ width: v + '%', background: colorOf(v) }} /></div>
-                      <em>{t('sym.band.' + band(v))}</em>
+                      <b dir="ltr" style={{ color: colorOf(v) }}>{num(v, 1)}%</b>
                     </li>
                   ))}
                 </ul>
@@ -286,7 +361,12 @@ function SymmetryTool() {
                 {q.tips[0] && q.tier !== 'good' && <span> — {t(q.tips[0].key, q.tips[0].params)}</span>}
               </p>
             )}
-            <div className="sym-again"><button type="button" className="btn btn-primary" onClick={again}>{t('sym.again')}</button></div>
+            <div className="sym-again">
+              <button type="button" className="sym-rescan" onClick={again}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" /></svg>
+                {t('sym.again')}
+              </button>
+            </div>
           </section>
         )}
       </div>
