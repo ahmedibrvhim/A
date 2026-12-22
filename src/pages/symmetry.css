@@ -409,5 +409,18 @@
 /* phone, while scanning: skull at the top and the whole scan circle on the same screen */
 @media (max-width: 760px) {
   .sym-page .sym-main.is-busy { gap: 8px; }
-  .sym-main.is-busy .scan { --sz: clamp(220px, calc(100svh - 530px), min(78vw, 340px)); }
+  .sym-main.is-busy .scan { --sz: clamp(220px, calc(100svh - 465px), min(78vw, 340px)); }
+}
+
+/* ════════ v7: phone, the cloud sits tight under the skull ════════ */
+@media (max-width: 760px) {
+  .sym-page .oracle { row-gap: 0; padding-bottom: 0; }
+  .sym-page .oracle-cloud { justify-self: stretch; margin-top: -4px; padding: 22px 26px 20px; }
+  .sym-page .oracle-cloud-body { width: 100%; min-width: 0; max-width: none; text-align: center; }
+  .sym-page .oracle-score { justify-content: center; margin-bottom: 0; }
+  .sym-page .oracle-title { margin: 0 0 2px; min-height: 0; }
+  .sym-page .oracle-text { font-size: .83rem; line-height: 1.45; }
+  .sym-page .oracle-puff { display: none; }
+  .sym-page .sym-main { gap: 14px; }
+  .sym-page .sym-main.is-busy { gap: 6px; }
 }

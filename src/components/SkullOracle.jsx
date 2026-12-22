@@ -156,7 +156,8 @@ export default function SkullOracle({ title = '', body = '', score = null, mood 
   // fit the cloud outline to the text
   useLayoutEffect(() => {
     const el = bodyRef.current; if (!el) return undefined;
-    const read = () => setBox({ w: Math.round(el.offsetWidth + 56), h: Math.round(el.offsetHeight + 56) });
+    // outline = the real size of the cloud box, whatever padding the screen size gives it
+    const read = () => setBox({ w: el.parentElement.offsetWidth, h: el.parentElement.offsetHeight });
     read();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null;
     if (ro) ro.observe(el);
