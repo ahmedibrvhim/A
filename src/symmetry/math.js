@@ -10,6 +10,8 @@
   - Pin pairs are ordered [image-left, image-right].
 */
 
+import { robustMidline } from './reference.js';
+
 export const DEG = 180 / Math.PI;
 
 // ───────────────────────── pin pairs / regions ─────────────────────────
@@ -102,9 +104,10 @@ export function poseFromAngles(angles, ratio = 1) {
   const turn = angles.pitch, nod = angles.yaw;       // see eulerFromMatrix: spec "pitch" = turn, spec "yaw" = nod
   const worst = Math.max(Math.abs(angles.yaw), Math.abs(angles.pitch));
   let level = 'ok';
-  if (worst > GATE.compensate || ratio > GATE.ratio) level = 'warn';
+  const turned = Math.abs(turn) >= 3 ? ratio : 1;        // an off-centre nose alone is not head rotation
+  if (worst > GATE.compensate || turned > GATE.ratio) level = 'warn';
   else if (worst > GATE.ok) level = 'compensate';
-  return { level, severe: worst >= GATE.strong || ratio > 1.4, turn, nod, worst, ratio };
+  return { level, severe: worst >= GATE.strong || turned > 1.4, turn, nod, worst, ratio };
 }
 
 export function cheekNoseRatio(lm) {
@@ -193,20 +196,21 @@ export const pinScoreFromError = (meanNormErr, k = PIN_K) => 100 * Math.exp(-k *
 
 /*
   pins: [{ id, region, l, r, dl?, dr?, enabled? }]   (enabled === false -> excluded from the score)
-  Per-pin error d_i = | reflect(P_left) - P_right |, normalised by the inter-ocular distance S (pupils, else outer eye corners;
-  S is measured even if the pupil pins are excluded from the average).
+  Per-pin error d_i = | reflect(P_left) - P_right |, normalised by S = outer eye-corner distance (pupils only as a fallback;
+  S is measured even if those pins are excluded from the average).
 */
-export function scorePins(pins, A, B, useComp = false, k = PIN_K) {
+export function scorePins(pins, A, B, useComp = false, k = PIN_K, axisFor = null) {
   const eff = (p, d) => (useComp && d ? { x: p.x + d.x, y: p.y + d.y } : p);
   const per = pins.map((p) => {
     const l = eff(p.l, p.dl), r = eff(p.r, p.dr);
-    const refl = reflectPoint(l, A, B);
-    return { id: p.id, region: p.region, enabled: p.enabled !== false, l, r, refl, d: Math.hypot(refl.x - r.x, refl.y - r.y) };
+    const axis = axisFor ? axisFor(p.region) : { A, B };
+    const refl = axis ? reflectPoint(l, axis.A, axis.B) : null;          // no independent axis: not measured
+    return { id: p.id, region: p.region, enabled: p.enabled !== false, l, r, refl, d: refl ? Math.hypot(refl.x - r.x, refl.y - r.y) : null };
   });
-  const eye = per.find((q) => q.id === 'pupil') || per.find((q) => q.id === 'eye_outer');
+  const eye = per.find((q) => q.id === 'eye_outer') || per.find((q) => q.id === 'pupil');
   const S = Math.max(1, eye ? Math.hypot(eye.l.x - eye.r.x, eye.l.y - eye.r.y) : 1);
-  per.forEach((q) => { q.e = q.d / S; });
-  const active = per.filter((q) => q.enabled);
+  per.forEach((q) => { q.e = q.d == null ? null : q.d / S; });
+  const active = per.filter((q) => q.enabled && q.e != null);
   const mean = (arr) => (arr.length ? arr.reduce((s, q) => s + q.e, 0) / arr.length : null);
   const regions = {};
   for (const reg of REGIONS) {
@@ -341,8 +345,9 @@ export const NOSE_SEPTUM_PAIR = [97, 326];                 // inner nostril rims
 export const NOSE_K_BOOST = 2;                             // the nose is the most visible midline feature: steeper curve than the other regions
 export const NOSE_WEIGHTS = { wings: 0.2, bridge: 0.3, septum: 0.5 };
 
-export function scoreNose(pts, yTop, yBot, S, k = PIN_K) {
-  const axis = fitAnatomicalMidline(pts, yTop, yBot, FACE_AXIS_IDS);
+export function scoreNose(pts, yTop, yBot, S, k = PIN_K, axisIn) {
+  const axis = axisIn !== undefined ? axisIn : robustMidline(pts, yTop, yBot, 'nose');
+  if (!axis) return { score: null, err: null, axis: null, uncertainty: null };      // no biased fallback
   const norm = Math.max(1, S);
   const dx = axis.B.x - axis.A.x, dy = axis.B.y - axis.A.y, len = Math.hypot(dx, dy) || 1;
   const dist = (p) => Math.abs((p.x - axis.A.x) * dy - (p.y - axis.A.y) * dx) / len;
@@ -356,7 +361,7 @@ export function scoreNose(pts, yTop, yBot, S, k = PIN_K) {
   const septum = [...NOSE_SEPTUM_IDS.map((i) => pts[i]), rimMid].map((p) => (2 * dist(p)) / norm);
   const wingErr = mean(wing), bridgeErr = mean(bridge), septumErr = mean(septum);
   const err = NOSE_WEIGHTS.wings * wingErr + NOSE_WEIGHTS.bridge * bridgeErr + NOSE_WEIGHTS.septum * septumErr;
-  return { score: pinScoreFromError(err, k * NOSE_K_BOOST), err, wingErr, bridgeErr, septumErr, axis };
+  return { uncertainty: axis.uncertainty, score: pinScoreFromError(err, k * NOSE_K_BOOST), err, wingErr, bridgeErr, septumErr, axis };
 }
 
 // ───────────────────────── mouth score (same idea as the nose) ─────────────────────────
@@ -370,8 +375,9 @@ export const MOUTH_PAIRS = [[61, 291], [78, 308], [37, 267], [84, 314], [91, 321
 export const MOUTH_CENTRE_IDS = [0, 13, 14, 17];
 export const MOUTH_K_BOOST = 1.5;
 
-export function scoreMouth(pts, yTop, yBot, S, k = PIN_K) {
-  const axis = fitAnatomicalMidline(pts, yTop, yBot, FACE_AXIS_IDS);
+export function scoreMouth(pts, yTop, yBot, S, k = PIN_K, axisIn) {
+  const axis = axisIn !== undefined ? axisIn : robustMidline(pts, yTop, yBot, 'mouth');
+  if (!axis) return { score: null, err: null, axis: null, uncertainty: null };      // no biased fallback
   const norm = Math.max(1, S);
   const dx = axis.B.x - axis.A.x, dy = axis.B.y - axis.A.y, len = Math.hypot(dx, dy) || 1;
   const dist = (p) => Math.abs((p.x - axis.A.x) * dy - (p.y - axis.A.y) * dx) / len;
@@ -382,7 +388,7 @@ export function scoreMouth(pts, yTop, yBot, S, k = PIN_K) {
   });
   const centre = MOUTH_CENTRE_IDS.map((i) => (2 * dist(pts[i])) / norm);
   const pairErr = mean(pairs), centreErr = mean(centre), err = 0.5 * pairErr + 0.5 * centreErr;
-  return { score: pinScoreFromError(err, k * MOUTH_K_BOOST), err, pairErr, centreErr, axis };
+  return { uncertainty: axis.uncertainty, score: pinScoreFromError(err, k * MOUTH_K_BOOST), err, pairErr, centreErr, axis };
 }
 
 // ───────────────────────── eyes score ─────────────────────────
@@ -396,15 +402,16 @@ export function scoreMouth(pts, yTop, yBot, S, k = PIN_K) {
 export const EYE_PAIRS = [[133, 362], [33, 263], [159, 386], [158, 385], [160, 387], [145, 374], [144, 373], [153, 380]];
 export const EYES_K_BOOST = 2.5;
 
-export function scoreEyes(pts, yTop, yBot, S, k = PIN_K) {
-  const axis = fitAnatomicalMidline(pts, yTop, yBot, FACE_AXIS_IDS);
+export function scoreEyes(pts, yTop, yBot, S, k = PIN_K, axisIn) {
+  const axis = axisIn !== undefined ? axisIn : robustMidline(pts, yTop, yBot, 'eyes');
+  if (!axis) return { score: null, err: null, axis: null, uncertainty: null };      // no biased fallback
   const norm = Math.max(1, S);
   const errs = EYE_PAIRS.map(([a, b]) => {
     const refl = reflectPoint(pts[a], axis.A, axis.B);
     return Math.hypot(refl.x - pts[b].x, refl.y - pts[b].y) / norm;
   });
   const err = errs.reduce((t, v) => t + v, 0) / errs.length;
-  return { score: pinScoreFromError(err, k * EYES_K_BOOST), err, axis };
+  return { uncertainty: axis.uncertainty, score: pinScoreFromError(err, k * EYES_K_BOOST), err, axis };
 }
 
 // ───────────────────────── nose measured from the PIXELS (mirror similarity) ─────────────────────────
@@ -508,14 +515,14 @@ export const MASK_FLOOR = 0.8;
 export const maskPoints = (iou) => Math.max(0, Math.min(100, ((iou - MASK_FLOOR) / (1 - MASK_FLOOR)) * 100));
 
 /*
-  Total = 0.60 * Score_mask + 0.40 * Score_pins, both 0..100. A missing part (no usable mask / every pin excluded) is dropped and the
+  Total = 0.25 * Score_mask + 0.75 * Score_pins (EXPERIMENTAL index: weights, k and MASK_FLOOR are not validated), both 0..100. A missing part (no usable mask / every pin excluded) is dropped and the
   remaining one carries the full weight, and `basis` says which parts were used so the UI can be honest about it.
 */
-export function combine(pinRes, maskIoUValue) {
+export function combine(pinRes, maskIoUValue, weights = WEIGHTS) {
   const maskScore = maskIoUValue == null ? null : maskPoints(maskIoUValue);
   const pinsScore = pinRes.score == null ? null : Math.max(0, Math.min(100, pinRes.score));
   let total = null, basis = 'none';
-  if (maskScore != null && pinsScore != null) { total = WEIGHTS.mask * maskScore + WEIGHTS.pins * pinsScore; basis = 'both'; }
+  if (maskScore != null && pinsScore != null) { total = (weights.mask * maskScore + weights.pins * pinsScore) / (weights.mask + weights.pins); basis = 'both'; }
   else if (maskScore != null) { total = maskScore; basis = 'mask'; }
   else if (pinsScore != null) { total = pinsScore; basis = 'pins'; }
   return { total, basis, maskScore, pinsScore, regions: { ...pinRes.regions }, meanErr: pinRes.meanErr, S: pinRes.S, k: pinRes.k, per: pinRes.per, activeCount: pinRes.activeCount };

@@ -272,7 +272,8 @@ ok('pose gate + tiers', () => {
   assert.equal(poseFromAngles({ pitch: 3, yaw: 2 }, 1.1).level, 'ok');
   assert.equal(poseFromAngles({ pitch: 8, yaw: 2 }, 1.1).level, 'compensate');
   assert.equal(poseFromAngles({ pitch: 13, yaw: 0 }, 1.1).level, 'warn');
-  assert.equal(poseFromAngles({ pitch: 1, yaw: 1 }, 1.3).level, 'warn');
+  assert.equal(poseFromAngles({ pitch: 1, yaw: 1 }, 1.3).level, 'ok');       // crooked nose, camera-facing head
+  assert.equal(poseFromAngles({ pitch: 4, yaw: 1 }, 1.3).level, 'warn');
   const lm = []; lm[234] = { x: 100 }; lm[454] = { x: 300 }; lm[1] = { x: 190 };
   near(cheekNoseRatio(lm).ratio, 110 / 90, 1e-9);
   assert.equal([95, 85, 75, 60, 20].map(tierOf).join(), '0,1,2,3,4');
