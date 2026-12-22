@@ -11,9 +11,9 @@ import { drawHalfComposite, maskSymmetryOverlay, padCanvas } from '../symmetry/c
                    0.60  the face outline (segmentation mask) is traced
                    0.80  the midline is drawn and every mirror pair is linked
                  The photo first fits the circle, then glides so the FACE fills it (`scan.face`), 
-    mode="done"  points (midline + coloured feature points) / mask / left / right, same framing as the scan; `flip` mirrors the picture. Outside the photo repeats the
+    mode="done"  points (midline + joined coloured points) / mask / left / right / flip (plain mirrored photo), same framing as the scan. Outside the photo repeats the
                  nearest edge pixel (never black).
-  props: src (object URL), pct, tl, scan {face, level, mask, plan}, onMatch, analysis + session + regions (done), colorOf, view, flip
+  props: src (object URL), pct, tl, scan {face, level, mask, plan}, onMatch, analysis + session + regions (done), colorOf, view
 */
 const ORDER = ['brows', 'eyes', 'nose', 'cheeks', 'mouth', 'jaw', 'chin'];
 export const TL = { human: 0.18, level: 0.34, mask: 0.6, mid: 0.8 };
@@ -61,18 +61,6 @@ function EdgeFill({ url }) {
 
 const f1 = (v) => Math.round(v * 10) / 10;
 
-// A pair line l -> r that would cross the midline A -> B is cut into two pieces with a small gap around the crossing,
-// so the dashed pair lines never form a "+" with the midline. Works in any coordinate system (gap in the same units).
-function gapSegments(l, r, A, B, gap) {
-  const bx = B.x - A.x, by = B.y - A.y, bl = Math.hypot(bx, by) || 1;
-  const dl = (bx * (l.y - A.y) - by * (l.x - A.x)) / bl, dr = (bx * (r.y - A.y) - by * (r.x - A.x)) / bl;
-  if (dl * dr >= 0) return [[l.x, l.y, r.x, r.y]];
-  const t = dl / (dl - dr), len = Math.hypot(r.x - l.x, r.y - l.y) || 1;
-  const t0 = Math.max(0, t - gap / len), t1 = Math.min(1, t + gap / len);
-  const at = (u) => [l.x + (r.x - l.x) * u, l.y + (r.y - l.y) * u];
-  return [[l.x, l.y, ...at(t0)], [...at(t1), r.x, r.y]];
-}
-
 // vector layers of one world (coordinates are pixels of that world's photo)
 function Layers({ world, info, late, tl, scan }) {
   const { w, h, box } = world;
@@ -104,7 +92,7 @@ function Layers({ world, info, late, tl, scan }) {
         <g>
           {plan.pins.map((p, i) => (
             <g key={i} className="sv-pair" style={{ animationDelay: 500 + i * 55 + 'ms' }}>
-              {gapSegments(p.l, p.r, plan.mid.A, plan.mid.B, unit * 0.014).map((g, k) => <line key={k} x1={f1(g[0])} y1={f1(g[1])} x2={f1(g[2])} y2={f1(g[3])} vectorEffect="non-scaling-stroke" />)}
+              <line x1={f1(p.l.x)} y1={f1(p.l.y)} x2={f1(p.r.x)} y2={f1(p.r.y)} vectorEffect="non-scaling-stroke" />
               <circle cx={p.l.x} cy={p.l.y} r={r * 1.7} /><circle cx={p.r.x} cy={p.r.y} r={r * 1.7} />
             </g>
           ))}
@@ -122,7 +110,7 @@ function faceBox(lm, W, H) {
   return { cx: (x0 + x1) / 2 / W, cy: (y0 + y1) / 2 / H, w: (x1 - x0) / W, h: (y1 - y0) / H };
 }
 
-export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, onMatch, analysis, session, regions, colorOf, label, view = 'points', flip = false }) {
+export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, onMatch, analysis, session, regions, colorOf, label, view = 'points' }) {
   const cv = useRef(null);
   const padRef = useRef(null);
   const [nat, setNat] = useState(null);
@@ -165,22 +153,30 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
         if (onMatch && !matchSent) { matchSent = true; onMatch(ov.match); }
       }
-      // midline
-      const mt = Math.min(1, tt * 2.2);
-      ctx.strokeStyle = '#dc143c'; ctx.lineWidth = 2.4 * dpr; ctx.shadowColor = 'rgba(220,20,60,.95)'; ctx.shadowBlur = 8 * dpr;
-      ctx.beginPath(); ctx.moveTo(X(m.A), Y(m.A)); ctx.lineTo(X(m.A) + (X(m.B) - X(m.A)) * mt, Y(m.A) + (Y(m.B) - Y(m.A)) * mt); ctx.stroke();
-      ctx.shadowBlur = 0;
-      // points view: only the feature points, coloured green / yellow / red by how well that feature matches
-      if (view === 'points') pins.forEach((p, i) => {
-        const a = Math.max(0, Math.min(1, (tt - 0.25 - (i / pins.length) * 0.6) * 6));
-        if (a <= 0) return;
-        ctx.globalAlpha = a;
-        for (const q of [p.l, p.r]) {
-          ctx.fillStyle = '#0b0b0d'; ctx.beginPath(); ctx.arc(X(q), Y(q), 5.4 * dpr, 0, 7); ctx.fill();
-          ctx.fillStyle = colorOf(regions[p.region]); ctx.beginPath(); ctx.arc(X(q), Y(q), 3.8 * dpr, 0, 7); ctx.fill();
-        }
+      // points view only: each pair joined by one unbroken line, the midline over it, then the points
+      if (view === 'points') {
+        const shown = (i) => Math.max(0, Math.min(1, (tt - 0.25 - (i / pins.length) * 0.6) * 6));
+        ctx.lineWidth = 1.3 * dpr;
+        pins.forEach((p, i) => {
+          if (!shown(i)) return;
+          ctx.globalAlpha = shown(i) * 0.85; ctx.strokeStyle = colorOf(regions[p.region]);
+          ctx.beginPath(); ctx.moveTo(X(p.l), Y(p.l)); ctx.lineTo(X(p.r), Y(p.r)); ctx.stroke();
+        });
         ctx.globalAlpha = 1;
-      });
+        const mt = Math.min(1, tt * 2.2);
+        ctx.strokeStyle = '#dc143c'; ctx.lineWidth = 2.4 * dpr; ctx.shadowColor = 'rgba(220,20,60,.95)'; ctx.shadowBlur = 8 * dpr;
+        ctx.beginPath(); ctx.moveTo(X(m.A), Y(m.A)); ctx.lineTo(X(m.A) + (X(m.B) - X(m.A)) * mt, Y(m.A) + (Y(m.B) - Y(m.A)) * mt); ctx.stroke();
+        ctx.shadowBlur = 0;
+        pins.forEach((p, i) => {
+          if (!shown(i)) return;
+          ctx.globalAlpha = shown(i);
+          for (const q of [p.l, p.r]) {
+            ctx.fillStyle = '#0b0b0d'; ctx.beginPath(); ctx.arc(X(q), Y(q), 5.4 * dpr, 0, 7); ctx.fill();
+            ctx.fillStyle = colorOf(regions[p.region]); ctx.beginPath(); ctx.arc(X(q), Y(q), 3.8 * dpr, 0, 7); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        });
+      }
       ctx.restore();
     };
     const step = (now) => { const tt = Math.min(1, (now - t0) / DUR); draw(tt); if (tt < 1) raf = requestAnimationFrame(step); };
@@ -219,7 +215,7 @@ export default function ScanFrame({ mode, src, pct = 0, tl = -1, scan = null, on
               </div>
             )}
           </>
-        ) : <canvas ref={cv} className={flip ? 'flip' : ''} />}
+        ) : <canvas ref={cv} className={view === 'flip' ? 'flip' : ''} />}
       </div>
       <i className="scan-ring r1" /><i className="scan-ring r2" />
       {mode === 'scan' && (

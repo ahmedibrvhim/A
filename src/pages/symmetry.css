@@ -498,6 +498,8 @@
 [dir='rtl'] .oracle-hint { direction: rtl; font-size: 1rem; }
 @keyframes hintGlow { 0%, 100% { box-shadow: 0 0 8px rgba(220,20,60,.45); } 50% { box-shadow: 0 0 22px rgba(255,45,85,.95); } }
 
+.sym-views button:disabled { opacity: .3; cursor: default; background: transparent; }
+
 /* invert: its own on / off button */
 .sym-invert { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; max-width: 420px; margin: 10px auto 0; padding: 11px 16px; font: inherit; font-size: .84rem; font-weight: 600; color: var(--text); background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; cursor: pointer; transition: background .2s, border-color .2s; -webkit-tap-highlight-color: transparent; }
 .sym-invert.on { background: linear-gradient(180deg, rgba(220,20,60,.34), rgba(139,0,0,.34)); border-color: rgba(220,20,60,.65); color: #fff; }

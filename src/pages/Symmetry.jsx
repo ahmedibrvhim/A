@@ -48,7 +48,7 @@ function SymmetryTool() {
   const [say, setSay] = useState({ key: 0, title: '', body: '', mood: 'calm' });
   const [drag, setDrag] = useState(false);
   const [view, setView] = useState('points');             // points | mask | left | right
-  const [flip, setFlip] = useState(false);                // mirror the picture (its own button, press again for normal)
+  const [flip, setFlip] = useState(false);                // inverted photo: its own mode, nothing drawn on it, same button goes back
   const [revealed, setRevealed] = useState(false);        // results are shown once the skull has finished (or is tapped)
   const run = useRef(0);
   const reportRef = useRef(null);
@@ -322,10 +322,10 @@ function SymmetryTool() {
           <section className="sym-report" ref={reportRef}>
             <div className="sym-report-grid">
               <div className="sym-report-photo">
-                <ScanFrame mode="done" view={view} flip={flip} onMatch={setMatch} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
+                <ScanFrame mode="done" view={flip ? 'flip' : view} onMatch={setMatch} analysis={data.analysis} session={data.session} regions={res.regions} colorOf={colorOf} label={t('sym.scan.alt')} />
                 <div className="sym-views" role="group" aria-label={t('sym.view.title')}>
                   {['points', 'mask', 'left', 'right'].filter((v) => v !== 'mask' || data.analysis.maskUsable).map((v) => (
-                    <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>
+                    <button key={v} type="button" className={!flip && view === v ? 'on' : ''} aria-pressed={!flip && view === v} disabled={flip} onClick={() => setView(v)}>
                       {VIEW_ICON[v]}<span>{t('sym.view.' + v)}</span>
                     </button>
                   ))}
@@ -334,7 +334,7 @@ function SymmetryTool() {
                   {VIEW_ICON.flip}<span>{t(flip ? 'sym.view.normal' : 'sym.view.flip')}</span>
                 </button>
                 <p className="muted small sym-view-cap" aria-live="polite">{t('sym.view.cap.' + (flip ? 'flip' : view))}</p>
-                {view === 'mask' && (
+                {view === 'mask' && !flip && (
                   <ul className="sym-legend" aria-label={t('sym.legend.title')}>
                     <li><i className="lg-line" />{t('sym.legend.outline')}</li>
                     <li><i className="lg-dash" />{t('sym.legend.mirror')}</li>

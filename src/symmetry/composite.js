@@ -21,7 +21,7 @@ export function halves(ctx, A0, B0) {
 // `pad` = how many pixels of edge extension `src` carries on every side (see padCanvas), so the photo still lines up with the midline
 export function drawHalfComposite(ctx, src, mid, keepSgn, pad = 0) {
   const h = halves(ctx, mid.A, mid.B);
-  ctx.save(); h.poly(keepSgn); ctx.clip(); ctx.drawImage(src, -pad, -pad); ctx.restore();
+  ctx.drawImage(src, -pad, -pad);             // whole photo underneath, so the two soft clip edges never leave a gap on the midline
   ctx.save(); h.poly(-keepSgn); ctx.clip(); ctx.transform(...h.mirror); ctx.drawImage(src, -pad, -pad); ctx.restore();
 }
 
