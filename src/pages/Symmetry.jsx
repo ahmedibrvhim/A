@@ -124,7 +124,7 @@ function SymmetryTool() {
   // ── results: the skull talks first (page locked), then they open by themselves ──
   const talking = phase === 'ready' && !!data && !revealed;
   const reveal = useCallback(() => { clearTimeout(revealTimer.current); setRevealed(true); }, []);
-  const onSpoken = () => { if (phase === 'ready' && say.verdict && !revealed) { clearTimeout(revealTimer.current); revealTimer.current = setTimeout(reveal, 1200); } };
+  const onSpoken = () => { if (phase === 'ready' && say.verdict && !revealed) { clearTimeout(revealTimer.current); revealTimer.current = setTimeout(reveal, 200); } };
   useEffect(() => () => clearTimeout(revealTimer.current), [data]);
 
   // no scrolling while the skull is giving the result
@@ -164,8 +164,8 @@ function SymmetryTool() {
   useEffect(() => {
     if (!revealed) return undefined;
     const soft = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const id = setTimeout(() => { if (reportRef.current) reportRef.current.scrollIntoView({ behavior: soft ? 'smooth' : 'auto', block: 'start' }); }, 120);
-    return () => clearTimeout(id);
+    const id = requestAnimationFrame(() => { if (reportRef.current) reportRef.current.scrollIntoView({ behavior: soft ? 'smooth' : 'auto', block: 'start' }); });
+    return () => cancelAnimationFrame(id);
   }, [revealed]);
 
   async function handleFile(file) {
