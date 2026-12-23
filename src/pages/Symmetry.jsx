@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLang } from '../i18n/LangContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -11,8 +11,6 @@ import { tierOf } from '../symmetry/math.js';
 import { FEATURES } from '../symmetry/features.js';
 import { featureMismatch } from '../symmetry/mismatch.js';
 import './symmetry.css';
-
-const SymmetryEditor = lazy(() => import('../components/SymmetryEditor.jsx'));      // only downloaded when someone opens it
 
 /*
   /symmetry  -  face symmetry scanner, 100% in the browser.
@@ -36,8 +34,6 @@ const VIEW_ICON = {
   flip: <Ico><path d="M12 3v18" strokeDasharray="2 3" /><path d="M9 7l-6 10h6zM15 7l6 10h-6z" /></Ico>,
 };
 
-const noop = () => {};                                     // corrections stay inside the editor; the verdict above is the automatic reading
-
 function SymmetryTool() {
   const { t, lang } = useLang();
   const [phase, setPhase] = useState('guide');            // guide | idle | busy | error | ready
@@ -55,7 +51,6 @@ function SymmetryTool() {
   const [view, setView] = useState('points');             // points | mask | left | right | flip (inverted) | orig (the same button, pressed again)
   const [revealed, setRevealed] = useState(false);        // results are shown once the skull has finished (or is tapped)
   const run = useRef(0);
-  const [inspect, setInspect] = useState(false);          // the mask / pin editor under the report
   const reportRef = useRef(null);
   const heroRef = useRef(null);
   const fitRef = useRef(null);
@@ -176,7 +171,7 @@ function SymmetryTool() {
   async function handleFile(file) {
     if (!file) return;
     const id = ++run.current;
-    setErrCode(null); setData(null); setInspect(false); setRevealed(false); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); done.current = false; finish.current = null; setPct(0); setView('points');
+    setErrCode(null); setData(null); setRevealed(false); setScan({ face: null, level: null, mask: null, plan: null }); setTl(-1); done.current = false; finish.current = null; setPct(0); setView('points');
     setSrc(URL.createObjectURL(file));
     setPhase('busy'); setStage('models');
     try {
@@ -357,11 +352,10 @@ function SymmetryTool() {
               </div>
               <div className="sym-report-feats card">
                 <h2 className="sym-feats-h">{t('sym.res.features')}</h2>
-                {res.reliabilityTier && <p className={'sym-rel r-' + res.reliabilityTier}>{t('sym.rel.' + res.reliabilityTier)}</p>}
                 <ul className="sym-feats">
                   {rows.map(({ r, v }, i) => (
                     <li key={r} style={{ '--d': i * 90 + 'ms' }}>
-                      <span className="n">{regionLabel(r)}<em>{t('sym.band.' + band(v))}{res.detail && res.detail[r] && <> · {res.detail[r].basis === 'landmarks' ? t('sym.basis.landmarks') : t('sym.conf', { p: num(100 * res.detail[r].confidence, 0) })}</>}</em></span>
+                      <span className="n">{regionLabel(r)}<em>{t('sym.band.' + band(v))}</em></span>
                       <div className="bar"><i style={{ width: v + '%', background: colorOf(v) }} /></div>
                       <b dir="ltr" style={{ color: colorOf(v) }}>{num(v, 1)}%</b>
                     </li>
@@ -377,14 +371,6 @@ function SymmetryTool() {
                 {q.tips[0] && q.tier !== 'good' && <span> — {t(q.tips[0].key, q.tips[0].params)}</span>}
               </p>
             )}
-            <div className="sym-inspect">
-              <button type="button" className="btn btn-ghost" aria-expanded={inspect} onClick={() => setInspect((v) => !v)}>{t(inspect ? 'sym.inspect.close' : 'sym.inspect.open')}</button>
-              {inspect && (
-                <div className="card sym-card">
-                  <Suspense fallback={<span className="spinner big" />}><SymmetryEditor analysis={data.analysis} session={data.session} onChange={noop} /></Suspense>
-                </div>
-              )}
-            </div>
             <div className="sym-again">
               <button type="button" className="sym-rescan" onClick={again}>
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" /></svg>

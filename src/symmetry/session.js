@@ -14,7 +14,6 @@
 */
 import { ANCHORS, PAIRS, REGIONS, fitAnatomicalMidline, searchMaskMidline } from './math.js';
 import { assessQuality, lightingBalance } from './quality.js';
-import { measure } from './parsing/index.js';
 
 export const MASK_CLAMP_FRAC = 0.1;
 
@@ -56,12 +55,8 @@ export function createSession(a) {
   const padX = (x1 - x0) * 0.22, padY = (y1 - y0) * 0.18;
   x0 = Math.max(0, x0 - padX); x1 = Math.min(W, x1 + padX); y0 = Math.max(0, y0 - padY); y1 = Math.min(H, y1 + padY);
 
-  // feature-level measurements from the anatomical parts (only when the parser ran)
-  let features = null;
-  if (a.parse && a.maskUsable) { try { features = measure(a, a.parse.labels, lighting); } catch (e) { console.warn('[symmetry] feature analysis failed:', e); } }
-
   return {
-    features, pins, mid, maskDx: fit.dx, maskFit: fit, ipd, issues, quality, lighting, regions: REGIONS,
+    pins, mid, maskDx: fit.dx, maskFit: fit, ipd, issues, quality, lighting, regions: REGIONS,
     buffers: { raw: a.rawAutoMask, filtered, validity: a.validity },
     anchors: [ANCHORS.glabella, ANCHORS.bridge, ANCHORS.nose, ANCHORS.philtrum, ANCHORS.chin].map((i) => ({ x: lm[i].x, y: lm[i].y })),
     compAvailable: !!unrot, compDefault: !!unrot && a.pose.level === 'compensate',

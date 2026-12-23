@@ -16,8 +16,4 @@ function voiceManifest() {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), voiceManifest()],
-  worker: { format: 'es' },
-  optimizeDeps: { exclude: ['onnxruntime-web'] },          // keeps the runtime's .wasm next to its loader in dev
-});
+export default defineConfig({ plugins: [react(), voiceManifest()] });

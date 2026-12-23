@@ -1,8 +1,7 @@
 // Puts the scanner's files under public/models so they are served from your own site (same origin, long cache):
 //   public/models/wasm/*                      copied from node_modules/@mediapipe/tasks-vision/wasm (always matches the pinned version)
 //   public/models/face_landmarker.task        downloaded once from Google storage
-//   public/models/selfie_multiclass_256x256.tflite   (fallback only)
-//   public/models/face_parsing_resnet18_fp16.onnx    COMMIT THIS FILE (made by scripts/convert-model.py, see docs/face-parsing.md)
+//   public/models/selfie_multiclass_256x256.tflite
 // Runs automatically before `npm run dev` and `npm run build`. Files that already exist are skipped, so you can also commit them.
 // If a download fails the build still succeeds: the page falls back to the public servers at run time.
 import { cpSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
@@ -40,5 +39,3 @@ for (const [name, url] of FILES) {
     console.warn(`[models] could not download ${name}: ${e.message} - the page will fall back to the public server`);
   }
 }
-
-if (!existsSync(join(out, 'face_parsing_resnet18_fp16.onnx'))) console.warn('[models] face_parsing_resnet18_fp16.onnx is missing - the page will use the basic segmenter (see docs/face-parsing.md)');

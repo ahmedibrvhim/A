@@ -518,26 +518,3 @@
 .sym-scan-list li.done i { color: #2ee66b; }
 .sym-scan-list li.now { opacity: 1; font-weight: 600; }
 .sym-scan-list li.now i { background: #dc143c; border-color: #dc143c; color: #fff; }
-
-/* anatomical parts, nose view, confidence */
-.sym-parts-cv, .sym-conf-cv { pointer-events: none; }
-.sym-parts-cv { opacity: .75; }
-.sym-conf-cv { opacity: .7; }
-.sym-partsel { display: flex; flex-direction: column; gap: 8px; }
-.sym-partsel select { width: 100%; padding: 8px; background: var(--surface-2); color: var(--text); border: 1px solid #3b0a0a; border-radius: var(--radius-sm); }
-.sym-part-list { display: grid; grid-template-columns: 1fr; gap: 2px; }
-.sym-part-list .sw { display: inline-block; width: 10px; height: 10px; margin-inline-end: 6px; border-radius: 2px; }
-.sym-meas { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: .84rem; }
-.sym-meas li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
-.sym-meas li.head { font-size: 1rem; }
-.sym-meas small { display: block; font-size: .72rem; }
-.sym-nose { margin-top: 18px; }
-.sym-nose-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.sym-nose-grid canvas { width: 100%; height: auto; border: 1px solid #3b0a0a; border-radius: 6px; direction: ltr; }
-.sym-nose-verdict { font-weight: 600; margin-bottom: 8px; }
-.sym-rel { font-size: .82rem; color: var(--muted); margin-bottom: 8px; }
-.sym-rel.r-low { color: #ff7a8a; }
-.sym-rel.r-moderate { color: #f0b429; }
-.sym-inspect { display: flex; flex-direction: column; gap: 14px; align-items: center; }
-.sym-inspect .card { width: 100%; }
-@media (max-width: 860px) { .sym-editor, .sym-nose-grid { grid-template-columns: minmax(0, 1fr); } }

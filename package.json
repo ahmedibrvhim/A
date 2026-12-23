@@ -10,7 +10,6 @@
     "prebuild": "node scripts/fetch-models.mjs",
     "build": "vite build",
     "test:math": "node src/symmetry/math-geometry.test.js && node src/symmetry/human.test.js",
-    "test": "npm run test:math && node src/symmetry/parsing/parsing.test.js",
     "preview": "vite preview",
     "voice": "node scripts/voice-manifest.mjs",
     "voice:check": "node scripts/voice-check.mjs"
@@ -18,7 +17,6 @@
   "dependencies": {
     "@mediapipe/tasks-vision": "1.4.0",
     "firebase": "^10.12.2",
-    "onnxruntime-web": "1.31.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.26.2"

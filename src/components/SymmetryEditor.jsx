@@ -2,10 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useLang } from '../i18n/LangContext.jsx';
 import { PIN_K, REGIONS, combine, maskBBox, maskSymmetry, reflectPoint, scorePins, searchMaskMidline } from '../symmetry/math.js';
 import { MASK_CLAMP_FRAC } from '../symmetry/session.js';
-import NoseView from './NoseView.jsx';
-import { scoreFace } from '../symmetry/score.js';
-import { FACE_PARTS, N_PARTS, P, PART_COLORS, PART_NAMES } from '../symmetry/parsing/classes.js';
-import { faceAxis, measure } from '../symmetry/parsing/index.js';
 
 /*
   Layered canvas editor v2.  Nothing in here imports MediaPipe: every edit only recomputes maths on buffers that already exist.
@@ -30,9 +26,6 @@ const LOUPE = 264, LOUPE_SRC = 40;               // css 132px, shows a 40 x 40 i
 const MAX_ZOOM = 10;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pt = (p) => ({ x: p.x, y: p.y });
-const EDITABLE = ['skin', 'brow', 'eye', 'glasses', 'ear', 'nose', 'inner', 'ulip', 'llip', 'neck', 'hair'];
-const OUTSIDE = new Set([P.neck, P.hair, P.ear, P.glasses]);           // erasing these leaves background, erasing a face part leaves skin
-const IS_FACE = new Set(FACE_PARTS);
 const clonePins = (pins) => pins.map((p) => ({ ...p, l: pt(p.l), r: pt(p.r) }));
 
 const I = {
@@ -59,7 +52,7 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
 
   const [tool, setTool] = useState('move');
   const [brush, setBrush] = useState(() => Math.round(clamp(W * 0.035, 8, 60)));
-  const [layers, setLayers] = useState({ parts: !!analysis.parse, conf: false, mask: !analysis.parse, edits: true, mid: true, mmid: true, vec: true, pins: true });
+  const [layers, setLayers] = useState({ mask: true, edits: true, mid: true, mmid: true, vec: true, pins: true });
   const [comp, setComp] = useState(session.compDefault);
   const [useOpt, setUseOpt] = useState(true);
   const [k, setK] = useState(PIN_K);
@@ -67,18 +60,13 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
   const [active, setActive] = useState(() => session.pins.map((p) => p.enabled));
   const [zoomed, setZoomed] = useState(false);
   const [live, setLive] = useState(null);
-  const parsed = !!analysis.parse;
-  const [target, setTarget] = useState('face');                        // what Brush / Eraser paint: the face mask or one anatomical part
-  const [parts, setParts] = useState(() => Object.fromEntries(EDITABLE.map((n) => [n, true])));
-  const [rawView, setRawView] = useState(false);
-  const [detail, setDetail] = useState(null);                          // { labels, features, axis, res, edited: Set }
   const num = (v, d = 1) => (v == null ? '—' : v.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: d, minimumFractionDigits: d }));
   const limit = MASK_CLAMP_FRAC * session.ipd;
 
   // ───────────── build the editor once per photo ─────────────
   useEffect(() => {
     const c = cv.current, stage = stageRef.current, hit = hitRef.current, loupe = loupeRef.current;
-    const bitmap = ['base', 'mask', 'parts', 'conf', 'edits'], vector = ['mid', 'mmid', 'vec', 'pins'];
+    const bitmap = ['base', 'mask', 'edits'], vector = ['mid', 'mmid', 'vec', 'pins'];
     bitmap.forEach((n) => { c[n].width = W; c[n].height = H; c[n].style.width = W + 'px'; c[n].style.height = H + 'px'; });
     c.base.getContext('2d').drawImage(analysis.canvas, 0, 0);
     const mctx = c.mask.getContext('2d'), ectx = c.edits.getContext('2d'), lctx = loupe.getContext('2d');
@@ -87,20 +75,7 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
     for (let p = 0; p < W * H; p++) { md[p * 4] = 220; md[p * 4 + 1] = 20; md[p * 4 + 2] = 60; }
 
     const { filtered, validity: valid0 } = session.buffers;
-    const pctx = c.parts.getContext('2d'), kctx = c.conf.getContext('2d');
-    const pimg = pctx.createImageData(W, H), pd = pimg.data;
-    const auto = analysis.parse ? analysis.parse.labels : null;
-    if (analysis.parse) {                                                         // confidence: green = sure, red = uncertain
-      const kimg = kctx.createImageData(W, H), kd = kimg.data, cf = analysis.parse.conf;
-      for (let p = 0; p < W * H; p++) {
-        if (auto[p] === P.bg && cf[p] > 230) continue;
-        const u = 1 - cf[p] / 255;
-        kd[p * 4] = Math.min(255, 40 + 430 * u); kd[p * 4 + 1] = Math.max(0, 210 - 330 * u); kd[p * 4 + 2] = 90; kd[p * 4 + 3] = 90 + 150 * Math.min(1, u * 2);
-      }
-      kctx.putImageData(kimg, 0, 0);
-    }
     const st = {
-      labels: auto ? Uint8Array.from(auto) : null, target: 'face', parts: null, rawView: false, edited: new Set(), measured: null,
       mask: Uint8Array.from(filtered), valid: Uint8Array.from(valid0),           // userEditedMask (+ validity), the working copies
       pins: clonePins(session.pins), mid: { A: pt(session.mid.A), B: pt(session.mid.B) }, dx: session.maskDx,
       past: [], future: [], drag: null, ptr: null, pinch: null, ptrs: new Map(), lastTap: null,
@@ -110,21 +85,12 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
     };
     S.current = st;
 
-    // ── anatomical parts bitmap ──
-    const partPixel = (p) => {
-      const c2 = st.labels ? (st.rawView ? analysis.parse.raw[p] : st.labels[p]) : 0;
-      const on = c2 && c2 < N_PARTS && (!st.parts || st.parts[PART_NAMES[c2]]);
-      if (on) { const rgb = PART_COLORS[c2]; pd[p * 4] = rgb[0]; pd[p * 4 + 1] = rgb[1]; pd[p * 4 + 2] = rgb[2]; pd[p * 4 + 3] = st.target !== 'face' && PART_NAMES[c2] === st.target ? 235 : 130; }
-      else pd[p * 4 + 3] = 0;
-    };
-    st.paintParts = () => { if (!st.labels) return; for (let p = 0; p < W * H; p++) partPixel(p); pctx.putImageData(pimg, 0, 0); };
-
     // ── bitmap helpers ──
     const pixel = (p) => {                                                      // refresh one pixel of the mask + edits bitmaps
       md[p * 4 + 3] = st.mask[p] ? 255 : 0;
       const m = st.mask[p], f = filtered[p];
       if (m !== f) { ed[p * 4] = m ? 34 : 240; ed[p * 4 + 1] = m ? 211 : 185; ed[p * 4 + 2] = m ? 238 : 11; ed[p * 4 + 3] = 150; }
-      else if (!st.valid[p] && m) { ed[p * 4] = 167; ed[p * 4 + 1] = 139; ed[p * 4 + 2] = 250; ed[p * 4 + 3] = 80; }
+      else if (!st.valid[p]) { ed[p * 4] = 167; ed[p * 4 + 1] = 139; ed[p * 4 + 2] = 250; ed[p * 4 + 3] = 80; }
       else ed[p * 4 + 3] = 0;
     };
     const paintAll = () => {
@@ -132,7 +98,6 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
       for (let p = 0; p < W * H; p++) { pixel(p); n += st.mask[p]; }
       mctx.putImageData(mimg, 0, 0); ectx.putImageData(eimg, 0, 0);
       st.count = n; st.bbox = maskBBox(st.mask, W, H); st.dMask = true;
-      st.paintParts();
     };
     paintAll();
 
@@ -161,11 +126,11 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
     st.zoomFit = () => { st.view = { z: 1, tx: 0, ty: 0 }; clampView(); applyView(); st.schedule(); };
 
     // ── history ──
-    const snap = () => ({ labels: st.labels, edited: new Set(st.edited), mask: st.mask, valid: st.valid, pins: st.pins.map((p) => ({ l: pt(p.l), r: pt(p.r), enabled: p.enabled })), A: pt(st.mid.A), B: pt(st.mid.B), dx: st.dx });
+    const snap = () => ({ mask: st.mask, valid: st.valid, pins: st.pins.map((p) => ({ l: pt(p.l), r: pt(p.r), enabled: p.enabled })), A: pt(st.mid.A), B: pt(st.mid.B), dx: st.dx });
     const syncUi = () => { setHist({ u: st.past.length > 0, r: st.future.length > 0 }); setActive(st.pins.map((p) => p.enabled)); };
     const record = (s) => { st.past.push(s); if (st.past.length > HISTORY_LIMIT) st.past.shift(); st.future = []; syncUi(); };
     const restore = (s) => {
-      st.labels = s.labels; st.edited = new Set(s.edited); st.mask = s.mask; st.valid = s.valid; st.dx = s.dx; st.mid = { A: pt(s.A), B: pt(s.B) };
+      st.mask = s.mask; st.valid = s.valid; st.dx = s.dx; st.mid = { A: pt(s.A), B: pt(s.B) };
       s.pins.forEach((q, i) => { st.pins[i].l = pt(q.l); st.pins[i].r = pt(q.r); st.pins[i].enabled = q.enabled; });
       paintAll(); st.dMid = true; syncUi(); st.schedule();
     };
@@ -176,28 +141,12 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
     const stamp = (x, y, val) => {
       const r = st.brush / 2, r2 = r * r;
       const x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(W - 1, Math.ceil(x + r)), y0 = Math.max(0, Math.floor(y - r)), y1 = Math.min(H - 1, Math.ceil(y + r));
-      const cls = st.target === 'face' ? null : P[st.target];
       for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
         const dx = xx + 0.5 - x, dy = yy + 0.5 - y; if (dx * dx + dy * dy > r2) continue;
         const p = yy * W + xx;
-        let m = val;
-        if (st.labels) {
-          // face target keeps the parts consistent with the mask; a part target paints that part (and the mask follows)
-          const old = st.labels[p];
-          let next = old;
-          if (cls == null) next = val ? (IS_FACE.has(old) ? old : P.skin) : (IS_FACE.has(old) ? P.bg : old);
-          else if (val) next = cls;
-          else if (old === cls) next = OUTSIDE.has(cls) || cls === P.skin ? P.bg : P.skin;
-          else continue;                                                             // the part eraser only removes its own part
-          if (next !== old) { st.labels[p] = next; st.edited.add(old).add(next); partPixel(p); }
-          m = IS_FACE.has(next) ? 1 : 0;
-        }
-        if (st.mask[p] !== m || !st.valid[p]) { st.count += m - st.mask[p]; st.mask[p] = m; st.valid[p] = 1; pixel(p); }   // painting decides: the pixel is now certain
+        if (st.mask[p] !== val || !st.valid[p]) { st.count += val - st.mask[p]; st.mask[p] = val; st.valid[p] = 1; pixel(p); }   // painting decides: the pixel is now certain
       }
-      if (x1 >= x0 && y1 >= y0) {
-        mctx.putImageData(mimg, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1); ectx.putImageData(eimg, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
-        if (st.labels) pctx.putImageData(pimg, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
-      }
+      if (x1 >= x0 && y1 >= y0) { mctx.putImageData(mimg, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1); ectx.putImageData(eimg, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1); }
       if (val) { if (!st.bbox) st.bbox = { x0, y0, x1, y1 }; else { st.bbox.x0 = Math.min(st.bbox.x0, x0); st.bbox.y0 = Math.min(st.bbox.y0, y0); st.bbox.x1 = Math.max(st.bbox.x1, x1); st.bbox.y1 = Math.max(st.bbox.y1, y1); } }
       st.dMask = true;
     };
@@ -311,18 +260,6 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
       res.dx = st.dx; res.useOpt = st.useOpt; res.limit = limit; res.comp = st.comp; res.maskUsable = usable;
       res.maskInfo = st.minfo; res.enabledPins = pinRes.activeCount;
       drawMid(); drawVec(); drawPins(); drawLoupe(); emit(res);
-      if (st.labels && !st.drag) remeasure();
-    };
-    // feature measurements are recomputed only after an edit is finished, and only when the parts or the midline changed
-    const remeasure = () => {
-      const base = faceAxis(analysis.lm, session.mid);
-      const axis = { A: { x: base.A.x + st.mid.A.x - session.mid.A.x, y: base.A.y }, B: { x: base.B.x + st.mid.B.x - session.mid.B.x, y: base.B.y } };
-      const key = [axis.A.x, axis.B.x].join();
-      let m = st.measured;
-      if (!m || m.labels !== st.labels || m.key !== key) m = st.measured = { labels: st.labels, key, axis, features: measure(analysis, st.labels, session.lighting, axis, st.edited) };
-      const res = scoreFace(analysis, { ...session, pins: st.pins, mid: st.mid, features: m.features, compDefault: st.comp });
-      const edited = new Set(st.edited);
-      setDetail({ labels: st.labels, features: m.features, axis: m.axis, res, edited });
     };
     st.schedule = () => { if (!st.raf) st.raf = requestAnimationFrame(frame); };
 
@@ -376,8 +313,7 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
       }
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (st.tool === 'brush' || st.tool === 'erase') {
-        if (st.rawView) return;
-        record(snap()); st.mask = st.mask.slice(); st.valid = st.valid.slice(); if (st.labels) st.labels = st.labels.slice();                    // history keeps the old buffers; strokes edit fresh copies
+        record(snap()); st.mask = st.mask.slice(); st.valid = st.valid.slice();                    // history keeps the old buffers; strokes edit fresh copies
         const val = st.tool === 'brush' ? 1 : 0;
         st.drag = { kind: 'paint', val, last: p, focus: p, screen: p }; stamp(p.x, p.y, val);
       } else {
@@ -445,7 +381,7 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
       st.dx = r.found ? r.dx : 0; st.dMid = true; st.schedule();
     };
     st.resetFn = () => {
-      st.labels = auto ? Uint8Array.from(auto) : null; st.edited = new Set(); st.measured = null; st.mask = Uint8Array.from(filtered); st.valid = Uint8Array.from(valid0); st.pins = clonePins(session.pins);
+      st.mask = Uint8Array.from(filtered); st.valid = Uint8Array.from(valid0); st.pins = clonePins(session.pins);
       st.mid = { A: pt(session.mid.A), B: pt(session.mid.B) }; st.dx = session.maskDx; st.past = []; st.future = [];
       setComp(session.compDefault); setUseOpt(true); setK(PIN_K); syncUi(); paintAll(); st.dMid = true; st.zoomFit();
     };
@@ -469,15 +405,10 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
     st.schedule();
   }, [tool, brush, layers, comp, useOpt, k]);
 
-  useEffect(() => {
-    const st = S.current; if (!st) return;
-    st.target = target; st.parts = parts; st.rawView = rawView; st.paintParts();
-  }, [target, parts, rawView, analysis, session]);
-
   const ev = (name) => (e) => S.current && S.current[name](e);
   const toggle = (key) => setLayers((l) => ({ ...l, [key]: !l[key] }));
   const act = (name) => () => S.current && S.current[name]();
-  const layerList = [...(parsed ? [['parts', 'sym.layer.parts'], ['conf', 'sym.layer.conf']] : []), ['mask', 'sym.layer.mask'], ['edits', 'sym.layer.edits'], ['mid', 'sym.layer.mid'], ['mmid', 'sym.layer.midmask'], ['pins', 'sym.layer.pins'], ['vec', 'sym.layer.vec']];
+  const layerList = [['mask', 'sym.layer.mask'], ['edits', 'sym.layer.edits'], ['mid', 'sym.layer.mid'], ['mmid', 'sym.layer.midmask'], ['pins', 'sym.layer.pins'], ['vec', 'sym.layer.vec']];
   const bitmapStyle = { position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', pointerEvents: 'none' };
   const setRef = (n) => (el) => { if (el) cv.current[n] = el; };
   const issueIds = new Set(session.issues.map((x) => x.id));
@@ -488,8 +419,6 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
         <div className="sym-stage" ref={stageRef} tabIndex={0} onKeyDown={ev('onKey')} style={{ aspectRatio: `${W} / ${H}`, maxWidth: `min(100%, calc(72vh * ${W / H}))` }}>
           <canvas ref={setRef('base')} style={bitmapStyle} />
           <canvas ref={setRef('mask')} className="sym-mask" style={{ ...bitmapStyle, display: layers.mask ? 'block' : 'none' }} />
-          <canvas ref={setRef('parts')} className="sym-parts-cv" style={{ ...bitmapStyle, display: layers.parts ? 'block' : 'none' }} />
-          <canvas ref={setRef('conf')} className="sym-conf-cv" style={{ ...bitmapStyle, display: layers.conf ? 'block' : 'none' }} />
           <canvas ref={setRef('edits')} className="sym-edits" style={{ ...bitmapStyle, display: layers.edits ? 'block' : 'none' }} />
           <canvas ref={setRef('mid')} className="sym-cv" style={{ display: layers.mid ? 'block' : 'none' }} />
           <canvas ref={setRef('mmid')} className="sym-cv" style={{ display: layers.mmid && useOpt ? 'block' : 'none' }} />
@@ -504,7 +433,6 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
           <canvas ref={loupeRef} className="sym-loupe" width={LOUPE} height={LOUPE} aria-hidden="true" />
         </div>
         <p className="muted small sym-tip">{t('sym.editor.tip')}</p>
-        {detail && detail.features.nose && <NoseView analysis={analysis} labels={detail.labels} nose={detail.features.nose} axis={detail.axis} />}
       </div>
 
       <aside className="sym-tools">
@@ -520,28 +448,6 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
           <span>{t('sym.brush.size')} <b>{brush}</b></span>
           <input type="range" min="4" max="120" value={brush} onChange={(e) => setBrush(+e.target.value)} />
         </label>
-
-        {parsed && (
-          <div className="sym-partsel">
-            <label className="sym-range">
-              <span>{t('sym.target')}</span>
-              <select value={target} onChange={(e) => { setTarget(e.target.value); if (e.target.value !== 'face') { setParts((v) => ({ ...v, [e.target.value]: true })); setLayers((l) => ({ ...l, parts: true })); } }}>
-                <option value="face">{t('sym.layer.mask')}</option>
-                {EDITABLE.map((n) => <option key={n} value={n}>{t('sym.part.' + n)}</option>)}
-              </select>
-            </label>
-            <div className="sym-part-list">
-              {EDITABLE.map((n) => (
-                <label key={n} className="sym-check sm">
-                  <input type="checkbox" checked={parts[n]} onChange={() => setParts((v) => ({ ...v, [n]: !v[n] }))} />
-                  <span><i className="sw" style={{ background: `rgb(${PART_COLORS[P[n]].join()})` }} aria-hidden="true" />{t('sym.part.' + n)}
-                    {detail && <em className="tag">{t(detail.edited.has(P[n]) ? 'sym.state.edited' : 'sym.state.auto')}</em>}</span>
-                </label>
-              ))}
-            </div>
-            <label className="sym-check"><input type="checkbox" checked={rawView} onChange={(e) => { setRawView(e.target.checked); if (e.target.checked) setLayers((l) => ({ ...l, parts: true })); }} /><span>{t('sym.raw')}<small className="muted">{t('sym.raw.hint')}</small></span></label>
-          </div>
-        )}
 
         <div className="sym-actions two">
           <button type="button" className="btn btn-ghost btn-sm" onClick={act('undoFn')} disabled={!hist.u}><Ic d="undo" />{t('sym.undo')}</button>
@@ -589,18 +495,6 @@ export default function SymmetryEditor({ analysis, session, onChange }) {
           <label className="sym-range"><span>{t('sym.k')} <b>{k.toFixed(1)}</b></span><input type="range" min="1.5" max="6" step="0.1" value={k} onChange={(e) => setK(+e.target.value)} /></label>
           <small className="muted">{t('sym.k.hint')}</small>
         </details>
-
-        {detail && (
-          <ul className="sym-meas" aria-label={t('sym.res.features')}>
-            <li className="head"><span>{t('sym.total')}</span><b dir="ltr">{num(detail.res.total)}%</b></li>
-            {Object.entries(detail.res.detail || {}).map(([id, d]) => (
-              <li key={id}>
-                <span>{t('sym.region.' + id)}<small className="muted">{d.basis === 'both' || d.basis === 'segmentation' ? t('sym.conf', { p: num(100 * d.confidence, 0) }) : t('sym.basis.' + d.basis)}</small></span>
-                <b dir="ltr">{num(d.score)}%</b>
-              </li>
-            ))}
-          </ul>
-        )}
 
         <div className="sym-live" aria-live="off">
           <div><span>{t('sym.live.mask')}</span><b>{num(live && live.mask)}%</b></div>
