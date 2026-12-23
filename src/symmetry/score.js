@@ -3,12 +3,14 @@
   the optimised "mask midline" of the editor slides towards whatever makes the outline look most symmetric, which flatters
   lopsided faces, so it is not used for the headline number.
 
+  (fallback formula, used only when anatomical parsing is unavailable)
   total = 0.75 * pinScore + 0.25 * maskPoints(IoU)      pinScore = 100 * exp(-k * mean pair error / IPD)      (k = PIN_K)
   regions: one 0..100 score per facial feature from the same pair errors.
 */
 import {
   FACE_AXIS_IDS, MOUTH_PIXEL_WEIGHT, NOSE_PIXEL_WEIGHT, REGIONS, combine, fitAnatomicalMidline, maskSymmetry, scoreEyes, scoreMouth, scoreMouthPixels, scoreNose, scoreNosePixels, scorePins,
 } from './math.js';
+import { combineFeatures, poseFactorOf } from './parsing/index.js';
 
 // luminance of the (roll-corrected) working canvas; null when the pixels can't be read
 function grayOf(canvas, W, H) {
@@ -64,5 +66,12 @@ export function scoreFace(a, s) {
     if (total != null && oldRegion[reg] != null && regions[reg] != null) total += w * (regions[reg] - oldRegion[reg]);
   }
   if (total != null) total = Math.max(0, Math.min(100, total));
-  return { total, regions, nosePix, mouthPix, iou, coverage, meanErr: res.meanErr, k: res.k, basis: res.basis, per: res.per };
+  // With anatomical parsing the headline number comes from the feature scores (documented weights in parsing/scoring.js);
+  // the face-skin silhouette no longer contributes to it. Without parsing the previous pin + mask formula above is kept.
+  let detail = null, reliability = null, reliabilityTier = null;
+  if (s.features) {
+    const c = combineFeatures(regions, s.features, poseFactorOf(a));
+    if (c.total != null) { total = c.total; Object.assign(regions, c.regions); detail = c.detail; reliability = c.reliability; reliabilityTier = c.reliabilityTier; }
+  }
+  return { detail, reliability, reliabilityTier, total, regions, nosePix, mouthPix, iou, coverage, meanErr: res.meanErr, k: res.k, basis: res.basis, per: res.per };
 }

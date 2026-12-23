@@ -25,4 +25,5 @@ Framework preset: Vite · Build command: `npm run build` · Output directory: `d
 - `src/symmetry/pipeline.js` — MediaPipe FaceLandmarker + ImageSegmenter, roll correction, pose gate. Model/WASM files are served from `public/models` (filled by `scripts/fetch-models.mjs`, which runs before `npm run dev` and `npm run build`; you can also run `npm run models` once and commit the files). If a file is missing the page falls back to the public CDN. Download progress comes from `subscribeModelProgress`.
 - `src/components/SymmetryEditor.jsx` — layered canvas, brush/eraser, pins, midline, loupe
 - `src/components/SkullOracle.jsx` — skull + speech cloud that types the verdict and score
+- `src/symmetry/parsing/` — anatomical face parsing, nose analysis, feature scores. See `docs/face-parsing.md` (**includes a licence restriction on the model**). Tests: `npm test`
 - `@mediapipe/tasks-vision` is pinned to 1.4.0 (must match `TASKS_VISION_VERSION` in pipeline.js) and loaded lazily.

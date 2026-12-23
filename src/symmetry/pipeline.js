@@ -7,10 +7,12 @@
   4. otherwise rotate by -roll with ONE affine transform (makeRotation): the same numbers draw the photo, map the landmarks and bring
      anything back to the original frame. FaceLandmarker pass 2 runs on the straightened photo (native coordinates) and the drift between
      "pass-1 landmarks mapped through the transform" and "pass-2 landmarks" is measured as a sync check.
-  5. ImageSegmenter (selfie_multiclass_256x256): class index looked up from the model's own labels, confidence masks kept
-       rawAutoMask              argmax == face-skin (untouched model output)
-       confidenceFilteredMask   face-skin AND P(face-skin) >= 0.60, largest blob, holes filled
-       validity                 0 for uncertain pixels (0.20 < P < 0.60): excluded from IoU instead of counted as missing anatomy
+  5. Face parsing (BiSeNet-ResNet18, CelebAMask-HQ, ONNX Runtime Web in a worker; see parsing/): 512 px face crop, mirrored pass averaged
+       parse.raw / parse.labels   per-pixel anatomical part, untouched / with stray blobs removed (no hole filling, no smoothing)
+       parse.conf / parse.probs   confidence of the winning part / all 19 class probabilities
+       rawAutoMask, confidenceFilteredMask   face = union of the face parts (eyes, nose, lips ... are parts, not filled holes)
+       validity                   0 where the winning probability is low: excluded from IoU
+     If the parser cannot load, the previous ImageSegmenter (selfie_multiclass_256x256) is used as a fallback (no anatomical features).
   6. pose gate + full 3D un-rotation offsets (only when the matrix is a trustworthy rotation)
 
   @mediapipe/tasks-vision is loaded lazily (dynamic import). Nothing in the editor ever calls this file again: edits only recompute maths.
@@ -18,6 +20,8 @@
 import { faceProbability, featureOutlines, headOutline } from './headmask.js';
 import { FACE_OVAL, FEATURES } from './features.js';
 import { humanCheck } from './human.js';
+import { loadParser } from './parsing/parser.js';
+import { featureLoopsFrom, headOutlineFrom, runParsing, faceMaskFrom } from './parsing/run.js';
 import {
   ANCHORS, PAIRS, cheekNoseRatio, eulerFromMatrix, makeRotation, poseFromAngles, rollCrossCheck, rollFromEyes, rotationFromMatrix, unrotate3D,
 } from './math.js';
@@ -39,7 +43,7 @@ export const WASM_URL = CDN.wasm;
 export const FACE_LANDMARKER_URL = CDN.landmarker;
 export const SEGMENTER_URL = CDN.segmenter;
 // approximate decoded sizes in bytes: only used to turn "bytes received" into a percentage
-const EXPECTED = { wasm: 10.5e6, landmarker: 3.8e6, segmenter: 16.5e6 };
+const EXPECTED = { wasm: 10.5e6, landmarker: 3.8e6, parser: 26.3e6 };
 
 export const CONFIG = {
   maxSide: 960,            // working resolution (longest side)
@@ -57,7 +61,7 @@ export class SymmetryError extends Error {
 
 // ───────────────────────── models (created once, reused) ─────────────────────────
 // Download progress is shared state so the page can show it even when loading started earlier (preload while the guide is read).
-const dl = { phase: 'idle', loaded: { wasm: 0, landmarker: 0, segmenter: 0 }, fraction: 0 };   // phase: idle | download | init | ready
+const dl = { phase: 'idle', loaded: { wasm: 0, landmarker: 0, parser: 0 }, fraction: 0 };   // phase: idle | download | init | ready
 const listeners = new Set();
 function emit() {
   const parts = Object.keys(EXPECTED);
@@ -100,31 +104,37 @@ export function loadModels() {
   if (!modelsPromise) {
     modelsPromise = (async () => {
       dl.phase = 'download'; emit();
-      // everything downloads at the same time: the two models (kept as bytes) and the WASM runtime (warms the browser cache)
-      const [{ FilesetResolver, FaceLandmarker, ImageSegmenter }, lmFile, segFile, wasmFile] = await Promise.all([
+      // everything downloads at the same time: the landmarker (kept as bytes), the parser (in its worker) and the WASM runtime
+      const parserReady = loadParser((got, total) => { dl.loaded.parser = (got / total) * EXPECTED.parser; emit(); })
+        .then((p) => { dl.loaded.parser = EXPECTED.parser; emit(); return p; })
+        .catch((e) => { console.warn('[symmetry] face parsing unavailable, using the basic segmenter:', e && e.message); return null; });
+      const [{ FilesetResolver, FaceLandmarker, ImageSegmenter }, lmFile, wasmFile, parser] = await Promise.all([
         import('@mediapipe/tasks-vision'),
         fetchWithFallback('landmarker', '', true),
-        fetchWithFallback('segmenter', '', true),
         fetchWithFallback('wasm', '/vision_wasm_internal.wasm', false),
+        parserReady,
       ]);
       dl.phase = 'init'; emit();
       await new Promise((r) => setTimeout(r, 0));                 // let the page paint "starting" before the heavy compile blocks the thread
       const fileset = await FilesetResolver.forVisionTasks(wasmFile.base);
-      // both models are created at the same time as well
-      const [landmarker, segmenter] = await Promise.all([
-        FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetBuffer: lmFile.bytes, delegate: 'CPU' },
-          runningMode: 'IMAGE', numFaces: 2, minFaceDetectionConfidence: 0.7, minFacePresenceConfidence: 0.7,
-          outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false,
-        }),
-        ImageSegmenter.createFromOptions(fileset, {
-          baseOptions: { modelAssetBuffer: segFile.bytes, delegate: 'CPU' },
-          runningMode: 'IMAGE', outputCategoryMask: true, outputConfidenceMasks: true,
-        }),
-      ]);
+      const landmarker = await FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetBuffer: lmFile.bytes, delegate: 'CPU' },
+        runningMode: 'IMAGE', numFaces: 2, minFaceDetectionConfidence: 0.7, minFacePresenceConfidence: 0.7,
+        outputFacialTransformationMatrixes: true, outputFaceBlendshapes: false,
+      });
+      // the old segmenter is only downloaded if the parser is not available
+      let segmenterPromise = null;
+      const loadSegmenter = () => {
+        if (!segmenterPromise) {
+          segmenterPromise = fetchWithFallback('segmenter', '', true)
+            .then((f) => ImageSegmenter.createFromOptions(fileset, { baseOptions: { modelAssetBuffer: f.bytes, delegate: 'CPU' }, runningMode: 'IMAGE', outputCategoryMask: true, outputConfidenceMasks: true }))
+            .catch((e) => { segmenterPromise = null; throw e; });
+        }
+        return segmenterPromise;
+      };
       dl.phase = 'ready'; emit();
-      return { landmarker, segmenter };
-    })().catch((e) => { modelsPromise = null; dl.phase = 'idle'; dl.loaded = { wasm: 0, landmarker: 0, segmenter: 0 }; emit(); throw new SymmetryError('MODELS', e && e.message); });
+      return { landmarker, parser, loadSegmenter };
+    })().catch((e) => { modelsPromise = null; dl.phase = 'idle'; dl.loaded = { wasm: 0, landmarker: 0, parser: 0 }; emit(); throw new SymmetryError('MODELS', e && e.message); });
   }
   return modelsPromise;
 }
@@ -293,6 +303,19 @@ function landmarksInMask(lm, mask, W, H, ipd) {
   return ok / ids.length;
 }
 
+// same buffers as segmentFace, built from the parser's maps
+function parsedBuffers(parse, W, H, lm) {
+  const N = W * H, rawAutoMask = faceMaskFrom(parse.raw), filtered = faceMaskFrom(parse.labels), validity = new Uint8Array(N).fill(1);
+  let sum = 0, cnt = 0;
+  for (let i = 0; i < N; i++) {
+    if (parse.conf[i] < 153) validity[i] = 0;                 // winning probability below 0.60
+    if (filtered[i]) { sum += parse.conf[i] / 255; cnt++; }
+  }
+  const browTop = Math.min(...[70, 63, 105, 66, 107, 336, 296, 334, 293, 300].map((i) => lm[i].y));
+  validity.fill(0, 0, Math.max(0, Math.min(H, Math.floor(browTop - 0.03 * (lm[152].y - lm[10].y)))) * W);
+  return { rawAutoMask, confidenceFilteredMask: filtered, validity, faceProb: null, maskConfidence: cnt ? sum / cnt : 0, faceClass: 1, labelsOk: true, hasConfidence: true, count: cnt };
+}
+
 // data for the scan animation (never used for scoring): only the measured mirror pairs and the midline, ordered top to bottom
 const KEY_POINTS = [...PAIRS.filter((p) => !p.optional).flatMap((p) => [p.l, p.r]), ANCHORS.glabella, ANCHORS.bridge, ANCHORS.nose, ANCHORS.philtrum, ANCHORS.chin];
 function faceInfo(lm, W, H) {
@@ -326,7 +349,7 @@ export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) 
   const { canvas: src, scale } = scaledCanvas(img);
 
   onStage('models');
-  const { landmarker, segmenter } = await loadModels();
+  const { landmarker, parser, loadSegmenter } = await loadModels();
   await new Promise((r) => setTimeout(r, 0));
 
   // ── pass 1: pose as the photo was taken, two independent roll readings ──
@@ -384,17 +407,25 @@ export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) 
   // ── segmentation: raw / confidence-filtered / validity ──
   onStage('segment');
   await new Promise((r) => setTimeout(r, 0));
-  let seg = null;
-  try { seg = segmentFace(segmenter, canvas, lm[ANCHORS.nose], lm); } catch (e) { seg = null; }
+  let seg = null, parse = null, segmenter = null;
+  if (parser) {
+    try {
+      parse = await runParsing({ img, srcW: src.width, srcH: src.height, T, canvas, lm });
+      seg = parsedBuffers(parse, W, H, lm);
+    } catch (e) { console.warn('[symmetry] parsing failed, using the basic segmenter:', e && e.message); parse = null; }
+  }
+  if (!parse) {
+    try { segmenter = await loadSegmenter(); seg = segmentFace(segmenter, canvas, lm[ANCHORS.nose], lm); } catch (e) { seg = null; }
+  }
   const usable = !!seg && seg.count > W * H * 0.01;
   let head = null;                                                   // sharp hair + face outline: shown to the person, never scored
-  if (usable) { try { head = headOutline(segmenter, canvas, lm, cleanMask); } catch (e) { head = null; } }
+  if (usable) { try { head = parse ? headOutlineFrom(parse.labels, W, H) : headOutline(segmenter, canvas, lm, cleanMask); } catch (e) { head = null; } }
   if (usable) { try { onEvent({ type: 'mask', w: W, h: H, outline: head || maskOutline(seg.confidenceFilteredMask, W, H) }); } catch (e) { /* cosmetic only */ } }
   const lim = usable ? landmarksInMask(lm, seg.confidenceFilteredMask, W, H, ipd) : 0;
   const human = humanCheck(lm, W, H, { faces: first.faces, landmarksInMask: lim, maskUsable: usable });
   if (!human.human) throw new SymmetryError(human.reason);
   let featureLoops = null;
-  try { featureLoops = featureOutlines(canvas, lm, FEATURES); } catch (e) { featureLoops = null; }
+  try { featureLoops = parse ? featureLoopsFrom(parse.labels, W, H, lm) : featureOutlines(canvas, lm, FEATURES); } catch (e) { featureLoops = null; }
   const empty = new Uint8Array(W * H);
 
   return {
@@ -408,7 +439,7 @@ export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) 
     faceProb: seg ? seg.faceProb : null,
     maskConfidence: usable ? seg.maskConfidence : 0, maskUsable: usable,
     segInfo: seg ? { faceClass: seg.faceClass, labelsOk: seg.labelsOk, hasConfidence: seg.hasConfidence } : null,
-    landmarksInMask: lim, human, headOutline: head, featureLoops,
+    landmarksInMask: lim, human, headOutline: head, featureLoops, parse,
     rollApplied: rotateBy,
   };
 }
