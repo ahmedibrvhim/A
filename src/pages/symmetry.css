@@ -250,7 +250,6 @@
 @media (max-width: 760px) { .sym-report-grid { grid-template-columns: 1fr; gap: 20px; } .sym-report-photo .scan { --sz: min(78vw, 340px); width: var(--sz); } }
 @media (prefers-reduced-motion: reduce) { .scan-ring { animation: none !important; } .sym-feats li, .sym-feats .bar i { animation: none; opacity: 1; } }
 
-.sym-human { display: inline-flex; align-items: center; gap: 8px; align-self: center; font-size: .82rem; letter-spacing: .1em; text-transform: uppercase; color: #2ecc71; padding: 6px 14px; border: 1px solid rgba(46,204,113,.45); border-radius: 99px; background: rgba(46,204,113,.07); }
 
 
 /* ── v3.3: phone view – bigger skull, compact cloud + shorter smoke trail ── */
@@ -446,8 +445,6 @@
 
 /* ════════ v5: scan text, locked verdict, animated results ════════ */
 .sym-scan-status > b { animation: featIn .35s ease both; }
-.sym-scan-badges { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 34px; }
-.sym-scan-badges > * { animation: featIn .4s ease both; }
 
 /* the verdict: one full screen, skull first and the cloud a little further below him */
 .sym-hero.is-ready { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; height: calc(100vh - var(--nav-h)); height: calc(100svh - var(--nav-h)); }
@@ -516,6 +513,8 @@
 .sym-scan-list li { display: flex; align-items: center; gap: 10px; font-size: .86rem; opacity: .4; transition: opacity .3s; }
 .sym-scan-list i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 1px solid currentColor; font-style: normal; font-size: .75rem; }
 .sym-scan-list li.done { opacity: .75; }
+.sym-scan-list li.ok { opacity: 1; color: #2ecc71; font-weight: 600; }
+.sym-scan-list .sym-lvl { margin-inline-start: auto; }
 .sym-scan-list li.done i { color: #2ee66b; }
 .sym-scan-list li.now { opacity: 1; font-weight: 600; }
 .sym-scan-list li.now i { background: #dc143c; border-color: #dc143c; color: #fff; }

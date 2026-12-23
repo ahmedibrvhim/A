@@ -211,9 +211,11 @@ function SymmetryTool() {
   const res = data && data.res;
   const q = data && data.session.quality;
   // the line of text under the scanner: what is being done right now
-  const STEPS = ['landmarks', 'human', 'straighten', 'segment', 'midline'];
-  const stepNo = tl < 0 ? -1 : tl < TL.human ? 0 : tl < TL.level ? 1 : tl < TL.mask ? 2 : tl < TL.mid ? 3 : 4;
-  let stepKey = stepNo >= 0 ? STEPS[stepNo] : stage || 'models';
+  const STEPS = ['human', 'straighten', 'landmarks', 'segment', 'midline'];
+  // while the photo is still being analysed, the first step (human detection) is the one shown as running
+  const stepNo = tl < 0 ? (stage && stage !== 'models' ? 0 : -1) : tl < TL.tilt ? 0 : tl < TL.dots ? 1 : tl < TL.mask ? 2 : tl < TL.mid ? 3 : 4;
+  let stepKey = stepNo >= 0 ? STEPS[stepNo] : 'models';
+  const tilt = tl >= TL.tilt && scan.level ? Math.abs(scan.level.tilt) : null;
   if (stepKey === 'models' && (mdl.phase === 'download' || mdl.phase === 'init')) stepKey += mdl.phase === 'download' ? '.dl' : '.init';
   // real download progress of the scanner files (the pipeline reports the download as the first 90% of loading)
   const dlPct = stepKey === 'models.dl' ? Math.min(100, Math.round((mdl.fraction / 0.9) * 100)) : null;
@@ -311,16 +313,17 @@ function SymmetryTool() {
             <div className="sym-scan-status">
               <b key={stepKey}>{t('sym.stage.' + stepKey)}{dlPct != null && <span className="sym-dl" dir="ltr"> {dlPct.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}%</span>}</b>
               <ol className="sym-scan-list">
-                {STEPS.map((k, i) => (
-                  <li key={k} className={i < stepNo ? 'done' : i === stepNo ? 'now' : ''} aria-current={i === stepNo ? 'step' : undefined}>
-                    <i aria-hidden="true">{i < stepNo ? '✓' : num(i + 1, 0)}</i>{t('sym.stage.' + k)}
-                  </li>
-                ))}
+                {STEPS.map((k, i) => {
+                  const verified = k === 'human' && i < stepNo;
+                  return (
+                    <li key={k} className={(i < stepNo ? 'done' : i === stepNo ? 'now' : '') + (verified ? ' ok' : '')} aria-current={i === stepNo ? 'step' : undefined}>
+                      <i aria-hidden="true">{i < stepNo ? '✓' : num(i + 1, 0)}</i>
+                      <span>{t(verified ? 'sym.human.ok' : 'sym.stage.' + k)}</span>
+                      {k === 'straighten' && tilt != null && <em className="sym-lvl" dir="ltr">{num(tilt, 1)}°</em>}
+                    </li>
+                  );
+                })}
               </ol>
-              <span className="sym-scan-badges">
-                {tl >= TL.level && <span className="sym-human">✓ {t('sym.human.ok')}</span>}
-                {tl >= TL.level && scan.level && Math.abs(scan.level.angle) >= 0.5 && <em className="sym-lvl" dir="ltr">{num(Math.abs(scan.level.angle), 1)}°</em>}
-              </span>
             </div>
           </section>
         )}

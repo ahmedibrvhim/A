@@ -7,18 +7,19 @@ import { FACE_OVAL, FEATURES } from '../symmetry/features.js';
   Circular scanner frame.
     mode="scan"  the uploaded photo inside a ring (a progress ring around it; no sweep / scan line). The scan is a TIMELINE (tl = 0..1) that shows every
                  real step of the analysis:
-                   0.00  landmark dots appear on the face, the eye line is drawn (as the photo was taken)
-                   0.18  human check
-                   0.34  levelling: the straightened photo spins from its original tilt to level
-                   0.60  the face outline (segmentation mask) is traced
-                   0.80  the midline is drawn and every mirror pair is linked
+                   0.00  human check
+                   0.20  head tilt: the eye line is drawn (as the photo was taken)
+                   0.30  levelling: the straightened photo spins from its original tilt to level
+                   0.52  landmark dots appear on the face
+                   0.66  the face outline (segmentation mask) is traced
+                   0.82  the midline is drawn and every mirror pair is linked
                  The photo first fits the circle, then glides so the FACE fills it (`scan.face`), 
     mode="done"  points (midline + joined coloured points) / mask (head + feature outlines) / left / right / flip (plain mirrored photo), same framing as the scan. Outside the photo repeats the
                  nearest edge pixel (never black).
   props: src (object URL), pct, tl, scan {face, level, mask, plan}, analysis + session + regions (done), colorOf, view
 */
 const ORDER = ['brows', 'eyes', 'nose', 'cheeks', 'mouth', 'jaw', 'chin'];
-export const TL = { human: 0.18, level: 0.34, mask: 0.6, mid: 0.8 };
+export const TL = { tilt: 0.2, level: 0.3, dots: 0.52, mask: 0.66, mid: 0.82 };
 
 // Where to place a photo (nat = its pixel size) inside the square disc. All numbers are % of the disc size.
 // Once the face is found it is zoomed to fill the disc, hair to chin, and kept in the exact centre.
@@ -128,13 +129,13 @@ function Layers({ world, info, late, tl, scan }) {
   const r = unit * 0.011, pts = info && info.pts, eyes = info && info.eyes;
   const plan = late && scan && scan.plan, mask = late && scan && scan.mask;
   let eye = null;
-  if (eyes && tl >= TL.human) {
+  if (eyes && tl >= TL.tilt) {
     const [a, b] = eyes, dx = b[0] - a[0], dy = b[1] - a[1];
     eye = [a[0] - dx * 0.55, a[1] - dy * 0.55, b[0] + dx * 0.55, b[1] + dy * 0.55];
   }
   return (
     <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
-      {pts && (
+      {pts && tl >= TL.dots && (
         <g className="sv-dots">
           {Array.from({ length: pts.length / 2 }, (_, i) => (
             <circle key={i} cx={pts[2 * i]} cy={pts[2 * i + 1]} r={r} style={{ animationDelay: f1((pts[2 * i + 1] / h) * 900) + 'ms' }} />

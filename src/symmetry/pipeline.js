@@ -365,7 +365,7 @@ export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) 
   if (second) { drift = CONFIG.driftIds.reduce((s, i) => s + Math.hypot(mapped[i].x - lm[i].x, mapped[i].y - lm[i].y), 0) / CONFIG.driftIds.length / Math.max(1, ipd); }
 
   try {
-    onEvent({ type: 'level', angle: rotateBy, spin: -rotateBy, url: rotateBy ? canvas.toDataURL('image/jpeg', 0.86) : null, ...faceInfo(lm, W, H) });
+    onEvent({ type: 'level', tilt: rollCheck.agree ? angles1.roll : eyeRoll, angle: rotateBy, spin: -rotateBy, url: rotateBy ? canvas.toDataURL('image/jpeg', 0.86) : null, ...faceInfo(lm, W, H) });
   } catch (e) { /* cosmetic only */ }
 
   const rot2 = rotationFromMatrix(matrix);
