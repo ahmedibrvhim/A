@@ -99,21 +99,25 @@ async function fetchWithFallback(key, path, keep) {
   catch (e) { dl.loaded[key] = 0; return { bytes: await fetchBytes(CDN[key] + path, key, keep), base: CDN[key] }; }
 }
 
+const PARSER_WAIT = 45000;
 let modelsPromise = null;
 export function loadModels() {
   if (!modelsPromise) {
     modelsPromise = (async () => {
       dl.phase = 'download'; emit();
-      // everything downloads at the same time: the landmarker (kept as bytes), the parser (in its worker) and the WASM runtime
+      // everything downloads at the same time: the landmarker (kept as bytes), the parser (in its worker) and the WASM runtime.
+      // The scanner NEVER waits on the parser for more than PARSER_WAIT: if it is slower, this photo uses the basic segmenter
+      // while the parser keeps loading in the background for the next one.
+      const parserState = { ok: false };
       const parserReady = loadParser((got, total) => { dl.loaded.parser = (got / total) * EXPECTED.parser; emit(); })
-        .then((p) => { dl.loaded.parser = EXPECTED.parser; emit(); return p; })
-        .catch((e) => { console.warn('[symmetry] face parsing unavailable, using the basic segmenter:', e && e.message); return null; });
-      const [{ FilesetResolver, FaceLandmarker, ImageSegmenter }, lmFile, wasmFile, parser] = await Promise.all([
+        .then(() => { parserState.ok = true; dl.loaded.parser = EXPECTED.parser; emit(); })
+        .catch((e) => { console.warn('[symmetry] face parsing unavailable, using the basic segmenter:', e && e.message); });
+      const [{ FilesetResolver, FaceLandmarker, ImageSegmenter }, lmFile, wasmFile] = await Promise.all([
         import('@mediapipe/tasks-vision'),
         fetchWithFallback('landmarker', '', true),
         fetchWithFallback('wasm', '/vision_wasm_internal.wasm', false),
-        parserReady,
       ]);
+      await Promise.race([parserReady, new Promise((r) => setTimeout(r, PARSER_WAIT))]);
       dl.phase = 'init'; emit();
       await new Promise((r) => setTimeout(r, 0));                 // let the page paint "starting" before the heavy compile blocks the thread
       const fileset = await FilesetResolver.forVisionTasks(wasmFile.base);
@@ -133,7 +137,7 @@ export function loadModels() {
         return segmenterPromise;
       };
       dl.phase = 'ready'; emit();
-      return { landmarker, parser, loadSegmenter };
+      return { landmarker, parserState, loadSegmenter };
     })().catch((e) => { modelsPromise = null; dl.phase = 'idle'; dl.loaded = { wasm: 0, landmarker: 0, parser: 0 }; emit(); throw new SymmetryError('MODELS', e && e.message); });
   }
   return modelsPromise;
@@ -349,7 +353,7 @@ export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) 
   const { canvas: src, scale } = scaledCanvas(img);
 
   onStage('models');
-  const { landmarker, parser, loadSegmenter } = await loadModels();
+  const { landmarker, parserState, loadSegmenter } = await loadModels();
   await new Promise((r) => setTimeout(r, 0));
 
   // ── pass 1: pose as the photo was taken, two independent roll readings ──
@@ -408,7 +412,7 @@ export async function analyzeFile(file, onStage = () => {}, onEvent = () => {}) 
   onStage('segment');
   await new Promise((r) => setTimeout(r, 0));
   let seg = null, parse = null, segmenter = null;
-  if (parser) {
+  if (parserState.ok) {
     try {
       parse = await runParsing({ img, srcW: src.width, srcH: src.height, T, canvas, lm });
       seg = parsedBuffers(parse, W, H, lm);

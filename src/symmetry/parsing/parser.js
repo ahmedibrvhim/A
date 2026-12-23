@@ -2,26 +2,38 @@
 export const MODEL_URL = '/models/face_parsing_resnet18_fp16.onnx';
 let worker = null, ready = null, seq = 0, active = null, gpuBroken = false;
 const GPU_TIMEOUT = 20000;                                   // a stalled WebGPU driver: restart on WASM instead of giving up
+// start-up limits: no download data for STALL ms, or a backend that does not start in time, is treated as failed
+export const LIMITS = { stall: 30000, initGpu: 20000, initWasm: 90000 };
 const pending = new Map();
+let listener = () => {};
 
 function kill() { if (worker) worker.terminate(); worker = null; ready = null; pending.forEach((p) => p.reject(new Error('parser stopped'))); pending.clear(); }
 
-export function loadParser(onProgress = () => {}) {
+export function loadParser(onProgress) {
+  if (onProgress) listener = onProgress;
   if (ready) return ready;
-  worker = new Worker(new URL('./parser.worker.js', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./parser.worker.js', import.meta.url), { type: 'module' });
+  worker = w;
   ready = new Promise((resolve, reject) => {
-    worker.onerror = (e) => { reject(new Error(e.message || 'worker failed')); kill(); };
-    worker.onmessage = ({ data: m }) => {
-      if (m.type === 'progress') onProgress(m.loaded, m.total);
-      else if (m.type === 'ready') { active = m.backend; resolve({ backend: m.backend }); }
-      else if (m.type === 'error' && m.load) { reject(new Error(m.message)); kill(); }
+    let watchdog = 0;
+    const fail = (message) => { clearTimeout(watchdog); reject(new Error(message)); kill(); };
+    const watch = (ms, then) => { clearTimeout(watchdog); watchdog = setTimeout(then, ms); };
+    // a hung WebGPU start cannot be interrupted: drop the worker and start a WASM-only one
+    const retryOnWasm = () => { gpuBroken = true; w.terminate(); worker = null; ready = null; loadParser().then(resolve, reject); };
+    w.onerror = (e) => fail(e.message || 'worker failed');
+    w.onmessage = ({ data: m }) => {
+      if (m.type === 'progress') { watch(LIMITS.stall, () => fail('model download stalled')); listener(m.loaded, m.total); }
+      else if (m.type === 'init') watch(m.backend === 'webgpu' ? LIMITS.initGpu : LIMITS.initWasm, m.backend === 'webgpu' ? retryOnWasm : () => fail('parser did not start'));
+      else if (m.type === 'ready') { clearTimeout(watchdog); active = m.backend; resolve({ backend: m.backend }); }
+      else if (m.type === 'error' && m.load) fail(m.message);
       else {
         const p = pending.get(m.id); if (!p) return;
         pending.delete(m.id); clearTimeout(p.timer);
         if (m.type === 'result') p.resolve(m); else p.reject(new Error(m.message));
       }
     };
-    worker.postMessage({ type: 'load', url: new URL(MODEL_URL, self.location.origin).href, providers: gpuBroken ? ['wasm'] : ['webgpu', 'wasm'] });
+    watch(LIMITS.stall, () => fail('model download did not start'));
+    w.postMessage({ type: 'load', url: new URL(MODEL_URL, self.location.origin).href, providers: gpuBroken ? ['wasm'] : ['webgpu', 'wasm'] });
   });
   return ready;
 }

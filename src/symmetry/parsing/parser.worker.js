@@ -34,6 +34,7 @@ async function download(url) {
 async function create(providers) {
   for (const p of providers) {
     try {
+      self.postMessage({ type: 'init', backend: p });             // lets the page time each start-up attempt
       if (p === 'webgpu' && !(self.navigator.gpu && await self.navigator.gpu.requestAdapter())) continue;
       const s = await ort.InferenceSession.create(bytes, { executionProviders: [p], graphOptimizationLevel: 'all' });
       return [s, p];
