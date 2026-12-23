@@ -246,10 +246,7 @@ function SymmetryTool() {
           <section className="sym-guide" aria-labelledby="sym-guide-h">
             <figure className="sym-guide-fig">
               <button type="button" className="sym-guide-zoom" onClick={() => setZoomGuide(true)} aria-label={t('sym.guide.zoom')}>
-                <picture>
-                  <source srcSet="/symmetry-guide.webp" type="image/webp" />
-                  <img src="/symmetry-guide.jpg" alt={t('sym.guide.alt')} width="864" height="1152" decoding="async" />
-                </picture>
+                <img src="/symmetry-guide.jpg" alt={t('sym.guide.alt')} width="864" height="1152" decoding="async" />
                 <span className="sym-guide-hint"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3M11 8v6M8 11h6" /></svg>{t('sym.guide.zoom')}</span>
               </button>
             </figure>
