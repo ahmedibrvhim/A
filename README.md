@@ -1,31 +1,28 @@
-# منصة الحوت في الدراسات والتاريخ
+# A — React site
 
-React + Vite + CSS.
+Vite + React + Firebase. English / Arabic (RTL) with a toggle in the menu.
 
-## Run
+## Run locally
     npm install
     npm run dev
 
 ## Deploy (Vercel)
-Framework: Vite · Build: `npm run build` · Output: `dist`
+Framework preset: Vite · Build command: `npm run build` · Output directory: `dist`.
+`vercel.json` already contains the SPA rewrite and the Cross-Origin-Opener-Policy header Google sign-in needs.
 
-## Files
-- `src/pages/Intro.jsx` — first page (picture, title, button)
-- `src/pages/Home.jsx` — home page (empty for now)
-- `src/components/` — navbar, sidebar and the layout that holds them
-- `src/links.js` — menu names and addresses
-- `src/firebase.js` — Firebase project settings
-- `src/auth.jsx` — Google sign-in and sign-out
-- `src/pages/Login.jsx` — login page (`/login`)
-- `src/styles.css` — colors, sizes, animation
-- `src/assets/hero-pic.jpg` — circle picture (`hero-pic-original.jpg` is your full picture)
+## Where things are
+- `src/i18n/translations.js` — all English and Arabic text
+- `src/styles.css` — colors, fonts, spacing (see `:root`)
+- `src/firebase.js` — Firebase config and ADMIN_EMAILS
+- `src/pages/` — Home, Courses, Login, Checkout, Admin, Privacy
+- `public/course-viewer.html` — the book reader (kept as a standalone page; restyled, not rewritten)
+- `public/course-viewer.html` also has its own English / Arabic interface text (the `viewer-i18n` script near the top). It reads the same saved language as the main site (`brandA_lang`) and has its own language button in the top bar. This is separate from the AR / EN switch that changes the PDF.
 
-## Firebase console (needed once)
-1. Authentication → Get started → Sign-in method → Google → Enable → pick a support email → Save.
-2. Authentication → Settings → Authorized domains → add `localhost` (for testing) and your Vercel domain.
-
-## Profiles (needed once, or saving will fail)
-3. Firestore Database → Create database → production mode.
-4. Firestore Database → Rules → paste the contents of `firestore.rules` → Publish.
-
-Name, code, grade, subject, phone and picture are stored in `users/{uid}`. Grades and subjects are listed in `src/levels.js`.
+## Face Symmetry page (`/symmetry`)
+100% client-side. Menu link "Symmetry" / "تماثل الوجه".
+- `src/pages/Symmetry.jsx` — page flow (upload → analyse → skull verdict → editor → dashboard)
+- `src/symmetry/math.js` — all formulas (Euler angles, 3D un-rotation, reflection, pin score, mask IoU, midline search). Test: `node scripts/symmetry-test.mjs`
+- `src/symmetry/pipeline.js` — MediaPipe FaceLandmarker + ImageSegmenter, roll correction, pose gate. Model/WASM files are served from `public/models` (filled by `scripts/fetch-models.mjs`, which runs before `npm run dev` and `npm run build`; you can also run `npm run models` once and commit the files). If a file is missing the page falls back to the public CDN. Download progress comes from `subscribeModelProgress`.
+- `src/components/SymmetryEditor.jsx` — layered canvas, brush/eraser, pins, midline, loupe
+- `src/components/SkullOracle.jsx` — skull + speech cloud that types the verdict and score
+- `@mediapipe/tasks-vision` is pinned to 1.4.0 (must match `TASKS_VISION_VERSION` in pipeline.js) and loaded lazily.

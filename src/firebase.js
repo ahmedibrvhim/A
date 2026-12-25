@@ -1,23 +1,23 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore/lite';
+import { initializeFirestore } from 'firebase/firestore';
 
-// Web config from the Firebase console. These values are meant to be public;
-// access is protected by "Authorized domains" and your security rules.
 const firebaseConfig = {
-  apiKey: 'AIzaSyAffGPMDGvk8Xecxg786gwp_vTntLTOX8g',
-  authDomain: 'mohamedelmorsy.firebaseapp.com',
-  projectId: 'mohamedelmorsy',
-  storageBucket: 'mohamedelmorsy.firebasestorage.app',
-  messagingSenderId: '472590715301',
-  appId: '1:472590715301:web:ed1118ee58786811f9004c',
-  measurementId: 'G-N24XHJ7MEX',
+  apiKey: 'AIzaSyC1MHhOUrUtsDv2KsRs9B1jfgjhtpKwErY',
+  authDomain: 'a-store-3ae5c.firebaseapp.com',
+  projectId: 'a-store-3ae5c',
+  storageBucket: 'a-store-3ae5c.firebasestorage.app',
+  messagingSenderId: '931388573936',
+  appId: '1:931388573936:web:530acdd6dfb9b1a7441a35',
+  measurementId: 'G-PDHJ6G0WYJ',
 };
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app);
-auth.languageCode = 'ar';
-
+// Auto-detect long-polling so writes don't hang silently behind blockers/proxies
+export const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
 export const googleProvider = new GoogleAuthProvider();
+// Always show the Google account chooser
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export const ADMIN_EMAILS = ['amedsaad036@gmail.com'];

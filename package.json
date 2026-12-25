@@ -1,17 +1,22 @@
 {
-  "name": "alhoot-platform",
+  "name": "brand-a",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
+    "models": "node scripts/fetch-models.mjs",
+    "predev": "node scripts/fetch-models.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/fetch-models.mjs",
     "build": "vite build",
-    "preview": "vite preview"
+    "test:math": "node src/symmetry/math-geometry.test.js && node src/symmetry/human.test.js",
+    "preview": "vite preview",
+    "voice": "node scripts/voice-manifest.mjs",
+    "voice:check": "node scripts/voice-check.mjs"
   },
   "dependencies": {
-    "@fontsource/cairo": "^5.3.1",
-    "@fontsource/el-messiri": "^5.3.1",
-    "firebase": "^12.19.0",
+    "@mediapipe/tasks-vision": "1.4.0",
+    "firebase": "^10.12.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.26.2"
