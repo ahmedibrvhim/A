@@ -2,22 +2,17 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
-import { LangProvider } from './i18n/LangContext.jsx';
-import { AuthProvider } from './context/AuthContext.jsx';
-import { CartProvider } from './context/CartContext.jsx';
-import { ToastProvider } from './components/Toast.jsx';
+import { AuthProvider } from './auth.jsx';
+import '@fontsource/cairo/400.css';
+import '@fontsource/cairo/600.css';
+import '@fontsource/cairo/700.css';
+import '@fontsource/el-messiri/700.css';
 import './styles.css';
 
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>
-    <LangProvider>
-      <ToastProvider>
-        <AuthProvider>
-          <CartProvider>
-            <App />
-          </CartProvider>
-        </AuthProvider>
-      </ToastProvider>
-    </LangProvider>
+    <AuthProvider>
+      <App />
+    </AuthProvider>
   </BrowserRouter>
 );
